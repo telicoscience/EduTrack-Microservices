@@ -1,14 +1,17 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 
 export default function Navbar() {
-    return (
-        <nav>
-            <Link to="/">Dashboard</Link> |{" "}
-            <Link to="/students">Students</Link> |{" "}
-            <Link to="/classrooms">Classrooms</Link> |{" "}
-            <Link to="/students/new">Create</Link> |{" "}
-            <Link to="/students/search">Search</Link> |{" "}
-            <Link to="/api-status">API Status</Link>
-        </nav>
-    );
+  return (
+    <nav aria-label="Main">
+      <div className="nav-inner">
+        <Link to="/" className="brand">EduTrack</Link>
+        <NavLink to="/">Dashboard</NavLink>
+        <NavLink to="/students" end>Students</NavLink>
+        <NavLink to="/classrooms">Classrooms</NavLink>
+        <NavLink to="/students/new">Create Student</NavLink>
+        <NavLink to="/students/search">Search</NavLink>
+        <NavLink to="/api-status">API Status</NavLink>
+      </div>
+    </nav>
+  );
 }

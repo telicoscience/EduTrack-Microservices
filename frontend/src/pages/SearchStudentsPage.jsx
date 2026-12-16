@@ -22,10 +22,10 @@ export default function SearchStudentsPage() {
       setError("");
       setSearched(true);
 
-      const data = await searchStudentsByName(name);
+      const data = await searchStudentsByName(name.trim());
       setStudents(data);
     } catch (error) {
-      setError("Could not search students.");
+      setError(error.message);
       setStudents([]);
     } finally {
       setLoading(false);
@@ -37,32 +37,32 @@ export default function SearchStudentsPage() {
       <div className="page-header">
         <div>
           <h1>Search Students</h1>
-          <p>Find students by name using the EduTrack REST API.</p>
+          <p>Enter all or part of a student’s name.</p>
         </div>
       </div>
 
       <form className="search-form" onSubmit={handleSubmit}>
-        <input
+        <input aria-label="Student name" disabled={loading}
           type="text"
           placeholder="Type a student name..."
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
 
-        <button type="submit" className="button">
+        <button disabled={loading} type="submit" className="button">
           Search
         </button>
       </form>
 
       {loading && <p>Searching...</p>}
 
-      {error && <p className="error">{error}</p>}
+      {error && <p role="alert" className="error">{error}</p>}
 
       {searched && !loading && students.length === 0 && !error && (
         <p>No students found.</p>
       )}
 
-      {students.length > 0 && (
+      {!loading && !error && students.length > 0 && (
         <div className="table-container">
           <table className="students-table">
             <thead>
@@ -80,7 +80,7 @@ export default function SearchStudentsPage() {
                   <td>{student.id}</td>
                   <td>{student.name}</td>
                   <td>
-                    <span className="status-badge">Active</span>
+                    {student.status ?? "—"}
                   </td>
                   <td className="actions-column">
                     <Link className="table-button" to={`/students/${student.id}`}>

@@ -1,75 +1,32 @@
-import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { getStudentById } from "../api/StudentsApi";
+import useResource from "../hooks/useResource";
 
 export default function StudentDetailsPage() {
   const { id } = useParams();
-
-  const [student, setStudent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    async function loadStudent() {
-      try {
-        const data = await getStudentById(id);
-        setStudent(data);
-      } catch (error) {
-        setError("Student not found.");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadStudent();
-  }, [id]);
-
-  if (loading) {
-    return <p>Loading student details...</p>;
-  }
-
-  if (error) {
-    return (
-      <section>
-        <h1>Student Details</h1>
-        <p className="error">{error}</p>
-
-        <Link className="button" to="/students">
-          Back to Students
-        </Link>
-      </section>
-    );
-  }
+  const { data: student, loading, error } = useResource(getStudentById, id);
 
   return (
     <section>
+      <Link className="back-link" to="/students">← Back to Students</Link>
       <div className="page-header">
-        <div>
-          <h1>Student Details</h1>
-          <p>Detailed information about the selected student.</p>
-        </div>
-
-        <Link className="button" to="/students">
-          Back to Students
-        </Link>
+        <h1>{student?.name ?? "Student Details"}</h1>
+        {student && <Link className="button" to={`/students/${id}/edit`}>Edit Student</Link>}
       </div>
-
-      <div className="details-card">
-        <div className="details-row">
-          <span>ID</span>
-          <strong>{student.id}</strong>
-        </div>
-
-        <div className="details-row">
-          <span>Name</span>
-          <strong>{student.name}</strong>
-        </div>
-
-        <div className="details-row">
-          <span>Status</span>
-          <strong className="status-badge">Active</strong>
-        </div>
-      </div>
+      {loading && <p role="status">Loading…</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {student && (
+        <dl className="details-card">
+          <dt>ID</dt><dd>{student.id}</dd>
+          <dt>Registration</dt><dd>{student.registration ?? "—"}</dd>
+          <dt>Status</dt><dd>{student.status ?? "—"}</dd>
+          <dt>Grade</dt><dd>{student.grade ?? "—"}</dd>
+          <dt>Class Group</dt><dd>{student.classGroup ?? "—"}</dd>
+          <dt>Shift</dt><dd>{student.shift ?? "—"}</dd>
+          <dt>Average Score</dt><dd>{student.averageScore ?? "—"}</dd>
+          <dt>Attendance</dt><dd>{student.attendanceRate == null ? "—" : student.attendanceRate + "%"}</dd>
+        </dl>
+      )}
     </section>
   );
 }

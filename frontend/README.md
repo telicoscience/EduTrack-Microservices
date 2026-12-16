@@ -1,121 +1,55 @@
-# EduTrack Frontend
+# EduTrack Web
 
-Frontend application for the EduTrack educational management platform.
+React, Vite and React Router client for the student and classroom services. Use synthetic data only. The development APIs have no authentication.
 
-## Overview
+## Local setup
 
-EduTrack is a microservices-based educational management system designed to support schools in managing students, classrooms, grades, attendance, and academic information.
+Start PostgreSQL and both Spring services as described in the [project README](../README.md#running-the-project). From this directory, use Node 22.13+ or Node 24.
 
-This frontend provides the user interface for interacting with the backend services.
-
-Current backend services:
-
-* Student Service
-* Classroom Service
-
-## Technologies
-
-* React
-* Vite
-* JavaScript
-* HTML5
-* CSS3
-
-## Project Structure
-
-```text
-src/
-├── assets/
-├── components/
-├── pages/
-├── services/
-├── App.jsx
-└── main.jsx
+```sh
+npm ci
+npm run dev -- --strictPort
 ```
 
-## Running the Project
+Open [localhost:5173](http://localhost:5173). Both Spring controllers allow this specific web origin for local development.
 
-### Install dependencies
+## Configuration
 
-```bash
-npm install
+The defaults work with the local services. To change a service base URL, set the corresponding variable in `frontend/.env.local` and restart Vite. Do not include the resource path or any secrets.
+
+```dotenv
+VITE_STUDENT_API_URL=http://localhost:8081
+VITE_CLASSROOM_API_URL=http://localhost:8082
 ```
 
-### Start development server
+`src/api/client.js` handles transport, empty DELETE responses and HTTP errors. The two resource modules define endpoints. The forms submit the full writable profile on PUT, with blank optional fields sent as null. The service checks use collection reads, so they indicate whether the client can currently load data.
 
-```bash
-npm run dev
+## Routes
+
+| Path | Task |
+| --- | --- |
+| `/`, `/api-status` | View counts and check each API |
+| `/students`, `/students/search`, `/students/:id` | List, delete, search and inspect students |
+| `/students/new`, `/students/:id/edit` | Create or edit a student |
+| `/classrooms` | List, edit or delete classrooms |
+| `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom |
+
+## Verification
+
+```sh
+npm run lint
+npm test
+npm run build
 ```
 
-The application will be available at:
+The API client tests stub HTTP. For browser tests, use **disposable local databases** and run both services and the Vite dev server on their default ports. In a second terminal in this directory, run the following commands.
 
-```text
-http://localhost:5173
+```sh
+npx playwright install chromium
+npm run test:e2e
 ```
 
-## Backend Services
-
-The frontend communicates with the following APIs:
-
-### Student Service
-
-```text
-http://localhost:8081
-```
-
-Available endpoints:
-
-* GET /students
-* GET /students/{id}
-* POST /students
-* PUT /students/{id}
-* DELETE /students/{id}
-
-### Classroom Service
-
-```text
-http://localhost:8082
-```
-
-Available endpoints:
-
-* GET /classrooms
-* GET /classrooms/{id}
-* POST /classrooms
-* PUT /classrooms/{id}
-* DELETE /classrooms/{id}
-
-## Development Status
-
-Implemented:
-
-* Student CRUD backend
-* Classroom CRUD backend
-* Unit tests
-* OpenAPI / Swagger documentation
-
-In Progress:
-
-* Frontend screens
-* API integration
-* Navigation and routing
-
-Planned Features:
-
-* Authentication and authorization
-* Attendance management
-* Grade management
-* Teacher management
-* Dashboard and analytics
-* Responsive design
-* Production deployment
-
-## Related Services
-
-This frontend is part of the EduTrack Microservices project:
-
-* student-service
-* classroom-service
+Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable. Each scenario creates, edits, reloads and deletes a uniquely named demo record. An interrupted run may leave demo records in the test databases.
 
 ## Author
 

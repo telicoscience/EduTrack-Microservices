@@ -1,34 +1,11 @@
-const API_BASE_URL = "http://localhost:8081";
+import { request, studentUrl } from "./client.js";
 
-export async function getStudents() {
-  const response = await fetch(`${API_BASE_URL}/students`);
+const path = `${studentUrl}/students`;
 
-  if (!response.ok) {
-    throw new Error("Failed to fetch students");
-  }
-
-  return response.json();
-}
-
-export async function getStudentById(id) {
-  const response = await fetch(`${API_BASE_URL}/students/${id}`);
-
-  if (!response.ok) {
-    throw new Error("Student not found");
-  }
-
-  return response.json();
-}
-
-// Função de busca
-export async function searchStudentsByName(name) {
-  const response = await fetch(
-    `${API_BASE_URL}/students/search?name=${encodeURIComponent(name)}`
-  );
-
-  if (!response.ok) {
-    throw new Error("Failed to search students");
-  }
-
-  return response.json();
-}
+export const getStudents = (signal) => request(path, { signal });
+export const getStudentById = (id, signal) => request(`${path}/${id}`, { signal });
+export const searchStudentsByName = (name) =>
+  request(`${path}/search?name=${encodeURIComponent(name)}`);
+export const createStudent = (data) => request(path, { method: "POST", data });
+export const updateStudent = (id, data) => request(`${path}/${id}`, { method: "PUT", data });
+export const deleteStudent = (id) => request(`${path}/${id}`, { method: "DELETE" });

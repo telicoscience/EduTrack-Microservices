@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "node --test tests/api.test.js",
+    "test:e2e": "node --test tests/crud.e2e.js"
   },
   "dependencies": {
     "react": "^19.2.6",
@@ -23,6 +25,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
+    "playwright": "^1.66.0",
     "vite": "^8.0.12"
   }
 }

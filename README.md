@@ -28,7 +28,11 @@ EduTrack combines a web workspace for academic management with Boletim+, a plann
 
 ## EduTrack Web — current implementation
 
-The existing React dashboard provides student and classroom management foundations. Gradebook, assessment management, role-specific dashboards and authentication are future deliveries.
+The React client supports full student and classroom CRUD, student search and separate service status checks. Gradebook, assessment management, role-specific dashboards and authentication are future deliveries.
+
+[Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png)
+
+See [product vision, personas and interaction journeys](docs/product-discovery.md) for the current walkthrough and proposed role-specific usability tasks.
 
 ## Boletim+ — interactive mobile prototype
 
@@ -191,7 +195,7 @@ The project currently includes:
 - A React frontend integrated with both backend services
 - Student CRUD endpoints
 - Classroom CRUD endpoints
-- Classroom creation and editing pages
+- Student and classroom creation, editing and deletion
 - Input validation
 - Global validation error handling
 - OpenAPI / Swagger documentation
@@ -237,14 +241,14 @@ The project currently includes:
 
 ## Frontend
 
-- Dashboard with student count and API availability status
+- Dashboard with student and classroom counts and independent service status
 - Navigation with React Router
-- Student listing page
+- Student listing, creation, editing and deletion
 - Student details page
 - Student search page
 - Classroom listing page
 - Classroom creation page
-- Classroom editing page
+- Classroom editing and deletion
 - Spring Boot API integration
 - Basic API error handling
 - Frontend routing
@@ -569,18 +573,9 @@ Missing students requested through `GET /students/{id}` or `PUT /students/{id}` 
 
 # Frontend
 
-EduTrack Web is the React + Vite client for both existing services. Classroom creation has been manually verified; classroom editing is implemented but end-to-end verification remains pending. Boletim+ will complement the web client.
+EduTrack Web is the React + Vite client for both services. It includes list, create and edit screens, confirmed deletion, student details and search. The dashboard shows independent counts and API availability. Browser tests cover both CRUD flows against Spring Boot and PostgreSQL.
 
-## Frontend Features
-
-- Dashboard with student count and API availability status
-- Navigation with React Router
-- Student listing in a table
-- Student details page
-- Dedicated search-by-name page
-- Spring Boot API integration
-- Basic API error handling
-- Scaffold pages for student creation and API status
+See the [frontend guide](frontend/README.md) for routes, API configuration and verification commands.
 
 ---
 
@@ -626,9 +621,9 @@ The project already demonstrates:
 
 # Implemented Tests
 
-The project currently includes basic unit tests for `StudentService`.
+The backend includes unit tests for `StudentService` and `ClassroomService`. The frontend has API client tests and Playwright browser scenarios.
 
-## Existing Tests
+## Student Service Tests
 
 - `shouldReturnAllStudents`
 - `shouldReturnStudentById`
@@ -641,9 +636,12 @@ The project currently includes basic unit tests for `StudentService`.
 ## Run Tests
 
 ```bash
-cd student-service
-./mvnw test
+(cd student-service && ./mvnw test)
+(cd classroom-service && ./mvnw test)
+(cd frontend && npm ci && npm run lint && npm test && npm run build)
 ```
+
+Run the [browser scenarios](frontend/README.md#verification) with disposable local databases and both APIs running.
 
 ---
 
@@ -708,13 +706,13 @@ cd student-service
 - [x] Classroom listing
 - [x] Classroom creation
 - [x] Classroom editing page implementation
-- [ ] Verify classroom editing end to end
-- [ ] Classroom deletion
-- [ ] Student creation integration
-- [ ] Student editing
-- [ ] Student deletion
-- [ ] Centralize API configuration and requests
-- [ ] Document product vision and user journeys
+- [x] Verify classroom editing end to end
+- [x] Classroom edit navigation and deletion
+- [x] Student creation integration
+- [x] Student editing
+- [x] Student deletion
+- [x] Centralize API configuration and requests
+- [x] Document product vision, personas and IHC journeys
 
 ## Sprint 6 - Academic Domain
 
@@ -839,8 +837,8 @@ http://localhost:8082/swagger-ui/index.html
 
 ```bash
 cd frontend
-npm install
-npm run dev
+npm ci
+npm run dev -- --strictPort
 ```
 
 The frontend is available at:
@@ -895,25 +893,7 @@ The local PostgreSQL service ports are listed below:
 
 # Frontend Roadmap
 
-Current frontend capabilities:
-
-- Dashboard
-- Student listing
-- Student search
-- Student details
-- Classroom listing
-- Classroom creation
-- Classroom editing
-
-Next planned features:
-
-- Classroom deletion
-- Student creation
-- Student editing
-- Student deletion
-- Shared API service layer
-- Authentication screens
-- Responsive layout improvements
+The web client supports student and classroom CRUD. Upcoming work covers enrollment and subject relationships, assessments, report cards and authenticated role-specific views. See the [technical roadmap](#technical-roadmap) for sequencing.
 
 ---
 
