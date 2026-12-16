@@ -779,6 +779,20 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 - [ ] Evaluate educational use cases, privacy and human oversight before implementation
 
+## Sprints 15–23 - Teacher workflows and accessibility
+
+[Teacher experience guidelines, evidence and acceptance checks](docs/teacher-ux-roadmap.md)
+
+- [ ] [Sprint 15 — Accessible Web Navigation and Sign-In](https://github.com/telicoscience/EduTrack-Microservices/issues/12)
+- [ ] [Sprint 16 — Teacher Workspace and Class Switching](https://github.com/telicoscience/EduTrack-Microservices/issues/13)
+- [ ] [Sprint 17 — Draft Recovery and Keyboard Grade Entry](https://github.com/telicoscience/EduTrack-Microservices/issues/14)
+- [ ] [Sprint 18 — School Calendar and Batch Make-Up Classes](https://github.com/telicoscience/EduTrack-Microservices/issues/15)
+- [ ] [Sprint 19 — Daily Attendance and Term Grid](https://github.com/telicoscience/EduTrack-Microservices/issues/16)
+- [ ] [Sprint 20 — Lesson Journal and Assessment Scheduling](https://github.com/telicoscience/EduTrack-Microservices/issues/17)
+- [ ] [Sprint 21 — Reusable Teaching Plans and BNCC Skills](https://github.com/telicoscience/EduTrack-Microservices/issues/18)
+- [ ] [Sprint 22 — Class Diary Closure and Actionable Reminders](https://github.com/telicoscience/EduTrack-Microservices/issues/19)
+- [ ] [Sprint 23 — Accessible Attendance and Diary Reports](https://github.com/telicoscience/EduTrack-Microservices/issues/20)
+
 ---
 
 # Running the Project
