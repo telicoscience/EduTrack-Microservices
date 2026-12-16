@@ -11,6 +11,8 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import br.com.telico.classroom_service.academic.EnrollmentRepository;
+import br.com.telico.classroom_service.academic.TeachingAssignmentRepository;
 import br.com.telico.classroom_service.dto.CreateClassroomRequest;
 import br.com.telico.classroom_service.exception.ClassroomNotFoundException;
 import br.com.telico.classroom_service.model.Classroom;
@@ -18,10 +20,15 @@ import br.com.telico.classroom_service.repository.ClassroomRepository;
 
 public class ClassroomServiceTest {
 
+    private ClassroomService serviceFor(ClassroomRepository repository) {
+        return new ClassroomService(repository,
+                Mockito.mock(EnrollmentRepository.class), Mockito.mock(TeachingAssignmentRepository.class));
+    }
+
     @Test
     void shouldReturnAllClassrooms() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         when(repository.findAll()).thenReturn(List.of(
             new Classroom(1L, "A", "8th grade", 2026, "Morning", 35),
@@ -37,7 +44,7 @@ public class ClassroomServiceTest {
     @Test
     void shouldReturnClassroomById() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         when(repository.findById(1L)).thenReturn(Optional.of(
             new Classroom(1L, "A", "8th grade", 2026, "Morning", 35)
@@ -52,7 +59,7 @@ public class ClassroomServiceTest {
     @Test
     void shouldCreateClassroom() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         when(repository.save(Mockito.any(Classroom.class))).thenReturn(
             new Classroom(1L, "A", "8th grade", 2026, "Morning", 35)
@@ -69,11 +76,11 @@ public class ClassroomServiceTest {
     @Test
     void shouldUpdateClassroom() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         Classroom existingClassroom = new Classroom(1L, "A", "8th grade", 2026, "Morning", 35);
 
-        when(repository.findById(1L)).thenReturn(Optional.of(existingClassroom));
+        when(repository.findForUpdateById(1L)).thenReturn(Optional.of(existingClassroom));
         when(repository.save(Mockito.any(Classroom.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         Classroom updatedClassroom = service.update(1L, createRequest("B"));
@@ -89,11 +96,11 @@ public class ClassroomServiceTest {
     @Test
     void shouldDeleteClassroom() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         Classroom existingClassroom = new Classroom(1L, "A", "8th grade", 2026, "Morning", 35);
 
-        when(repository.findById(1L)).thenReturn(Optional.of(existingClassroom));
+        when(repository.findForUpdateById(1L)).thenReturn(Optional.of(existingClassroom));
 
         service.delete(1L);
 
@@ -103,7 +110,7 @@ public class ClassroomServiceTest {
     @Test
     void shouldThrowClassroomNotFoundExceptionWhenClassroomDoesNotExist() {
         ClassroomRepository repository = Mockito.mock(ClassroomRepository.class);
-        ClassroomService service = new ClassroomService(repository);
+        ClassroomService service = serviceFor(repository);
 
         when(repository.findById(999L)).thenReturn(Optional.empty());
 

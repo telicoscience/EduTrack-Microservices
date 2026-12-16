@@ -6,8 +6,8 @@ Arquitetura de microsserviços orientada a domínio, com persistência separada 
 
 ## Serviços e responsabilidades
 
-- **student-service**: CRUD de alunos.
-- **classroom-service**: CRUD de turmas e matrícula de alunos.
+- **student-service**: Cadastro de alunos, vínculos de responsáveis e política de consulta.
+- **classroom-service**: Turmas, matrículas, disciplinas, períodos letivos e atribuições docentes.
 - **activity-service**: CRUD de atividades por turma.
 - **grade-service**: lançamento de notas, cálculo de média e boletim simples.
 - **notification-service**: consumo de eventos (`student.created`, `activity.created`, `grade.created`) e logging.
@@ -17,6 +17,7 @@ Arquitetura de microsserviços orientada a domínio, com persistência separada 
 
 - **HTTP (REST)**
   - classroom-service valida aluno consultando student-service.
+  - student-service consulta matrículas ativas antes de excluir um aluno. Consulte os [limites de consistência](academic-domain.md#student-api--port-8081).
   - grade-service valida aluno e atividade consultando student-service/activity-service.
 - **RabbitMQ**
   - student-service publica `student.created`.

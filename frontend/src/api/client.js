@@ -20,13 +20,16 @@ export async function request(url, { method = "GET", data, signal } = {}) {
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
+    if (response.status === 409 || response.status === 503) {
+      throw new Error(problem?.message || `Request failed (HTTP ${response.status}). Please try again.`);
+    }
     if (response.status === 404) {
       throw new Error(problem?.message || "Record not found.");
     }
     if (response.status === 400) {
       const messages = Object.entries(problem?.fields ?? {})
         .map(([field, message]) => field + " " + message);
-      throw new Error(messages.join(". ") || "Check the values and try again.");
+      throw new Error(messages.join(". ") || problem?.message || "Check the values and try again.");
     }
     throw new Error(`Request failed (HTTP ${response.status}). Please try again.`);
   }

@@ -1,6 +1,7 @@
 package br.com.telico.student_service.controller;
 
 import br.com.telico.student_service.model.Student;
+import br.com.telico.student_service.dto.StudentSummary;
 import br.com.telico.student_service.service.StudentService;
 import java.util.List;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +31,11 @@ public class StudentController {
     @GetMapping
     public List<Student> list() {
         return studentService.findAll();
+    }
+
+    @GetMapping("/directory")
+    public List<StudentSummary> directory() {
+        return studentService.directory();
     }
 
     @GetMapping("/search")

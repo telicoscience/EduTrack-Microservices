@@ -3,6 +3,7 @@ package br.com.telico.student_service.service;
 import java.util.List;
 import org.springframework.stereotype.Service;
 import br.com.telico.student_service.model.Student;
+import br.com.telico.student_service.dto.StudentSummary;
 import br.com.telico.student_service.repository.StudentRepository;
 import br.com.telico.student_service.exception.StudentNotFoundException;
 import br.com.telico.student_service.dto.CreateStudentRequest;
@@ -11,14 +12,21 @@ import br.com.telico.student_service.dto.CreateStudentRequest;
 public class StudentService {
    private final StudentRepository studentRepository;
 
-   public StudentService(StudentRepository studentRepository) {
-    this.studentRepository = studentRepository;
+   private final EnrollmentDirectory enrollments;
+
+    public StudentService(StudentRepository studentRepository, EnrollmentDirectory enrollments) {
+        this.enrollments = enrollments;
+        this.studentRepository = studentRepository;
     }
         
 
 
     public List<Student> findAll() {
         return studentRepository.findAll();
+    }
+
+    public List<StudentSummary> directory() {
+        return studentRepository.findAllByOrderByNameAscIdAsc();
     }
 
     public Student create(CreateStudentRequest request) {
@@ -69,6 +77,7 @@ public class StudentService {
 
     public void delete(Long id) {
         Student student = findById(id);
+        enrollments.requireNoActiveEnrollment(id);
         studentRepository.delete(student);
     }
 }

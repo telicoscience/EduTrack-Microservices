@@ -1,45 +1,26 @@
-# Endpoints planejados
+# APIs do EduTrack
 
 ## 1) student-service
 
-- `POST /students`
-- `GET /students`
-- `GET /students/{id}`
-- `PUT /students/{id}`
-- `DELETE /students/{id}`
-
-### Entidade
-
-`Student`
-- id
-- name
-- registrationNumber
-- birthDate
-- active
-
----
+- `GET /students`, `POST /students`
+- `GET /students/{id}`, `PUT /students/{id}`, `DELETE /students/{id}`
+- `GET /students/search?name=Ana`
+- `GET /students/directory` para listar identificador, nome e matrícula
 
 ## 2) classroom-service
 
-- `POST /classrooms`
-- `GET /classrooms`
-- `POST /classrooms/{id}/students/{studentId}`
-- `GET /classrooms/{id}/students`
+- `GET /classrooms`, `POST /classrooms`
+- `GET /classrooms/{id}`, `PUT /classrooms/{id}`, `DELETE /classrooms/{id}`
+- `POST /classrooms/{id}/students/{studentId}` e `DELETE /classrooms/{id}/students/{studentId}`
+- `GET /classrooms/{id}/students` para matrículas ativas e `?history=true` para o histórico
+- `GET /enrollments/active?studentId=1` para verificar vínculos ativos
+- `GET /subjects`, `POST /subjects`
+- `GET /academic-periods?schoolYear=2026`, `POST /academic-periods`
+- `GET /classrooms/{id}/assignments`, `POST /classrooms/{id}/assignments`
 
-### Entidades
+O [guia do domínio acadêmico](academic-domain.md) detalha os contratos, as regras de matrícula e os vínculos de responsáveis.
 
-`Classroom`
-- id
-- name
-- grade
-- year
-
-`Enrollment`
-- id
-- studentId
-- classroomId
-
----
+# Serviços planejados
 
 ## 3) activity-service
 

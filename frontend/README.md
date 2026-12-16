@@ -22,7 +22,7 @@ VITE_STUDENT_API_URL=http://localhost:8081
 VITE_CLASSROOM_API_URL=http://localhost:8082
 ```
 
-`src/api/client.js` handles transport, empty DELETE responses and HTTP errors. The two resource modules define endpoints. The forms submit the full writable profile on PUT, with blank optional fields sent as null. The service checks use collection reads, so they indicate whether the client can currently load data.
+`src/api/client.js` handles transport, empty DELETE responses and HTTP errors. The resource modules define endpoints. The forms submit the full writable profile on PUT, with blank optional fields sent as null. The service checks use collection reads, so they indicate whether the client can currently load data.
 
 ## Routes
 
@@ -32,6 +32,7 @@ VITE_CLASSROOM_API_URL=http://localhost:8082
 | `/students`, `/students/search`, `/students/:id` | List, delete, search and inspect students |
 | `/students/new`, `/students/:id/edit` | Create or edit a student |
 | `/classrooms` | List, edit or delete classrooms |
+| `/classrooms/:id` | [Manage enrollment, subjects, periods and teaching assignments](../docs/academic-domain.md) |
 | `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom |
 
 ## Verification
@@ -50,6 +51,8 @@ npm run test:e2e
 ```
 
 Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable. Each scenario creates, edits, reloads and deletes a uniquely named demo record. An interrupted run may leave demo records in the test databases.
+
+Run `npm run test:academic` on a disposable instance to test teaching assignments and withdrawal. This scenario retains enrollment history.
 
 ## Author
 

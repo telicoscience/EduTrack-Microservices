@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "node --test tests/api.test.js",
-    "test:e2e": "node --test tests/crud.e2e.js"
+    "test:e2e": "node --test tests/crud.e2e.js",
+    "test:academic": "node --test tests/academic.e2e.js"
   },
   "dependencies": {
     "react": "^19.2.6",

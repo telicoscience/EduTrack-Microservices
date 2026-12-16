@@ -9,6 +9,6 @@ const columns = {
 export default function ClassroomsPage() {
   return (
     <RecordList title="Classroom" path="/classrooms" columns={columns}
-      load={getClassrooms} remove={deleteClassroom} />
+      load={getClassrooms} remove={deleteClassroom} details />
   );
 }

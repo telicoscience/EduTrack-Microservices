@@ -257,6 +257,12 @@ The project currently includes:
 
 # Implemented Endpoints
 
+## Academic domain
+
+[Classroom enrollment, subjects, academic periods, teaching assignments and guardian policy](docs/academic-domain.md) · [View classroom details](screenshot/frontend-academic.png)
+
+The web client now supports enrollment, withdrawal and assignment creation from **Classrooms → View Details**. Teacher and guardian IDs are provisional until Sprint 9. Use synthetic records only.
+
 ## List Students
 
 ```http
@@ -621,7 +627,7 @@ The project already demonstrates:
 
 # Implemented Tests
 
-The backend includes unit tests for `StudentService` and `ClassroomService`. The frontend has API client tests and Playwright browser scenarios.
+The backend includes tests for students, classrooms, academic records and guardian policy. See the [academic integration suite](docs/academic-domain.md#verification) for cross-service tests. The frontend has API client tests and Playwright browser scenarios.
 
 ## Student Service Tests
 
@@ -716,9 +722,9 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 6 - Academic Domain
 
-- [ ] Model enrollment, subjects, teaching assignments and academic periods
-- [ ] Implement enrollment and subject relationships using service-owned IDs
-- [ ] Define guardian-student relationships and access rules
+- [x] Model enrollment, subjects, teaching assignments and academic periods
+- [x] Implement enrollment and subject relationships using service-owned IDs
+- [x] Define guardian-student relationships and access rules
 
 ## Sprint 7 - `activity-service`
 
@@ -907,7 +913,7 @@ The local PostgreSQL service ports are listed below:
 
 # Frontend Roadmap
 
-The web client supports student and classroom CRUD. Upcoming work covers enrollment and subject relationships, assessments, report cards and authenticated role-specific views. See the [technical roadmap](#technical-roadmap) for sequencing.
+The web client supports student and classroom CRUD. Classroom details support enrollment and teaching assignments. Upcoming work covers assessments, report cards and authenticated role-specific views. See the [technical roadmap](#technical-roadmap) for sequencing.
 
 ---
 
