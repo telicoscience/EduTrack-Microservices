@@ -1,81 +1,36 @@
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getStudents } from "../api/StudentsApi";
+import { getClassrooms } from "../api/ClassroomsApi";
+import useResource from "../hooks/useResource";
+
+function Summary({ title, path, load }) {
+  const { data, loading, error } = useResource(load);
+  return (
+    <section className="card">
+      <h2>{title}</h2>
+      <p className="metric">{data?.length ?? "—"}</p>
+      <p className={error ? "error" : "success"}>
+        {loading ? "Checking…" : error ? "API unavailable" : "API online"}
+      </p>
+      <Link to={path}>View {title} →</Link>
+    </section>
+  );
+}
 
 export default function Dashboard() {
-  const [studentsCount, setStudentsCount] = useState(0);
-  const [apiStatus, setApiStatus] = useState("Checking...");
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadDashboardData() {
-      try {
-        const students = await getStudents();
-
-        setStudentsCount(students.length);
-        setApiStatus("Online");
-      } catch {
-        setApiStatus("Offline");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadDashboardData();
-  }, []);
-
   return (
     <section>
-      <h1>EduTrack Microservices</h1>
-      <p>
-        Student management system built with Spring Boot, React, Vite and REST API.
-      </p>
-
+      <h1>Dashboard</h1>
+      <p>Manage student records and classrooms. Use sample data only.</p>
       <div className="dashboard-grid">
-        <div className="card">
-          <h2>Total Students</h2>
-          <p className="metric">{loading ? "..." : studentsCount}</p>
-        </div>
-
-        <div className="card">
-          <h2>API Status</h2>
-          <p className={`metric ${apiStatus === "Online" ? "success" : "error"}`}>
-            {apiStatus}
-          </p>
-        </div>
-
-        <div className="card">
-          <h2>Backend</h2>
-          <p className="metric">:8081</p>
-        </div>
-
-        <div className="card">
-          <h2>Frontend</h2>
-          <p className="metric">:5173</p>
-        </div>
+        <Summary title="Students" path="/students" load={getStudents} />
+        <Summary title="Classrooms" path="/classrooms" load={getClassrooms} />
       </div>
-
-      <div className="panel">
-        <h2>Quick Actions</h2>
-
-        <div className="actions">
-          <Link className="button" to="/students">
-            View Students
-          </Link>
-
-          <Link className="button" to="/students/new">
-            Create Student
-          </Link>
-
-          <Link className="button" to="/students/search">
-            Search Student
-          </Link>
-        </div>
-      </div>
-
-      <div className="panel">
-        <h2>Technical Stack</h2>
-        <p>Spring Boot | React | Vite | React Router | REST API</p>
+      <h2>Quick Actions</h2>
+      <div className="actions">
+        <Link className="button" to="/students/new">Create Student</Link>
+        <Link className="button" to="/classrooms/new">Create Classroom</Link>
+        <Link className="button secondary" to="/students/search">Search Students</Link>
       </div>
     </section>
   );
