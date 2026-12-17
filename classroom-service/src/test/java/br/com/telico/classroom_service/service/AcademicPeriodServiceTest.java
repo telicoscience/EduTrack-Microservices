@@ -19,13 +19,19 @@ import br.com.telico.classroom_service.model.AcademicPeriod;
 import br.com.telico.classroom_service.model.AcademicPeriodStatus;
 import br.com.telico.classroom_service.model.AcademicPeriodType;
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
+import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 
 public class AcademicPeriodServiceTest {
+
+    private AcademicPeriodService createService(AcademicPeriodRepository repository) {
+        TeachingAssignmentRepository assignmentRepository = Mockito.mock(TeachingAssignmentRepository.class);
+        return new AcademicPeriodService(repository, assignmentRepository);
+    }
 
     @Test
     void shouldCreateAcademicPeriodWithDefaultPlannedStatus() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         when(repository.existsByCodeIgnoreCase("2026-B1")).thenReturn(false);
         when(repository.save(any(AcademicPeriod.class))).thenAnswer(inv -> {
@@ -45,7 +51,7 @@ public class AcademicPeriodServiceTest {
     @Test
     void shouldRejectInvalidDateRange() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         AcademicPeriodRequest request = buildRequest("2026-B1", LocalDate.of(2026, 5, 1), LocalDate.of(2026, 4, 30));
 
@@ -55,7 +61,7 @@ public class AcademicPeriodServiceTest {
     @Test
     void shouldRejectEqualStartAndEndDate() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         AcademicPeriodRequest request = buildRequest("2026-B1", LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 1));
 
@@ -65,7 +71,7 @@ public class AcademicPeriodServiceTest {
     @Test
     void shouldRejectDuplicateAcademicPeriodCode() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         when(repository.existsByCodeIgnoreCase("2026-B1")).thenReturn(true);
 
@@ -76,7 +82,7 @@ public class AcademicPeriodServiceTest {
     @Test
     void shouldPreventModifyingClosedAcademicPeriod() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         AcademicPeriod closed = new AcademicPeriod(
                 1L, "2025-ANNUAL", "2025 Year", 2025, AcademicPeriodType.ANNUAL,
@@ -92,7 +98,7 @@ public class AcademicPeriodServiceTest {
     @Test
     void shouldTransitionPlannedToActiveToClosed() {
         AcademicPeriodRepository repository = Mockito.mock(AcademicPeriodRepository.class);
-        AcademicPeriodService service = new AcademicPeriodService(repository);
+        AcademicPeriodService service = createService(repository);
 
         AcademicPeriod period = new AcademicPeriod(
                 1L, "2026-S1", "1st Semester", 2026, AcademicPeriodType.SEMESTER,

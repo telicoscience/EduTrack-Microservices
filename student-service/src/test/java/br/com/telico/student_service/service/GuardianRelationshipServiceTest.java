@@ -55,7 +55,7 @@ public class GuardianRelationshipServiceTest {
     void shouldCreateActiveRelationshipWithDefaultReadOnlyScope() {
         when(relationshipRepository.existsByGuardianIdAndStudentIdAndStatus(1L, 10L, RelationshipStatus.ACTIVE))
                 .thenReturn(false);
-        when(relationshipRepository.save(any(GuardianStudentRelationship.class))).thenAnswer(inv -> {
+        when(relationshipRepository.saveAndFlush(any(GuardianStudentRelationship.class))).thenAnswer(inv -> {
             GuardianStudentRelationship r = inv.getArgument(0);
             r.setId(5L);
             return r;
@@ -92,7 +92,7 @@ public class GuardianRelationshipServiceTest {
                 LocalDate.of(2026, 2, 1), null, null, Instant.now()
         );
         when(relationshipRepository.findById(5L)).thenReturn(Optional.of(relationship));
-        when(relationshipRepository.save(any(GuardianStudentRelationship.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(relationshipRepository.saveAndFlush(any(GuardianStudentRelationship.class))).thenAnswer(inv -> inv.getArgument(0));
 
         RevokeGuardianRelationshipRequest revokeRequest = new RevokeGuardianRelationshipRequest();
         revokeRequest.setReason("Custody update");

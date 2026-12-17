@@ -14,15 +14,22 @@ import br.com.telico.classroom_service.exception.DuplicateResourceException;
 import br.com.telico.classroom_service.exception.ResourceNotFoundException;
 import br.com.telico.classroom_service.model.AcademicPeriod;
 import br.com.telico.classroom_service.model.AcademicPeriodStatus;
+import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
+import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 
 @Service
 public class AcademicPeriodService {
 
     private final AcademicPeriodRepository academicPeriodRepository;
+    private final TeachingAssignmentRepository teachingAssignmentRepository;
 
-    public AcademicPeriodService(AcademicPeriodRepository academicPeriodRepository) {
+    public AcademicPeriodService(
+            AcademicPeriodRepository academicPeriodRepository,
+            TeachingAssignmentRepository teachingAssignmentRepository
+    ) {
         this.academicPeriodRepository = academicPeriodRepository;
+        this.teachingAssignmentRepository = teachingAssignmentRepository;
     }
 
     public List<AcademicPeriodResponse> findAll(Integer schoolYear, AcademicPeriodStatus status) {
@@ -76,6 +83,12 @@ public class AcademicPeriodService {
             throw new BusinessRuleException("Closed academic periods cannot be modified");
         }
         validateDateRange(request.getStartDate(), request.getEndDate());
+        if (teachingAssignmentRepository.existsActiveOutsideDateRange(
+                id, TeachingAssignmentStatus.ACTIVE, request.getStartDate(), request.getEndDate())) {
+            throw new BusinessRuleException(
+                    "Cannot update academic period dates because active teaching assignments fall outside the new range"
+            );
+        }
 
         String normalizedCode = normalizeCode(request.getCode());
         academicPeriodRepository.findByCodeIgnoreCase(normalizedCode)

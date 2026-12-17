@@ -8,15 +8,19 @@ import jakarta.validation.constraints.Positive;
 public class TeachingAssignmentRequest {
 
     @NotNull(message = "teacherId is required")
+    @Positive(message = "teacherId must be positive")
     private Long teacherId;
 
     @NotNull(message = "classroomId is required")
+    @Positive(message = "classroomId must be positive")
     private Long classroomId;
 
     @NotNull(message = "subjectId is required")
+    @Positive(message = "subjectId must be positive")
     private Long subjectId;
 
     @NotNull(message = "academicPeriodId is required")
+    @Positive(message = "academicPeriodId must be positive")
     private Long academicPeriodId;
 
     @Positive(message = "weeklyHours must be positive")

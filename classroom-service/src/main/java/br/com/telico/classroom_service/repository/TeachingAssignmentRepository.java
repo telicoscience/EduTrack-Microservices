@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.repository;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -37,5 +38,17 @@ public interface TeachingAssignmentRepository extends JpaRepository<TeachingAssi
             @Param("subjectId") Long subjectId,
             @Param("academicPeriodId") Long academicPeriodId,
             @Param("status") TeachingAssignmentStatus status
+    );
+    @Query("""
+            SELECT COUNT(ta) > 0 FROM TeachingAssignment ta
+            WHERE ta.academicPeriod.id = :periodId
+              AND ta.status = :status
+              AND (ta.startDate < :startDate OR ta.endDate > :endDate)
+            """)
+    boolean existsActiveOutsideDateRange(
+            @Param("periodId") Long periodId,
+            @Param("status") TeachingAssignmentStatus status,
+            @Param("startDate") LocalDate startDate,
+            @Param("endDate") LocalDate endDate
     );
 }

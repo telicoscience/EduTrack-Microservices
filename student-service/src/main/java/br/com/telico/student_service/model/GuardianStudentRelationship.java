@@ -57,6 +57,13 @@ public class GuardianStudentRelationship {
     @Column(nullable = false)
     private Instant createdAt = Instant.now();
 
+    @Column(name = "active_relationship_key", unique = true, length = 64)
+    private String activeRelationshipKey;
+
+    public static String buildActiveKey(Long guardianId, Long studentId) {
+        return guardianId + ":" + studentId;
+    }
+
     public GuardianStudentRelationship() {
     }
 
@@ -172,5 +179,13 @@ public class GuardianStudentRelationship {
 
     public void setCreatedAt(Instant createdAt) {
         this.createdAt = createdAt;
+    }
+
+    public String getActiveRelationshipKey() {
+        return activeRelationshipKey;
+    }
+
+    public void setActiveRelationshipKey(String activeRelationshipKey) {
+        this.activeRelationshipKey = activeRelationshipKey;
     }
 }
