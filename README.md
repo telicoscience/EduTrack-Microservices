@@ -154,8 +154,8 @@ The planned service boundaries are shown below:
 
 | Service | Responsibility |
 | --- | --- |
-| `student-service` | Student management |
-| `classroom-service` | Classroom and enrollment management |
+| `student-service` | Student directory, guardian profiles and N:M guardian-student relationships (`student_db`) |
+| `classroom-service` | Classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments (`classroom_db`) |
 | `activity-service` | Activity management |
 | `grade-service` | Grade and average management |
 | `notification-service` | Event consumption and notifications |
@@ -190,18 +190,15 @@ At this stage, `student-service`, `classroom-service` and the web frontend conta
 
 The project currently includes:
 
-- A functional `student-service`
-- A functional `classroom-service`
+- A functional `student-service` (students, guardians and N:M guardian-student relationships)
+- A functional `classroom-service` (classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments)
+- Cross-service REST validation between `classroom-service` and `student-service` with explicit `404` and `503` handling
+- Academic domain documentation with editable Mermaid diagrams, ADRs and future guardian access/privacy policy ([academic-domain.md](docs/academic-domain.md), [guardian-access-policy.md](docs/guardian-access-policy.md))
 - A React frontend integrated with both backend services
-- Student CRUD endpoints
-- Classroom CRUD endpoints
-- Student and classroom creation, editing and deletion
-- Input validation
-- Global validation error handling
-- OpenAPI / Swagger documentation
-- Basic unit tests
-- Frontend and backend integration
-- PostgreSQL persistence
+- Input validation and centralized global exception handling (`400`, `404`, `409`, `503`)
+- OpenAPI / Swagger documentation for all endpoints
+- Unit, Spring Boot integration and Playwright E2E tests
+- PostgreSQL persistence (database-per-service)
 
 ---
 
@@ -231,13 +228,20 @@ The project currently includes:
 
 ### Classroom Service
 
-- Full classroom CRUD
-- PostgreSQL persistence
-- JPA entity mapping
-- Repository, service and controller layers
-- 404 handling for missing classrooms
-- Unit tests
+- Full classroom CRUD (with optional `schoolCode` for multi-school workflows)
+- Curricular subjects (`/subjects`) with unique normalized codes and soft deactivation
+- Academic periods (`/academic-periods`) with date validation, status transitions (`PLANNED` -> `ACTIVE` -> `CLOSED`) and closed-period immutability
+- Academic teacher registry (`/teachers`, separated from authentication) and teaching assignments (`/teaching-assignments`) with rich context DTOs for future teacher workflows (Sprints 15–23)
+- Student enrollments (`/enrollments`) with cross-service `RestClient` validation against `student-service`, capacity enforcement, duplicate-active-period prevention, transactional transfers and immutable academic history
+- Centralized `400`, `404`, `409`, and `503` exception handling
+- Unit and `@SpringBootTest` integration tests
 - OpenAPI / Swagger documentation
+
+### Student Service (Sprint 6 additions)
+
+- Guardian profiles (`/guardians`) with unique normalized emails and soft deactivation
+- Explicit N:M guardian-student links (`/guardian-relationships`, `/students/{id}/guardians`, `/guardians/{id}/students`) with soft revocation audit trail
+- Documented future authorization contract and minor-privacy guidelines in [guardian-access-policy.md](docs/guardian-access-policy.md) (authentication/authorization deferred to Sprint 9)
 
 ## Frontend
 
@@ -529,6 +533,13 @@ PUT /classrooms/{id}
 DELETE /classrooms/{id}
 ```
 
+## Academic Domain Endpoints (Sprint 6)
+
+Full contracts and `curl` examples for `/subjects`, `/academic-periods`, `/teachers`, `/teaching-assignments`, `/enrollments`, `/guardians`, and `/guardian-relationships` are documented in [docs/endpoints.md](docs/endpoints.md) and interactively via Swagger UI:
+
+- `student-service`: `http://localhost:8081/swagger-ui/index.html`
+- `classroom-service`: `http://localhost:8082/swagger-ui/index.html`
+
 ---
 
 # Validation and Error Handling
@@ -621,17 +632,11 @@ The project already demonstrates:
 
 # Implemented Tests
 
-The backend includes unit tests for `StudentService` and `ClassroomService`. The frontend has API client tests and Playwright browser scenarios.
+The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode) across both services:
 
-## Student Service Tests
-
-- `shouldReturnAllStudents`
-- `shouldReturnStudentById`
-- `shouldSearchStudentByName`
-- `shouldCreateStudent`
-- `shouldUpdateStudent`
-- `shouldDeleteStudent`
-- `shouldThrowStudentNotFoundExceptionWhenDeletingMissingStudent`
+- **`student-service` (19 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (2), `StudentCrudAndOpenApiRegressionTest` (2).
+- **`classroom-service` (50 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (1), `EnrollmentIntegrationTest` (3), `ClassroomCrudAndOpenApiRegressionTest` (2).
+- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 5 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
 
 ## Run Tests
 
@@ -716,9 +721,9 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 6 - Academic Domain
 
-- [ ] Model enrollment, subjects, teaching assignments and academic periods
-- [ ] Implement enrollment and subject relationships using service-owned IDs
-- [ ] Define guardian-student relationships and access rules
+- [x] Model enrollment, subjects, teaching assignments and academic periods ([academic-domain.md](docs/academic-domain.md))
+- [x] Implement enrollment and subject relationships using service-owned IDs
+- [x] Define guardian-student relationships and access rules ([guardian-access-policy.md](docs/guardian-access-policy.md))
 
 ## Sprint 7 - `activity-service`
 

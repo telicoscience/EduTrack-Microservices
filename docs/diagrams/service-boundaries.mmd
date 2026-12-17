@@ -1,0 +1,25 @@
+flowchart LR
+    subgraph StudentContext["student-service (:8081) — student_db"]
+        S["Student"]
+        G["Guardian"]
+        GSR["GuardianStudentRelationship"]
+        S --- GSR
+        G --- GSR
+    end
+
+    subgraph ClassroomContext["classroom-service (:8082) — classroom_db"]
+        C["Classroom"]
+        SUB["Subject"]
+        AP["AcademicPeriod"]
+        T["Teacher"]
+        TA["TeachingAssignment"]
+        E["Enrollment (studentId: Long)"]
+        C --- TA
+        SUB --- TA
+        AP --- TA
+        T --- TA
+        C --- E
+        AP --- E
+    end
+
+    E -. "REST validation: GET /students/{studentId}" .-> S

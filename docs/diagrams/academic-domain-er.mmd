@@ -1,0 +1,114 @@
+erDiagram
+    STUDENTS {
+        bigint id PK
+        varchar name
+        varchar cpf
+        varchar registration
+        varchar grade
+        varchar class_group
+        varchar shift
+        varchar status
+        varchar guardian_name
+        double average_score
+        double attendance_rate
+    }
+
+    GUARDIANS {
+        bigint id PK
+        varchar name
+        varchar email UK
+        varchar phone
+        varchar document_number
+        varchar identity_user_id
+        boolean active
+        timestamp created_at
+    }
+
+    GUARDIAN_STUDENT_RELATIONSHIPS {
+        bigint id PK
+        bigint student_id FK
+        bigint guardian_id FK
+        varchar relationship_type
+        boolean primary_guardian
+        varchar access_scope
+        varchar status
+        date started_at
+        date ended_at
+        varchar revocation_reason
+        timestamp created_at
+    }
+
+    STUDENTS ||--o{ GUARDIAN_STUDENT_RELATIONSHIPS : "has"
+    GUARDIANS ||--o{ GUARDIAN_STUDENT_RELATIONSHIPS : "monitors"
+
+    CLASSROOMS {
+        bigint id PK
+        varchar name
+        varchar grade
+        integer school_year
+        varchar shift
+        integer capacity
+        varchar school_code
+    }
+
+    SUBJECTS {
+        bigint id PK
+        varchar code UK
+        varchar name
+        varchar description
+        integer workload_hours
+        boolean active
+    }
+
+    ACADEMIC_PERIODS {
+        bigint id PK
+        varchar code UK
+        varchar name
+        integer school_year
+        varchar period_type
+        date start_date
+        date end_date
+        varchar status
+        varchar school_code
+    }
+
+    TEACHERS {
+        bigint id PK
+        varchar employee_code UK
+        varchar name
+        varchar email UK
+        varchar specialization
+        varchar identity_user_id
+        boolean active
+    }
+
+    TEACHING_ASSIGNMENTS {
+        bigint id PK
+        bigint teacher_id FK
+        bigint classroom_id FK
+        bigint subject_id FK
+        bigint academic_period_id FK
+        integer weekly_hours
+        date start_date
+        date end_date
+        varchar status
+    }
+
+    ENROLLMENTS {
+        bigint id PK
+        bigint student_id
+        bigint classroom_id FK
+        bigint academic_period_id FK
+        date enrollment_date
+        varchar status
+        timestamp status_changed_at
+        varchar status_reason
+    }
+
+    TEACHERS ||--o{ TEACHING_ASSIGNMENTS : "assigned_to"
+    CLASSROOMS ||--o{ TEACHING_ASSIGNMENTS : "offers"
+    SUBJECTS ||--o{ TEACHING_ASSIGNMENTS : "taught_in"
+    ACADEMIC_PERIODS ||--o{ TEACHING_ASSIGNMENTS : "scheduled_for"
+
+    CLASSROOMS ||--o{ ENROLLMENTS : "receives"
+    ACADEMIC_PERIODS ||--o{ ENROLLMENTS : "scopes"

@@ -9,6 +9,7 @@ public class CreateClassroomRequest {
     private Integer schoolYear;
     private String shift;
     private Integer capacity;
+    private String schoolCode;
 
     public String getName() {
         return name;
@@ -48,5 +49,13 @@ public class CreateClassroomRequest {
 
     public void setCapacity(Integer capacity) {
         this.capacity = capacity;
+    }
+
+    public String getSchoolCode() {
+        return schoolCode;
+    }
+
+    public void setSchoolCode(String schoolCode) {
+        this.schoolCode = schoolCode;
     }
 }
