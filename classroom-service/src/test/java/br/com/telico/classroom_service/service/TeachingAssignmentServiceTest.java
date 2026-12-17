@@ -70,7 +70,7 @@ public class TeachingAssignmentServiceTest {
     void shouldCreateTeachingAssignmentWithFullContext() {
         when(assignmentRepository.existsByTeacherIdAndClassroomIdAndSubjectIdAndAcademicPeriodIdAndStatus(
                 1L, 2L, 3L, 4L, TeachingAssignmentStatus.ACTIVE)).thenReturn(false);
-        when(assignmentRepository.save(any(TeachingAssignment.class))).thenAnswer(inv -> {
+        when(assignmentRepository.saveAndFlush(any(TeachingAssignment.class))).thenAnswer(inv -> {
             TeachingAssignment a = inv.getArgument(0);
             a.setId(10L);
             return a;
@@ -127,7 +127,7 @@ public class TeachingAssignmentServiceTest {
                 4, LocalDate.of(2026, 2, 1), LocalDate.of(2026, 6, 30), TeachingAssignmentStatus.ACTIVE
         );
         when(assignmentRepository.findById(10L)).thenReturn(Optional.of(assignment));
-        when(assignmentRepository.save(any(TeachingAssignment.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(assignmentRepository.saveAndFlush(any(TeachingAssignment.class))).thenAnswer(inv -> inv.getArgument(0));
 
         TeachingAssignmentResponse response = service.deactivate(10L);
         assertEquals(TeachingAssignmentStatus.INACTIVE, response.status());

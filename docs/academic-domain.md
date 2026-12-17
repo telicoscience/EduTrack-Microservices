@@ -90,6 +90,7 @@ erDiagram
         date started_at
         date ended_at
         varchar revocation_reason
+        varchar active_relationship_key UK "guardianId:studentId when ACTIVE, NULL when REVOKED"
         timestamp created_at
     }
 
@@ -148,6 +149,7 @@ erDiagram
         date start_date
         date end_date
         varchar status "ACTIVE, INACTIVE"
+        varchar active_assignment_key UK "teacher:classroom:subject:period when ACTIVE, NULL when INACTIVE"
     }
 
     ENROLLMENTS {
@@ -159,6 +161,7 @@ erDiagram
         varchar status "ACTIVE, TRANSFERRED, COMPLETED, CANCELLED"
         timestamp status_changed_at
         varchar status_reason
+        varchar active_student_period_key UK "studentId:periodId when ACTIVE, NULL when terminal"
     }
 
     TEACHERS ||--o{ TEACHING_ASSIGNMENTS : "assigned_to"
@@ -248,7 +251,8 @@ Editable source: [academic-domain-er.mmd](diagrams/academic-domain-er.mmd).
   - `classroom` and `academicPeriod` must exist, and `academicPeriod.status` cannot be `CLOSED`.
   - A student can hold **at most one `ACTIVE` enrollment per `AcademicPeriod`** (preventing conflicting concurrent active enrollments in the same period; transferring requires transitioning the prior enrollment to `TRANSFERRED` before or during re-enrollment, preserving history).
   - A student can hold multiple enrollments across different `AcademicPeriod`s (e.g., 2025 `COMPLETED`, 2026 `ACTIVE`).
-  - If `classroom.capacity != null`, the number of `ACTIVE` enrollments for `(classroom, academicPeriod)` must not exceed `classroom.capacity` (`409 Conflict`).
+  - If `classroom.capacity != null`, the number of `ACTIVE` enrollments for `(classroom, academicPeriod)` must not exceed `classroom.capacity` (`409 Conflict`). Concurrent capacity checks are serialized via `PESSIMISTIC_WRITE` row locks on `Classroom` (`findByIdForUpdate`, locked in ascending ID order on transfers to avoid deadlocks) AFTER validating `studentId` over REST so network I/O never holds a DB lock.
+  - Database-level uniqueness under concurrency is enforced via nullable unique keys (`active_student_period_key`, `active_assignment_key`, `active_relationship_key`) that are populated while `ACTIVE` and cleared to `NULL` on terminal/inactive transitions; `DataIntegrityViolationException` is mapped to `409 Conflict` in both services.
   - Status transitions are audited (`statusChangedAt`, `statusReason`) and records are **never deleted** on transfer/completion/cancellation, preserving academic history.
 
 ---

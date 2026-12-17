@@ -27,6 +27,11 @@ public class ClassroomService {
                 .orElseThrow(() -> new ClassroomNotFoundException(id));
     }
 
+    public Classroom findByIdForUpdate(Long id) {
+        return classroomRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ClassroomNotFoundException(id));
+    }
+
     public Classroom create(CreateClassroomRequest request) {
         Classroom classroom = new Classroom();
 

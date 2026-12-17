@@ -108,8 +108,11 @@ public class TeachingAssignmentService {
         assignment.setStartDate(effectiveStart);
         assignment.setEndDate(effectiveEnd);
         assignment.setStatus(TeachingAssignmentStatus.ACTIVE);
+        assignment.setActiveAssignmentKey(TeachingAssignment.buildActiveKey(
+                teacher.getId(), classroom.getId(), subject.getId(), period.getId()
+        ));
 
-        return TeachingAssignmentResponse.from(assignmentRepository.save(assignment));
+        return TeachingAssignmentResponse.from(assignmentRepository.saveAndFlush(assignment));
     }
 
     @Transactional
@@ -117,7 +120,8 @@ public class TeachingAssignmentService {
         TeachingAssignment assignment = assignmentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("TeachingAssignment", id));
         assignment.setStatus(TeachingAssignmentStatus.INACTIVE);
-        return TeachingAssignmentResponse.from(assignmentRepository.save(assignment));
+        assignment.setActiveAssignmentKey(null);
+        return TeachingAssignmentResponse.from(assignmentRepository.saveAndFlush(assignment));
     }
 
     private void validateDatesWithinPeriod(LocalDate startDate, LocalDate endDate, AcademicPeriod period) {

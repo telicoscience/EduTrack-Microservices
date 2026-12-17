@@ -110,8 +110,11 @@ public class GuardianRelationshipService {
         relationship.setStatus(RelationshipStatus.ACTIVE);
         relationship.setStartedAt(request.getStartedAt() != null ? request.getStartedAt() : LocalDate.now());
         relationship.setCreatedAt(Instant.now());
+        relationship.setActiveRelationshipKey(
+                GuardianStudentRelationship.buildActiveKey(guardian.getId(), student.getId())
+        );
 
-        return GuardianRelationshipResponse.from(relationshipRepository.save(relationship));
+        return GuardianRelationshipResponse.from(relationshipRepository.saveAndFlush(relationship));
     }
 
     @Transactional
@@ -124,6 +127,7 @@ public class GuardianRelationshipService {
         }
 
         relationship.setStatus(RelationshipStatus.REVOKED);
+        relationship.setActiveRelationshipKey(null);
         relationship.setEndedAt(LocalDate.now());
         if (request != null && request.getReason() != null && !request.getReason().trim().isEmpty()) {
             relationship.setRevocationReason(request.getReason().trim());
@@ -131,6 +135,6 @@ public class GuardianRelationshipService {
             relationship.setRevocationReason("Revoked administratively");
         }
 
-        return GuardianRelationshipResponse.from(relationshipRepository.save(relationship));
+        return GuardianRelationshipResponse.from(relationshipRepository.saveAndFlush(relationship));
     }
 }

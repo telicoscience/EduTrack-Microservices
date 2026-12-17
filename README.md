@@ -634,8 +634,8 @@ The project already demonstrates:
 
 The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode) across both services:
 
-- **`student-service` (19 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (2), `StudentCrudAndOpenApiRegressionTest` (2).
-- **`classroom-service` (50 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (1), `EnrollmentIntegrationTest` (3), `ClassroomCrudAndOpenApiRegressionTest` (2).
+- **`student-service` (20 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2).
+- **`classroom-service` (55 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2 — including concurrent assignment uniqueness and period date-shrink protection), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4 — multi-threaded duplicate enrollment, `capacity = 1` race, re-enrollment after cancellation, `409` referential integrity guard and non-positive capacity validation), `ClassroomCrudAndOpenApiRegressionTest` (2).
 - **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 5 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
 
 ## Run Tests

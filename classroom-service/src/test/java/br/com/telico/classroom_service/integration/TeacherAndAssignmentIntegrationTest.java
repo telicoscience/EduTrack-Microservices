@@ -1,12 +1,21 @@
 package br.com.telico.classroom_service.integration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -163,5 +172,100 @@ public class TeacherAndAssignmentIntegrationTest {
         mockMvc.perform(get("/teaching-assignments?teacherId={id}&status=ACTIVE", teacherId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
+
+        // Re-creating assignment after deactivation succeeds (active key released)
+        mockMvc.perform(post("/teaching-assignments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mathAssignment))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void shouldPreventConcurrentDuplicateAssignmentsAndProtectPeriodDateBounds() throws Exception {
+        MvcResult teacherResult = mockMvc.perform(post("/teachers")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "employeeCode": "t-200",
+                                  "name": "Prof. Clara",
+                                  "email": "clara@school.example"
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long teacherId = objectMapper.readTree(teacherResult.getResponse().getContentAsString()).get("id").asLong();
+
+        String payload = """
+                {
+                  "teacherId": %d,
+                  "classroomId": %d,
+                  "subjectId": %d,
+                  "academicPeriodId": %d,
+                  "weeklyHours": 4
+                }
+                """.formatted(teacherId, classroom.getId(), math.getId(), period.getId());
+
+        int threads = 5;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch gate = new CountDownLatch(1);
+        List<Future<Integer>> results = new ArrayList<>();
+        for (int i = 0; i < threads; i++) {
+            Callable<Integer> task = () -> {
+                gate.await();
+                return mockMvc.perform(post("/teaching-assignments")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(payload))
+                        .andReturn().getResponse().getStatus();
+            };
+            results.add(pool.submit(task));
+        }
+        gate.countDown();
+        int created = 0;
+        int conflicts = 0;
+        for (Future<Integer> f : results) {
+            int code = f.get();
+            if (code == 201) {
+                created++;
+            } else if (code == 409) {
+                conflicts++;
+            }
+        }
+        pool.shutdown();
+
+        assertEquals(1, created);
+        assertEquals(threads - 1, conflicts);
+
+        // Shrinking period dates so active assignment falls outside must be rejected with 400
+        mockMvc.perform(put("/academic-periods/{id}", period.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "code": "2026-S1",
+                                  "name": "1st Semester 2026",
+                                  "schoolYear": 2026,
+                                  "periodType": "SEMESTER",
+                                  "startDate": "2026-03-01",
+                                  "endDate": "2026-06-30",
+                                  "schoolCode": "SCH-01"
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("Business rule violation"));
+
+        // Non-positive IDs must fail validation with 400
+        mockMvc.perform(post("/teaching-assignments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "teacherId": 0,
+                                  "classroomId": -1,
+                                  "subjectId": 0,
+                                  "academicPeriodId": -5
+                                }
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.teacherId").exists())
+                .andExpect(jsonPath("$.fields.classroomId").exists());
     }
 }

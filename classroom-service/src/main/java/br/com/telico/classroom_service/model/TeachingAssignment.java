@@ -48,6 +48,13 @@ public class TeachingAssignment {
     @Column(nullable = false, length = 20)
     private TeachingAssignmentStatus status = TeachingAssignmentStatus.ACTIVE;
 
+    @Column(name = "active_assignment_key", unique = true, length = 128)
+    private String activeAssignmentKey;
+
+    public static String buildActiveKey(Long teacherId, Long classroomId, Long subjectId, Long academicPeriodId) {
+        return teacherId + ":" + classroomId + ":" + subjectId + ":" + academicPeriodId;
+    }
+
     public TeachingAssignment() {
     }
 
@@ -143,5 +150,13 @@ public class TeachingAssignment {
 
     public void setStatus(TeachingAssignmentStatus status) {
         this.status = status;
+    }
+
+    public String getActiveAssignmentKey() {
+        return activeAssignmentKey;
+    }
+
+    public void setActiveAssignmentKey(String activeAssignmentKey) {
+        this.activeAssignmentKey = activeAssignmentKey;
     }
 }

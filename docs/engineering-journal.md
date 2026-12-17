@@ -307,6 +307,32 @@ Validar de ponta a ponta a integração entre `student-service` e `classroom-ser
 ## Conhecimentos relevantes para entrevistas técnicas
 - Como validar comunicação entre microsserviços em três níveis complementares: testes de contrato do cliente HTTP (`MockRestServiceServer`), testes de integração de serviço (`@MockitoBean` + H2) e smoke tests reais com bancos descartáveis simulando falha de dependência (`503`).
 
+---
+
+# 2026-12-16 — Auditoria técnica e endurecimento da Sprint 6 (`fix/sprint-6-validation`)
+
+## Problema resolvido
+Auditar rigorosamente a entrega integrada da Sprint 6 (`bc17790`) sob a ótica de concorrência, integridade de banco de dados, contratos REST e consistência documental, corrigindo condições de corrida (TOCTOU) e falhas `HTTP 500` em violações de restrições de banco.
+
+## Defeitos encontrados e corrigidos
+1. **Concorrência em `Enrollment` (`8316db7`)**: sem restrição única em banco nem lock pessimista em `Classroom`, requisições simultâneas podiam duplicar matrícula `ACTIVE` no mesmo `(studentId, academicPeriodId)` ou estourar `Classroom.capacity`. Corrigido com coluna `active_student_period_key` (`UNIQUE`, `NULL` em estados terminais), `@Lock(LockModeType.PESSIMISTIC_WRITE)` em `ClassroomRepository.findByIdForUpdate` (com ordenação determinística de IDs na transferência para evitar deadlock, após a chamada REST ao `student-service` para não segurar lock durante I/O de rede) e `saveAndFlush` antes da inserção na transferência.
+2. **Concorrência em `TeachingAssignment` e `GuardianStudentRelationship` (`965c61e`)**: adicionadas chaves únicas anuláveis (`active_assignment_key` e `active_relationship_key`), garantindo unicidade atômica no banco sob concorrência e liberando recriação após `INACTIVE`/`REVOKED` preservando histórico.
+3. **Tratamento de `DataIntegrityViolationException` (`8316db7`, `965c61e`)**: ambos os `GlobalExceptionHandler` passaram a mapear violações de unicidade e integridade referencial (ex.: `DELETE /classrooms/{id}` ou `DELETE /students/{id}` com vínculos ativos) para `HTTP 409 Conflict` em vez de `HTTP 500`.
+4. **Validações complementares (`8316db7`, `965c61e`)**: `@Positive` em `CreateClassroomRequest.capacity` e nos IDs de `TeachingAssignmentRequest`; proteção em `AcademicPeriodService.update` contra encolhimento de datas que deixe atribuições ativas fora do período.
+
+## Testes executados e resultados reais (pós-correção)
+- `student-service` (`./mvnw test`): **20/20 aprovados**, 0 falhas, 0 erros, 0 ignorados.
+- `classroom-service` (`./mvnw test`): **55/55 aprovados**, 0 falhas, 0 erros, 0 ignorados.
+- `frontend` (`npm ci && npm run lint && npm test && npm run build`): **5/5 testes unitários aprovados**, lint sem erros, build concluído.
+- Auditoria REST live em PostgreSQL 16 descartável (`edutrack-audit-student-db` e `edutrack-audit-classroom-db`): **6/6 grupos aprovados** (OpenAPI `/v3/api-docs`, CRUDs, validações `400`/`404`/`409`, testes concorrentes `Promise.all` contra PostgreSQL real para `TeachingAssignment`, `GuardianStudentRelationship`, `Enrollment` capacidade=1 e duplicidade, transferência atômica, exclusão referenciada `409` e indisponibilidade do `student-service` retornando `HTTP 503`).
+- Playwright E2E (`npm run test:e2e` com PostgreSQL 16 descartável): **2/2 cenários aprovados** (`Student` e `Classroom`).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- **Padrão de chave única anulável (`UNIQUE` com `NULL`)**: como garantir unicidade parcial (apenas registros `ACTIVE`) de forma portável entre PostgreSQL e H2 sem abrir brecha para condições de corrida TOCTOU.
+- **Lock pessimista (`SELECT ... FOR UPDATE`) sem segurar lock durante chamadas HTTP**: validar dependências externas antes de adquirir lock de linha e ordenar locks por ID ascendente em transferências para prevenir deadlocks.
+- **Ordem de flush no Hibernate (`saveAndFlush`)**: por que `INSERT` ocorre antes de `UPDATE` por padrão no flush automático e como `saveAndFlush` evita violações falsas de unicidade durante transferências transacionais.
+
+
 
 
 
