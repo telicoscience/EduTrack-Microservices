@@ -21,6 +21,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
+import br.com.telico.classroom_service.repository.EnrollmentRepository;
 import br.com.telico.classroom_service.repository.SubjectRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 
@@ -36,6 +37,9 @@ public class SubjectAndAcademicPeriodIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
+    private EnrollmentRepository enrollmentRepository;
+
+    @Autowired
     private TeachingAssignmentRepository teachingAssignmentRepository;
 
     @Autowired
@@ -46,6 +50,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        enrollmentRepository.deleteAll();
         teachingAssignmentRepository.deleteAll();
         subjectRepository.deleteAll();
         academicPeriodRepository.deleteAll();

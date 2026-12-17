@@ -201,6 +201,40 @@ Implementar o cadastro acadêmico de professores e seus vínculos com turmas, di
 - Problema N+1 em Hibernate/JPA e como `JOIN FETCH` resolve carregamento de grafos em listagens filtradas.
 - Por que entidades associativas ricas (`TeachingAssignment`) substituem `@ManyToMany` sempre que a relação possui ciclo de vida ou atributos próprios.
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.4 — Matrículas (`Enrollment`) e integração entre serviços
+
+## Problema resolvido
+Implementar o ciclo de vida completo de matrículas acadêmicas no `classroom-service`, validando a existência do estudante no `student-service` por contrato REST explícito (sem JPA cross-database), controlando capacidade, impedindo duplicidades ativas no mesmo período e preservando integralmente o histórico acadêmico.
+
+## Conceitos técnicos empregados
+- Comunicação síncrona entre microsserviços com Spring `RestClient`, timeouts explícitos (`connect-timeout-ms`, `read-timeout-ms`) e abstração por interface (`StudentServiceClient`).
+- Tradução explícita de falhas de integração: `404` do `student-service` propagado como `ResourceNotFoundException` (`404`); indisponibilidade/timeout/`5xx` traduzido para `ExternalServiceUnavailableException` (`503 Service Unavailable`).
+- Transações atômicas com `@Transactional` na operação de transferência (`POST /enrollments/{id}/transfer`), encerrando a matrícula anterior como `TRANSFERRED` e criando nova matrícula `ACTIVE` sem apagar histórico.
+- Testes de cliente HTTP com `MockRestServiceServer` e testes de integração `@SpringBootTest` com `@MockitoBean`.
+
+## Decisões arquiteturais
+- `Enrollment.studentId` armazenado como `Long` simples (ID pertencente ao `student-service`), preservando autonomia de bancos de dados.
+- Impedir mais de uma matrícula `ACTIVE` do mesmo estudante no mesmo `AcademicPeriod` (`409 Conflict`), permitindo múltiplas matrículas em anos/períodos distintos e após transferência/cancelamento.
+- Tornar status terminais (`TRANSFERRED`, `COMPLETED`, `CANCELLED`) imutáveis para preservar trilha de auditoria acadêmica.
+- Manter intactos os campos acadêmicos legados em `Student` no `student-service`, seguindo o plano de migração gradual documentado na ADR-003.
+
+## Alternativas consideradas
+- Alterar `classroom_id` diretamente na matrícula existente ao transferir de turma: descartado porque sobrescreve o histórico de qual turma o estudante frequentou antes da transferência.
+- Deixar de validar `studentId` no `student-service`: descartado porque permitiria matrículas órfãs apontando para estudantes inexistentes.
+
+## Dificuldades encontradas
+- Garantir isolamento de testes integrados do `StudentServiceClient` sem depender de rede externa nem acoplar os testes do `classroom-service` ao processo ativo do `student-service` — resolvido com `MockRestServiceServer` no teste do cliente e `@MockitoBean` no teste de integração do controller/serviço (além da validação real entre serviços na Task 6.6).
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **48/48 aprovados** (`RestStudentServiceClientTest` 4, `EnrollmentServiceTest` 8, `EnrollmentIntegrationTest` 3, mais 33 testes anteriores sem regressão).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre `404 Not Found` (recurso inexistente no serviço dono), `409 Conflict` (violação de estado/unicidade/capacidade) e `503 Service Unavailable` (dependência externa indisponível).
+- Preservação de histórico acadêmico via transições de estado imutáveis e transferências transacionais em vez de sobrescrita destrutiva.
+
+
 
 
 

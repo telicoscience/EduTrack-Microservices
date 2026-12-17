@@ -71,4 +71,15 @@ public class GlobalExceptionHandler {
         response.put("message", "Invalid request body or enum/date format");
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
     }
+
+    @ExceptionHandler(ExternalServiceUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> handleExternalServiceUnavailable(
+            ExternalServiceUnavailableException exception
+    ) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", 503);
+        response.put("error", "Service unavailable");
+        response.put("message", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(response);
+    }
 }

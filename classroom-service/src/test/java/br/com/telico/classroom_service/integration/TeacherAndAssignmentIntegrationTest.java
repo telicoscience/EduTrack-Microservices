@@ -27,6 +27,7 @@ import br.com.telico.classroom_service.model.Classroom;
 import br.com.telico.classroom_service.model.Subject;
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
 import br.com.telico.classroom_service.repository.ClassroomRepository;
+import br.com.telico.classroom_service.repository.EnrollmentRepository;
 import br.com.telico.classroom_service.repository.SubjectRepository;
 import br.com.telico.classroom_service.repository.TeacherRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
@@ -41,6 +42,9 @@ public class TeacherAndAssignmentIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private EnrollmentRepository enrollmentRepository;
 
     @Autowired
     private TeachingAssignmentRepository assignmentRepository;
@@ -64,6 +68,7 @@ public class TeacherAndAssignmentIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        enrollmentRepository.deleteAll();
         assignmentRepository.deleteAll();
         teacherRepository.deleteAll();
         classroomRepository.deleteAll();
