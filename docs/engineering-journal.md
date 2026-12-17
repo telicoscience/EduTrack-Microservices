@@ -136,6 +136,41 @@ Definir o modelo de domínio acadêmico completo (`Student`, `Classroom`, `Subje
 - Por que microsserviços não devem compartilhar tabelas ou usar `@ManyToOne` entre bancos distintos (acoplamento de schema, deploys travados e perda de autonomia).
 - Como evoluir um modelo de dados sem quebrar clientes existentes usando o padrão de convivência temporária (*expand and contract*).
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.2 — Disciplinas (`Subject`) e Períodos Letivos (`AcademicPeriod`)
+
+## Problema resolvido
+Implementar o gerenciamento completo de disciplinas e períodos letivos no `classroom-service`, com persistência JPA, contratos REST com DTOs, validação de datas/unicidade, ciclo de vida de períodos e tratamento centralizado de exceções (`400`, `404`, `409`).
+
+## Conceitos técnicos empregados
+- Spring Data JPA, enums persistidos com `@Enumerated(EnumType.STRING)` e índices de unicidade em banco.
+- Java 21 `record` para DTOs de resposta imutáveis (`SubjectResponse`, `AcademicPeriodResponse`).
+- Bean Validation (`@NotBlank`, `@NotNull`, `@Positive`, `@Min`, `@Max`, `@Size`) combinada com validações de regras de negócio no serviço.
+- `@RestControllerAdvice` padronizado no `classroom-service` cobrindo validação (`400`), regra de negócio (`400`), recurso ausente (`404`) e duplicidade (`409`).
+- Documentação OpenAPI com anotações `@Tag` e `@Operation`.
+- Testes unitários com JUnit 5/Mockito e testes de integração `@SpringBootTest` + `MockMvc` + H2 em modo PostgreSQL.
+
+## Decisões arquiteturais
+- Normalizar códigos de disciplina e período letivo (`trim` + uppercase) para impedir duplicidades causadas apenas por capitalização diferente.
+- Desativação lógica de `Subject` (`active = false`) em `DELETE /subjects/{id}` para preservar integridade do histórico acadêmico.
+- Bloquear alteração ou reabertura de `AcademicPeriod` com status `CLOSED`, preparando imutabilidade de diários encerrados (Sprint 22).
+- Adicionar atributo opcional `schoolCode` em `Classroom` e `AcademicPeriod` sem quebrar contratos existentes de CRUD.
+
+## Alternativas consideradas
+- Exclusão física de disciplinas: descartada para não quebrar atribuições docentes e histórico de períodos encerrados.
+
+## Dificuldades encontradas
+- `GlobalExceptionHandler` do `classroom-service` ainda não tratava erros de validação Bean Validation (`MethodArgumentNotValidException`), o que foi corrigido mantendo compatibilidade com o formato JSON já usado pelo frontend e pelo `student-service`.
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **21/21 aprovados** (`ClassroomServiceTest` 6, `SubjectServiceTest` 6, `AcademicPeriodServiceTest` 6, `SubjectAndAcademicPeriodIntegrationTest` 3).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que `@Enumerated(EnumType.STRING)` é preferível a `EnumType.ORDINAL` (evita corrupção silenciosa ao reordenar ou inserir valores no enum).
+- Separação entre validação sintática (Bean Validation na borda HTTP) e invariantes de domínio (regras de intervalo de datas, unicidade e transições de estado na camada de serviço).
+
+
 
 
 

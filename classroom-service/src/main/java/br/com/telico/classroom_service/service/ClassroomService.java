@@ -35,6 +35,7 @@ public class ClassroomService {
         classroom.setSchoolYear(request.getSchoolYear());
         classroom.setShift(request.getShift());
         classroom.setCapacity(request.getCapacity());
+        classroom.setSchoolCode(request.getSchoolCode());
 
         return classroomRepository.save(classroom);
     }
@@ -47,6 +48,7 @@ public class ClassroomService {
         classroom.setSchoolYear(request.getSchoolYear());
         classroom.setShift(request.getShift());
         classroom.setCapacity(request.getCapacity());
+        classroom.setSchoolCode(request.getSchoolCode());
 
         return classroomRepository.save(classroom);
     }
