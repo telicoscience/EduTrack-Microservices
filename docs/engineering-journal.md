@@ -265,6 +265,49 @@ Modelar e implementar vínculos N:M entre responsáveis e estudantes no `student
 - Princípios de privacidade de menores (LGPD Art. 14): minimização de dados, revogação auditável e verificação server-side de vínculo antes de expor boletins.
 - Por que nunca improvisar autenticação/autorização antes da camada dedicada de identidade (risco de bypass e falsa garantia de segurança).
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.6 — Integração entre serviços, regressão e documentação final
+
+## Problema resolvido
+Validar de ponta a ponta a integração entre `student-service` e `classroom-service`, assegurar ausência de regressões nos CRUDs da Sprint 5 e no frontend React, verificar tratamento real de indisponibilidade (`503`) e atualizar README, contratos HTTP e OpenAPI.
+
+## Conceitos técnicos empregados
+- Testes de regressão de contrato REST e verificação automatizada de especificação OpenAPI (`/v3/api-docs`).
+- Teste integrado real entre os dois serviços Spring Boot conectados a bancos PostgreSQL 16 descartáveis (`--rm`, sem volumes persistentes).
+- Validação de resiliência de borda: derrubada controlada do `student-service` confirmando retorno `HTTP 503 Service Unavailable` no endpoint `POST /enrollments` do `classroom-service`.
+- Regressão E2E com Playwright contra os backends atualizados da Sprint 6.
+
+## Decisões arquiteturais
+- Não expandir o frontend nesta sprint além da validação de regressão, preservando o escopo focado no domínio acadêmico backend e evitando acoplamento prematuro antes das Sprints 7–9.
+- Documentar exemplos completos de requisições `curl` em `docs/endpoints.md` e referenciar os documentos de domínio e política de acesso diretamente no `README.md`.
+
+## Alternativas consideradas
+- Criar telas React para todos os novos recursos da Sprint 6 imediatamente: descartado por extrapolar o escopo da sprint e duplicar trabalho planejado para o workspace docente nas Sprints 15–23.
+
+## Dificuldades encontradas
+- Durante a Sprint 6 foi detectada uma renomeação externa da branch local para `main` antes do commit da Task 6.4; corrigido imediatamente sem perda de histórico via `git branch -m` e restauração da `main` apontando para `origin/main` (`41f6ca7`), preservando integralmente o `stash@{0}` original.
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **19/19 aprovados** (unitários + integração JPA/MockMvc + regressão CRUD + OpenAPI).
+- `classroom-service` (`./mvnw test`): **50/50 aprovados** (unitários + `MockRestServiceServer` + integração JPA/MockMvc + regressão CRUD + OpenAPI).
+- `frontend` (`npm run lint && npm test && npm run build`): **lint sem erros, 5/5 testes unitários aprovados, build concluído**.
+- Validação live cross-service em PostgreSQL 16 descartável: criação de estudante, responsável, vínculo (`201`), turma, disciplina, período, professor, atribuição (`201`), matrícula validada em tempo real (`201`), estudante inexistente (`404`), `/v3/api-docs` em ambos (`200`) e `student-service` indisponível retornando `503`.
+- Playwright E2E (`npm run test:e2e`) contra backends da Sprint 6 + PostgreSQL descartáveis: **2/2 cenários aprovados** sem regressões.
+
+## Rastreabilidade de commits da branch `feature/sprint-6-academic-domain`
+- `2c23436` — `docs: validate and close Sprint 5`
+- `9bde294` — `docs(domain): model academic entities and service boundaries`
+- `c69af09` — `feat(academic): implement subjects and academic periods`
+- `9ae8038` — `feat(academic): implement teachers and teaching assignments`
+- `48ee6a3` — `feat(enrollment): implement academic enrollment lifecycle`
+- `70eccbc` — `feat(academic): model guardian-student relationships`
+- `db6ce63` — `test(academic): validate Sprint 6 integration and regressions`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Como validar comunicação entre microsserviços em três níveis complementares: testes de contrato do cliente HTTP (`MockRestServiceServer`), testes de integração de serviço (`@MockitoBean` + H2) e smoke tests reais com bancos descartáveis simulando falha de dependência (`503`).
+
+
 
 
 
