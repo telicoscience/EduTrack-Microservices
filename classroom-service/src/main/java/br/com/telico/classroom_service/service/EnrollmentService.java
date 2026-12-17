@@ -85,15 +85,16 @@ public class EnrollmentService {
 
     @Transactional
     public EnrollmentResponse create(CreateEnrollmentRequest request) {
-        Classroom classroom = classroomService.findById(request.getClassroomId());
         AcademicPeriod period = academicPeriodService.findEntityById(request.getAcademicPeriodId());
 
         if (period.getStatus() == AcademicPeriodStatus.CLOSED) {
             throw new BusinessRuleException("Cannot create enrollments in a closed academic period");
         }
 
-        // Validate external student reference via student-service REST contract
+        // Validate external student reference BEFORE acquiring a pessimistic DB lock
         studentServiceClient.verifyStudentExists(request.getStudentId());
+
+        Classroom classroom = classroomService.findByIdForUpdate(request.getClassroomId());
 
         boolean alreadyActiveInPeriod = enrollmentRepository
                 .existsByStudentIdAndAcademicPeriodIdAndStatus(
@@ -122,8 +123,9 @@ public class EnrollmentService {
         enrollment.setStatus(EnrollmentStatus.ACTIVE);
         enrollment.setStatusChangedAt(Instant.now());
         enrollment.setStatusReason("Initial enrollment");
+        enrollment.setActiveStudentPeriodKey(Enrollment.buildActiveKey(request.getStudentId(), period.getId()));
 
-        return EnrollmentResponse.from(enrollmentRepository.save(enrollment));
+        return EnrollmentResponse.from(enrollmentRepository.saveAndFlush(enrollment));
     }
 
     @Transactional
@@ -142,10 +144,11 @@ public class EnrollmentService {
         }
 
         enrollment.setStatus(request.getStatus());
+        enrollment.setActiveStudentPeriodKey(null);
         enrollment.setStatusChangedAt(Instant.now());
         enrollment.setStatusReason(trimToNull(request.getReason()));
 
-        return EnrollmentResponse.from(enrollmentRepository.save(enrollment));
+        return EnrollmentResponse.from(enrollmentRepository.saveAndFlush(enrollment));
     }
 
     @Transactional
@@ -156,7 +159,9 @@ public class EnrollmentService {
         if (current.getStatus() != EnrollmentStatus.ACTIVE) {
             throw new BusinessRuleException("Only ACTIVE enrollments can be transferred");
         }
-        if (current.getClassroom().getId().equals(request.getTargetClassroomId())) {
+        Long sourceClassroomId = current.getClassroom().getId();
+        Long targetClassroomId = request.getTargetClassroomId();
+        if (sourceClassroomId.equals(targetClassroomId)) {
             throw new BusinessRuleException("Target classroom must differ from current classroom");
         }
 
@@ -165,15 +170,24 @@ public class EnrollmentService {
             throw new BusinessRuleException("Cannot transfer enrollment in a closed academic period");
         }
 
-        Classroom targetClassroom = classroomService.findById(request.getTargetClassroomId());
+        // Lock classrooms in ascending ID order to avoid deadlocks and serialize capacity checks
+        Classroom targetClassroom;
+        if (sourceClassroomId < targetClassroomId) {
+            classroomService.findByIdForUpdate(sourceClassroomId);
+            targetClassroom = classroomService.findByIdForUpdate(targetClassroomId);
+        } else {
+            targetClassroom = classroomService.findByIdForUpdate(targetClassroomId);
+            classroomService.findByIdForUpdate(sourceClassroomId);
+        }
         enforceCapacity(targetClassroom, period);
 
         Instant now = Instant.now();
         String reason = trimToNull(request.getReason());
         current.setStatus(EnrollmentStatus.TRANSFERRED);
+        current.setActiveStudentPeriodKey(null);
         current.setStatusChangedAt(now);
         current.setStatusReason(reason != null ? reason : "Transferred to classroom " + targetClassroom.getId());
-        enrollmentRepository.save(current);
+        enrollmentRepository.saveAndFlush(current);
 
         Enrollment next = new Enrollment();
         next.setStudentId(current.getStudentId());
@@ -182,9 +196,10 @@ public class EnrollmentService {
         next.setEnrollmentDate(request.getTransferDate() != null ? request.getTransferDate() : LocalDate.now());
         next.setStatus(EnrollmentStatus.ACTIVE);
         next.setStatusChangedAt(now);
-        next.setStatusReason(reason != null ? reason : "Transferred from classroom " + current.getClassroom().getId());
+        next.setStatusReason(reason != null ? reason : "Transferred from classroom " + sourceClassroomId);
+        next.setActiveStudentPeriodKey(Enrollment.buildActiveKey(current.getStudentId(), period.getId()));
 
-        return EnrollmentResponse.from(enrollmentRepository.save(next));
+        return EnrollmentResponse.from(enrollmentRepository.saveAndFlush(next));
     }
 
     private void enforceCapacity(Classroom classroom, AcademicPeriod period) {

@@ -63,6 +63,8 @@ public class EnrollmentServiceTest {
 
         when(classroomService.findById(1L)).thenReturn(classroomA);
         when(classroomService.findById(2L)).thenReturn(classroomB);
+        when(classroomService.findByIdForUpdate(1L)).thenReturn(classroomA);
+        when(classroomService.findByIdForUpdate(2L)).thenReturn(classroomB);
         when(academicPeriodService.findEntityById(10L)).thenReturn(activePeriod);
     }
 
@@ -72,7 +74,7 @@ public class EnrollmentServiceTest {
                 .thenReturn(false);
         when(enrollmentRepository.countByClassroomIdAndAcademicPeriodIdAndStatus(1L, 10L, EnrollmentStatus.ACTIVE))
                 .thenReturn(1L);
-        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(inv -> {
+        when(enrollmentRepository.saveAndFlush(any(Enrollment.class))).thenAnswer(inv -> {
             Enrollment e = inv.getArgument(0);
             e.setId(50L);
             return e;
@@ -150,7 +152,7 @@ public class EnrollmentServiceTest {
         when(enrollmentRepository.findById(50L)).thenReturn(Optional.of(active));
         when(enrollmentRepository.countByClassroomIdAndAcademicPeriodIdAndStatus(2L, 10L, EnrollmentStatus.ACTIVE))
                 .thenReturn(5L);
-        when(enrollmentRepository.save(any(Enrollment.class))).thenAnswer(inv -> {
+        when(enrollmentRepository.saveAndFlush(any(Enrollment.class))).thenAnswer(inv -> {
             Enrollment e = inv.getArgument(0);
             if (e.getId() == null) {
                 e.setId(51L);

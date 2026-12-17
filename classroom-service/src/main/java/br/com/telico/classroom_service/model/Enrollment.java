@@ -47,6 +47,13 @@ public class Enrollment {
     @Column(length = 300)
     private String statusReason;
 
+    @Column(name = "active_student_period_key", unique = true, length = 64)
+    private String activeStudentPeriodKey;
+
+    public static String buildActiveKey(Long studentId, Long academicPeriodId) {
+        return studentId + ":" + academicPeriodId;
+    }
+
     public Enrollment() {
     }
 
@@ -132,5 +139,13 @@ public class Enrollment {
 
     public void setStatusReason(String statusReason) {
         this.statusReason = statusReason;
+    }
+
+    public String getActiveStudentPeriodKey() {
+        return activeStudentPeriodKey;
+    }
+
+    public void setActiveStudentPeriodKey(String activeStudentPeriodKey) {
+        this.activeStudentPeriodKey = activeStudentPeriodKey;
     }
 }

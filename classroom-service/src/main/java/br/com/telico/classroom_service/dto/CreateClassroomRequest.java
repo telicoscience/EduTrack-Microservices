@@ -1,6 +1,7 @@
 package br.com.telico.classroom_service.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 
 public class CreateClassroomRequest {
     @NotBlank
@@ -8,6 +9,7 @@ public class CreateClassroomRequest {
     private String grade;
     private Integer schoolYear;
     private String shift;
+    @Positive(message = "capacity must be positive")
     private Integer capacity;
     private String schoolCode;
 

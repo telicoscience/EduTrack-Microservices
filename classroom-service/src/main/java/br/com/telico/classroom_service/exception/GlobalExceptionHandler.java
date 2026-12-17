@@ -3,6 +3,7 @@ package br.com.telico.classroom_service.exception;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -37,6 +38,15 @@ public class GlobalExceptionHandler {
         response.put("status", 409);
         response.put("error", "Conflict");
         response.put("message", exception.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException exception) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", 409);
+        response.put("error", "Conflict");
+        response.put("message", "Operation violates a uniqueness or referential integrity constraint");
         return ResponseEntity.status(HttpStatus.CONFLICT).body(response);
     }
 
