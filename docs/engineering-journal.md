@@ -66,4 +66,41 @@ Implementar atualização de alunos com persistência real.
 - `save()` no JPA pode inserir ou atualizar
 - Logs do Spring indicam problemas de rota, injeção, banco e validação
 
+---
+
+# 2026-12-16 — Validação e encerramento da Sprint 5
+
+## Problema resolvido
+Consolidar evidências automatizadas para todos os critérios de aceitação da Sprint 5 (issue #2), complementando os testes manuais realizados localmente pelo proprietário.
+
+## Conceitos técnicos empregados
+- Testes unitários de serviço com JUnit 5 e Mockito (`student-service` e `classroom-service`).
+- Testes unitários da camada cliente HTTP do frontend com `node:test` e mock de `fetch`.
+- Análise estática com ESLint e build de produção com Vite.
+- Testes End-to-End (E2E) com Playwright controlando Chromium real contra APIs Spring Boot e bancos PostgreSQL descartáveis.
+- Centralização de requisições HTTP (`frontend/src/api/client.js`) e configuração via variáveis de ambiente (`VITE_STUDENT_API_URL`, `VITE_CLASSROOM_API_URL`).
+
+## Decisões arquiteturais
+- Executar a suíte E2E contra containers PostgreSQL descartáveis (`--rm`, sem volumes persistentes) nas portas temporárias `15433` e `15434`, evitando poluir os bancos de desenvolvimento (`5433`/`5434`).
+- Manter os dados de teste 100% sintéticos e efêmeros, validando o ciclo completo de criação, validação de campo obrigatório, busca, edição, recarregamento de página, cancelamento de exclusão, exclusão definitiva e tratamento de `404`.
+
+## Alternativas consideradas
+- Executar E2E diretamente nos bancos locais persistentes: descartado por risco de misturar dados sintéticos de teste com dados de desenvolvimento local e violar a política de bancos descartáveis.
+
+## Dificuldades encontradas
+- As portas padrão (`8081`, `8082`, `5173`) estavam ocupadas pelos processos locais de validação manual; foram encerrados temporariamente com autorização do proprietário para execução limpa da suíte Playwright e os containers descartáveis foram removidos ao final.
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **7/7 aprovados** (`StudentServiceTest`).
+- `classroom-service` (`./mvnw test`): **6/6 aprovados** (`ClassroomServiceTest`).
+- `frontend` (`npm run lint`): **aprovado sem erros**.
+- `frontend` (`npm test`): **5/5 aprovados** (`tests/api.test.js`).
+- `frontend` (`npm run build`): **build concluído sem erros**.
+- `frontend` (`npm run test:e2e` com Playwright + PostgreSQL descartáveis): **2/2 cenários aprovados** (`Student` e `Classroom` — criar, validar nome vazio, editar, recarregar, cancelar exclusão, excluir e validar `404`).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre testes unitários (isolam uma unidade com mocks), testes de integração (validam fronteiras entre componentes/banco) e testes E2E (simulam a jornada real do usuário ponta a ponta no navegador).
+- Importância de bancos descartáveis e dados sintéticos em pipelines de teste para garantir idempotência, isolamento e privacidade.
+
+
 
