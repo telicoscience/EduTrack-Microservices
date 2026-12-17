@@ -22,6 +22,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
 import br.com.telico.classroom_service.repository.SubjectRepository;
+import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,6 +36,9 @@ public class SubjectAndAcademicPeriodIntegrationTest {
     private ObjectMapper objectMapper;
 
     @Autowired
+    private TeachingAssignmentRepository teachingAssignmentRepository;
+
+    @Autowired
     private SubjectRepository subjectRepository;
 
     @Autowired
@@ -42,6 +46,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
 
     @BeforeEach
     void setUp() {
+        teachingAssignmentRepository.deleteAll();
         subjectRepository.deleteAll();
         academicPeriodRepository.deleteAll();
     }

@@ -170,6 +170,38 @@ Implementar o gerenciamento completo de disciplinas e períodos letivos no `clas
 - Por que `@Enumerated(EnumType.STRING)` é preferível a `EnumType.ORDINAL` (evita corrupção silenciosa ao reordenar ou inserir valores no enum).
 - Separação entre validação sintática (Bean Validation na borda HTTP) e invariantes de domínio (regras de intervalo de datas, unicidade e transições de estado na camada de serviço).
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.3 — Professores (`Teacher`) e Atribuições Docentes (`TeachingAssignment`)
+
+## Problema resolvido
+Implementar o cadastro acadêmico de professores e seus vínculos com turmas, disciplinas e períodos letivos (`TeachingAssignment`), mantendo separação explícita em relação às futuras contas de autenticação (Sprint 9) e fornecendo o contexto completo exigido pelo roadmap de IHC (Sprints 15–23).
+
+## Conceitos técnicos empregados
+- Relacionamentos JPA locais (`@ManyToOne(fetch = FetchType.LAZY)`) dentro de `classroom_db` e consultas JPQL com `JOIN FETCH` para evitar problema N+1.
+- Normalização de `employeeCode` (uppercase) e `email` (lowercase) com checagem de unicidade (`409 Conflict`).
+- Validação de consistência entre entidades (`teacher.active`, `subject.active`, `academicPeriod.status != CLOSED`, datas dentro do intervalo do período letivo).
+- DTO de resposta enriquecido (`TeachingAssignmentResponse`) expondo `id` da atribuição + contexto legível (escola, ano, turma, turno, disciplina, período e docente).
+
+## Decisões arquiteturais
+- `Teacher` inclui apenas um campo opcional `identityUserId` como referência futura para a Sprint 9, sem senhas, tokens ou autenticação improvisada.
+- Permitir que o mesmo professor atue em múltiplas disciplinas na mesma turma ou em múltiplas turmas, bloqueando apenas duplicidade ativa da tupla `(teacherId, classroomId, subjectId, academicPeriodId)`.
+- Desativação lógica (`INACTIVE`) em vez de exclusão física para preservar histórico de atribuições.
+
+## Alternativas consideradas
+- Modelar a atribuição como `@ManyToMany` simples entre `Teacher`, `Classroom` e `Subject`: descartado porque não permite vincular ao `AcademicPeriod`, armazenar carga horária/datas/status nem gerar um `teachingAssignmentId` único para lançamentos docentes futuros.
+
+## Dificuldades encontradas
+- Limpeza entre testes de integração com chaves estrangeiras no H2 exigiu ordenar `deleteAll()` das tabelas filhas (`teaching_assignments`) antes das tabelas pai (`subjects`, `academic_periods`).
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **33/33 aprovados** (`TeacherServiceTest` 4, `TeachingAssignmentServiceTest` 7, `TeacherAndAssignmentIntegrationTest` 1, além das 21 suítes anteriores sem regressão).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Problema N+1 em Hibernate/JPA e como `JOIN FETCH` resolve carregamento de grafos em listagens filtradas.
+- Por que entidades associativas ricas (`TeachingAssignment`) substituem `@ManyToMany` sempre que a relação possui ciclo de vida ou atributos próprios.
+
+
 
 
 
