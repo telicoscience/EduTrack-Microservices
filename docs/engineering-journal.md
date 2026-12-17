@@ -102,5 +102,40 @@ Consolidar evidências automatizadas para todos os critérios de aceitação da 
 - Diferença entre testes unitários (isolam uma unidade com mocks), testes de integração (validam fronteiras entre componentes/banco) e testes E2E (simulam a jornada real do usuário ponta a ponta no navegador).
 - Importância de bancos descartáveis e dados sintéticos em pipelines de teste para garantir idempotência, isolamento e privacidade.
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.1 — Modelagem do domínio acadêmico e fronteiras de serviços
+
+## Problema resolvido
+Definir o modelo de domínio acadêmico completo (`Student`, `Classroom`, `Subject`, `Teacher`, `AcademicPeriod`, `Enrollment`, `TeachingAssignment`, `Guardian` e `GuardianStudentRelationship`), garantindo isolamento de persistência por microsserviço (sem JPA cross-database) e compatibilidade com as Sprints 7–14 e com o roadmap de IHC docente (Sprints 15–23).
+
+## Conceitos técnicos empregados
+- Domain-Driven Design (DDD): Bounded Contexts, Aggregate Roots e fronteiras explícitas de propriedade de dados.
+- Database-per-Service e referências por ID entre microsserviços (`Enrollment.studentId`) validadas via contrato REST.
+- Modelagem explícita de relacionamentos N:M com atributos próprios e ciclo de vida (`GuardianStudentRelationship`, `TeachingAssignment`, `Enrollment`).
+- Architectural Decision Records (ADRs) e diagramas editáveis em Mermaid (`erDiagram`, `flowchart`, `stateDiagram-v2`).
+
+## Decisões arquiteturais
+- **ADR-001**: `Subject`, `AcademicPeriod`, `Teacher`, `TeachingAssignment` e `Enrollment` pertencem ao `classroom-service` (`classroom_db`); `Guardian` e `GuardianStudentRelationship` pertencem ao `student-service` (`student_db`).
+- **ADR-002**: `Enrollment` referencia `studentId` como `Long` sem chave estrangeira JPA entre bancos, validado via REST contra `student-service` com tratamento explícito de `404` e `503`.
+- **ADR-003**: Campos legados de `Student` (`grade`, `classGroup`, `shift`, `guardianName`, `averageScore`, `attendanceRate`) são mantidos intactos nesta sprint com estratégia documentada de migração gradual.
+- **ADR-004**: `Teacher` e `Guardian` representam perfis acadêmicos/familiares com campo opcional `identityUserId` para a Sprint 9, sem autenticação improvisada.
+- **ADR-005**: `TeachingAssignment` possui identificador próprio (`id`) e `Classroom`/`AcademicPeriod` suportam `schoolCode` opcional para viabilizar identificação inequívoca de contexto e múltiplos calendários nas Sprints 15–23.
+
+## Alternativas consideradas
+- Criar microsserviços dedicados para `teacher-service` e `guardian-service` agora: descartado para evitar complexidade operacional prematura enquanto o domínio acadêmico está sendo consolidado.
+- Remover imediatamente campos acadêmicos legados de `Student`: descartado para evitar quebra do CRUD da Sprint 5 e do frontend atual sem estratégia de migração.
+
+## Dificuldades encontradas
+- Equilibrar a simplicidade da arquitetura atual (dois serviços Spring Boot ativos) com os requisitos futuros de IHC (múltiplas escolas, troca rápida de turmas e contexto docente explícito).
+
+## Testes executados e resultados
+- Tarefa exclusivamente de documentação e modelagem; revisão manual dos diagramas Mermaid e consistência com `docs/architecture.md`, `docs/product-discovery.md` e `docs/teacher-ux-roadmap.md`.
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que microsserviços não devem compartilhar tabelas ou usar `@ManyToOne` entre bancos distintos (acoplamento de schema, deploys travados e perda de autonomia).
+- Como evoluir um modelo de dados sem quebrar clientes existentes usando o padrão de convivência temporária (*expand and contract*).
+
+
 
 

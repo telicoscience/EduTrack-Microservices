@@ -6,12 +6,14 @@ Arquitetura de microsserviços orientada a domínio, com persistência separada 
 
 ## Serviços e responsabilidades
 
-- **student-service**: CRUD de alunos.
-- **classroom-service**: CRUD de turmas e matrícula de alunos.
-- **activity-service**: CRUD de atividades por turma.
-- **grade-service**: lançamento de notas, cálculo de média e boletim simples.
-- **notification-service**: consumo de eventos (`student.created`, `activity.created`, `grade.created`) e logging.
-- **api-gateway**: porta de entrada única (`/api/*`) para os clientes.
+- **student-service**: CRUD de alunos, cadastro de responsáveis (`Guardian`) e vínculos N:M responsável-estudante (`GuardianStudentRelationship`), preservando a fronteira de privacidade de menores.
+- **classroom-service**: CRUD de turmas (`Classroom`), disciplinas (`Subject`), períodos letivos (`AcademicPeriod`), cadastro acadêmico de professores (`Teacher`), atribuições docentes (`TeachingAssignment`) e matrículas (`Enrollment`) com histórico acadêmico.
+- **activity-service**: CRUD de atividades por turma/atribuição docente (planejado — Sprint 7).
+- **grade-service**: lançamento de notas, cálculo de média e boletim (planejado — Sprint 8).
+- **notification-service**: consumo de eventos (`student.created`, `activity.created`, `grade.created`) e logging (planejado — Sprint 11).
+- **api-gateway**: porta de entrada única (`/api/*`) para os clientes (planejado — Sprint 12).
+
+Consulte o modelo detalhado do domínio acadêmico, diagramas ER e ADRs em [academic-domain.md](academic-domain.md).
 
 ## Comunicação
 
