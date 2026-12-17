@@ -234,6 +234,38 @@ Implementar o ciclo de vida completo de matrículas acadêmicas no `classroom-se
 - Diferença entre `404 Not Found` (recurso inexistente no serviço dono), `409 Conflict` (violação de estado/unicidade/capacidade) e `503 Service Unavailable` (dependência externa indisponível).
 - Preservação de histórico acadêmico via transições de estado imutáveis e transferências transacionais em vez de sobrescrita destrutiva.
 
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.5 — Vínculos entre Responsáveis (`Guardian`) e Estudantes (`GuardianStudentRelationship`)
+
+## Problema resolvido
+Modelar e implementar vínculos N:M entre responsáveis e estudantes no `student-service` (`student_db`), com revogação auditável (sem exclusão destrutiva) e documentação explícita das regras futuras de acesso e privacidade de menores para a Sprint 9 (Identity & Access) e Sprint 10 (Boletim+).
+
+## Conceitos técnicos empregados
+- Entidade associativa explícita (`GuardianStudentRelationship`) com `GuardianRelationshipType`, `GuardianAccessScope`, `primaryGuardian`, `RelationshipStatus`, `startedAt`, `endedAt` e `revocationReason`.
+- Consultas JPQL com `JOIN FETCH` e endpoints navegacionais (`/students/{id}/guardians` e `/guardians/{id}/students`).
+- Separação explícita entre cadastro de domínio (`identityUserId` opcional) e autenticação/autorização real (Sprint 9).
+- Testes unitários com JUnit 5/Mockito e testes de integração `@SpringBootTest` + `MockMvc` + H2.
+
+## Decisões arquiteturais
+- Alocar `Guardian` e `GuardianStudentRelationship` em `student-service` (`student_db`), preservando a fronteira de dados pessoais e privacidade de menores.
+- Revogação lógica (`REVOKED` com data e motivo) em vez de exclusão física para manter trilha de auditoria exigida na proteção de dados de menores (LGPD Art. 14).
+- Documentar explicitamente em `docs/guardian-access-policy.md` que **nenhum controle de autenticação/autorização está ativo nesta sprint**, evitando falsa sensação de segurança.
+
+## Alternativas consideradas
+- Usar apenas o campo textual `Student.guardianName`: descartado porque não suporta múltiplos responsáveis por estudante, múltiplos dependentes por responsável, escopo de acesso ou histórico de revogação.
+
+## Dificuldades encontradas
+- Garantir compatibilidade integral com os testes e payloads existentes de `Student` (`guardianName` mantido intacto como campo legado em transição).
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **17/17 aprovados** (`StudentServiceTest` 7, `GuardianServiceTest` 4, `GuardianRelationshipServiceTest` 4, `GuardianRelationshipIntegrationTest` 2).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Princípios de privacidade de menores (LGPD Art. 14): minimização de dados, revogação auditável e verificação server-side de vínculo antes de expor boletins.
+- Por que nunca improvisar autenticação/autorização antes da camada dedicada de identidade (risco de bypass e falsa garantia de segurança).
+
+
 
 
 
