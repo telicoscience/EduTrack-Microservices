@@ -370,6 +370,41 @@ Implementar o terceiro microsserviço da plataforma (`activity-service`, porta `
 ## Conhecimentos relevantes para entrevistas técnicas
 - Por que usar `BigDecimal` em notas/pesos (aritmética decimal exata) e por que validar consistência entre `teachingAssignmentId` e `(classroomId, subjectId, academicPeriodId)` na borda de serviço para impedir escrita no contexto errado.
 
+---
+
+# 2026-12-19 — Sprint 8 — `grade-service`, Políticas Configuráveis, Boletins e Gradebook Web
+
+## Problema resolvido
+Implementar o quarto microsserviço (`grade-service`, porta `8084`, banco `grade_db` na porta `5436`) e a tela **Gradebook & Report Cards** no EduTrack Web (`/gradebook`) para lançamento de notas, trilha de auditoria (`GradeHistory`), regras configuráveis de média/pesos/arredondamento/recuperação (`GradingPolicy`) e emissão de boletins.
+
+## Conceitos técnicos empregados
+- `GradingPolicy` versionada (`policyVersion`) por período letivo ou padrão global (`active_scope_key`), eliminando notas de corte fixas em código (requisito de IHC e Sprint 17).
+- Distinção rigorosa entre nota `0.00` (contabilizada na média e em `zeroCount`) e nota ausente `null` (mantida em `missingCount` e marcando boletim como `PROVISIONAL` salvo se `missingGradeAsZero=true`).
+- Controle de concorrência otimista com `@Version` e `expectedVersion` (`409 Conflict` em atualizações obsoletas — prepara Sprint 17) e restrição única composta `uk_grades_student_activity(student_id, activity_id)` no banco.
+- `GradeHistory` imutável gravada atomicamente na mesma transação a cada lançamento ou edição.
+- Integração REST síncrona com `student-service` (`:8081`) e `activity-service` (`:8083`) com `404`/`503`.
+- Cliente HTTP centralizado no frontend (`activityUrl`, `gradeUrl`) + página `/gradebook` e monitoramento dos 4 serviços em `/api-status`.
+
+## Decisões arquiteturais
+- Snapshot dos metadados imutáveis da atividade (`classroomId`, `subjectId`, `academicPeriodId`, `activityTitle`, `activityType`, `activityMaxScore`, `activityWeight`) no registro `Grade`, garantindo que consultas de média e boletim permaneçam rápidas, determinísticas e independentes de chamadas em cascata ao `activity-service`.
+- Expor o resumo completo da `GradingPolicy` aplicada em cada disciplina do boletim para total transparência ao professor, estudante e responsável.
+
+## Testes executados e resultados
+- `grade-service` (`./mvnw test`): **13/13 aprovados** (`GradeClientsTest` 2, `GradeCalculationEngineTest` 8, `GradeAndReportCardIntegrationTest` 3 — incluindo zero vs. ausente, pesos, arredondamento, recuperação, `@Version` obsoleto `409`, concorrência 6 threads, `503` e OpenAPI).
+- `frontend` (`npm run lint && npm test && npm run build`): **7/7 testes unitários aprovados**, lint sem erros, build concluído.
+- Validação live dos **4 microsserviços simultaneamente** contra 4 bancos PostgreSQL 16 descartáveis (`edutrack-s8-*`, removidos ao final): criação de estudante, turma, disciplina, período, professor, atribuição, matrícula, atividades (`EXAM`, `ASSIGNMENT`, `RECOVERY`), política ponderada, corrida concorrente 6 threads (1 `201` + 5 `409`), lock otimista (`409`), nota `0.00` explícita (`RECOVERY_REQUIRED`), recuperação (`APPROVED`/`FINAL`), 4 entradas de `GradeHistory`, OpenAPI (`200`) e `activity-service` parado retornando `HTTP 503`.
+
+## Rastreabilidade de commits (`feature/sprint-8-grade-service`)
+- `f6d8607` — `feat(grade): scaffold grade-service with grading policies and audit history`
+- `646c0ff` — `feat(grade): implement grade recording, policy calculations and report card API`
+- `45d95ac` — `test(grade): add calculation edge-case, concurrency and integration tests`
+- `1f7785d` — `feat(web): add gradebook and report card views with centralized API client`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre lock otimista (`@Version` + `expectedVersion`, ideal para formulários web editados por humanos sem travar o banco) e lock pessimista (`SELECT ... FOR UPDATE`, ideal para contenção curta como capacidade de turma).
+- Por que preservar `null` vs. `0.00` é crítico em sistemas educacionais (evitar reprovações indevidas por provas ainda não corrigidas).
+
+
 
 
 

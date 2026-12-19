@@ -235,7 +235,69 @@ curl -X DELETE http://localhost:8083/activities/1
 
 ---
 
-## 4) Planned Services (Sprints 8–11)
+## 4) `grade-service` (`http://localhost:8084`)
 
-- **`grade-service` (Sprint 8)**: `POST /grades`, `GET /grades/student/{studentId}`, `GET /grades/student/{studentId}/average`
+Swagger UI: `http://localhost:8084/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8084/v3/api-docs`
+
+### Grading Policies (Implemented — Sprint 8)
+- `GET /grading-policies` (`?activeOnly=true`)
+- `GET /grading-policies/{id}`
+- `POST /grading-policies`
+- `PUT /grading-policies/{id}` (increments `policyVersion`)
+- `DELETE /grading-policies/{id}` (soft deactivate)
+
+### Grades & Audit History (Implemented — Sprint 8)
+- `GET /grades` (`?studentId=&activityId=&classroomId=&subjectId=&academicPeriodId=&status=DRAFT|PUBLISHED`)
+- `GET /grades/{id}`
+- `GET /grades/student/{studentId}` (`?academicPeriodId=&subjectId=&status=`)
+- `GET /grades/student/{studentId}/average` (`?academicPeriodId=&subjectId=&publishedOnly=true|false`)
+- `GET /grades/{id}/history`
+- `GET /grades/student/{studentId}/history`
+- `POST /grades` (validates `studentId` in `student-service` and `activityId` in `activity-service`; rejects cancelled activity or `score > maxScore` with `400`, duplicate `(studentId, activityId)` with `409`, unreachable dependencies with `503`)
+- `PUT /grades/{id}` (records `GradeHistory` audit entry; enforces optional `expectedVersion` optimistic lock returning `409 Conflict` on stale writes)
+
+### Report Cards (Implemented — Sprint 8)
+- `GET /report-cards/student/{studentId}` (`?academicPeriodId=&publishedOnly=true|false`)
+
+#### Example HTTP requests (`grade-service`)
+
+```bash
+# Configure a grading policy
+curl -X POST http://localhost:8084/grading-policies \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "POL-2026",
+    "name": "School 2026 Weighted Policy",
+    "academicPeriodId": 1,
+    "passingScore": 6.00,
+    "averageStrategy": "WEIGHTED_AVERAGE",
+    "recoveryStrategy": "REPLACE_IF_HIGHER",
+    "roundingScale": 2,
+    "roundingStrategy": "HALF_UP",
+    "missingGradeAsZero": false
+  }'
+
+# Record a grade (score may be null for pending, or 0.00 for explicit zero)
+curl -X POST http://localhost:8084/grades \
+  -H "Content-Type: application/json" \
+  -d '{
+    "studentId": 1,
+    "activityId": 1,
+    "score": 8.50,
+    "status": "PUBLISHED",
+    "reason": "Initial exam grading"
+  }'
+
+# Generate student report card
+curl "http://localhost:8084/report-cards/student/1?publishedOnly=true"
+
+# Inspect grade audit history
+curl http://localhost:8084/grades/student/1/history
+```
+
+---
+
+## 5) Planned Services (Sprints 9–12)
+
 - **`notification-service` (Sprint 11)**: RabbitMQ consumer for `student.created`, `activity.created`, `grade.created`
+- **`api-gateway` (Sprint 12)**: unified edge routing (`/api/*`)

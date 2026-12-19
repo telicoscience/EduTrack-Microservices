@@ -86,15 +86,25 @@ main {
 .hint { margin-top: 6px; }
 .form-grid { padding: 0; border: none; min-width: 0; }
 .form-grid label { font-weight: 600; }
-input {
+input, select {
   width: 100%;
   border: 1px solid #adbdcd;
   border-radius: 8px;
   padding: 10px 12px;
   font-weight: 400;
   color: inherit;
+  background: white;
 }
-.form-grid input { display: block; margin-top: 6px; }
+.form-grid input, .form-grid select { display: block; margin-top: 6px; }
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #e6eef5;
+  color: #243953;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
 .search-form { margin-bottom: 22px; }
 .search-form input { flex: 1 1 180px; min-width: 0; }
 @media (max-width: 680px) {
