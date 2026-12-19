@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
+import { getActivities } from "../src/api/ActivitiesApi.js";
+import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -42,4 +44,27 @@ test("a missing student is distinct from an unavailable server", async t => {
   await assert.rejects(getStudentById(3), /HTTP 502/);
   fetch.mock.mockImplementation(async () => { throw new TypeError("Network error"); });
   await assert.rejects(getStudentById(3), /Could not reach/);
+});
+
+test("grade recording preserves zero distinctly from null and handles 409/503", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 1, score: 0 }));
+  await recordGrade({ studentId: 1, activityId: 2, score: 0, status: "DRAFT" });
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, "http://localhost:8084/grades");
+  assert.equal(JSON.parse(options.body).score, 0);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Stale grade version" }, { status: 409 }));
+  await assert.rejects(recordGrade({ studentId: 1, activityId: 2, score: null }), /Stale grade version/);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "activity-service down" }, { status: 503 }));
+  await assert.rejects(getActivities(), /activity-service down/);
+});
+
+test("report card request encodes optional period and publishedOnly filters", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ studentId: 5, subjects: [] }));
+  await getStudentReportCard(5, { academicPeriodId: 2026, publishedOnly: true });
+  assert.equal(
+    fetch.mock.calls[0].arguments[0],
+    "http://localhost:8084/report-cards/student/5?academicPeriodId=2026&publishedOnly=true"
+  );
 });

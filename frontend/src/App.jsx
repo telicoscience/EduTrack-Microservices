@@ -11,6 +11,7 @@ import SearchStudentsPage from "./pages/SearchStudentsPage";
 import ApiStatusPage from "./pages/ApiStatusPage";
 import ClassroomsPage from "./pages/ClassroomsPage";
 import ClassroomFormPage from "./pages/ClassroomFormPage";
+import GradebookPage from "./pages/GradebookPage";
 
 export default function App() {
   return (
@@ -31,6 +32,7 @@ export default function App() {
           <Route path="/classrooms/new" element={<ClassroomFormPage />} />
           <Route path="/classrooms/:id/edit" element={<ClassroomFormPage />} />
 
+          <Route path="/gradebook" element={<GradebookPage />} />
           <Route path="/api-status" element={<ApiStatusPage />} />
         </Routes>
       </main>
