@@ -20,6 +20,8 @@ The defaults work with the local services. To change a service base URL, set the
 ```dotenv
 VITE_STUDENT_API_URL=http://localhost:8081
 VITE_CLASSROOM_API_URL=http://localhost:8082
+VITE_ACTIVITY_API_URL=http://localhost:8083
+VITE_GRADE_API_URL=http://localhost:8084
 ```
 
 `src/api/client.js` handles transport, empty DELETE responses and HTTP errors. The two resource modules define endpoints. The forms submit the full writable profile on PUT, with blank optional fields sent as null. The service checks use collection reads, so they indicate whether the client can currently load data.
@@ -33,6 +35,7 @@ VITE_CLASSROOM_API_URL=http://localhost:8082
 | `/students/new`, `/students/:id/edit` | Create or edit a student |
 | `/classrooms` | List, edit or delete classrooms |
 | `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom |
+| `/gradebook` | Record grades, view report cards and inspect grade audit history |
 
 ## Verification
 

@@ -182,7 +182,7 @@ edutrack-microservices/
 `-- README.md
 ```
 
-At this stage, `student-service`, `classroom-service`, `activity-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
+At this stage, `student-service`, `classroom-service`, `activity-service`, `grade-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
 
 ---
 
@@ -193,7 +193,8 @@ The project currently includes:
 - A functional `student-service` (students, guardians and N:M guardian-student relationships)
 - A functional `classroom-service` (classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments)
 - A functional `activity-service` (assessment and academic activity registration, types, lifecycle and scheduling validated against `classroom-service`)
-- Cross-service REST validation (`classroom-service` -> `student-service` and `activity-service` -> `classroom-service`) with explicit `404` and `503` handling
+- A functional `grade-service` (grade recording, immutable audit history, configurable versioned grading policies, weighted/arithmetic averages, recovery rules and report card API)
+- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service` & `activity-service`) with explicit `404` and `503` handling
 - Academic domain documentation with editable Mermaid diagrams, ADRs and future guardian access/privacy policy ([academic-domain.md](docs/academic-domain.md), [guardian-access-policy.md](docs/guardian-access-policy.md))
 - A React frontend integrated with both backend services
 - Input validation and centralized global exception handling (`400`, `404`, `409`, `503`)
@@ -252,6 +253,20 @@ The project currently includes:
 - Cross-service `RestClient` validation against `classroom-service` (verifying classroom, active subject, open academic period, `dueDate` within period range, and optional `teachingAssignmentId` consistency) with `404` and `503` handling
 - Database-level uniqueness under concurrency (`active_activity_key`) and centralized `400`/`404`/`409`/`503` exception handling
 - OpenAPI / Swagger documentation and unit + integration tests
+
+### Grade Service (Sprint 8)
+
+- Configurable, versioned grading policies (`/grading-policies`) with `passingScore`, `WEIGHTED_AVERAGE` / `ARITHMETIC_AVERAGE`, recovery rules (`REPLACE_IF_HIGHER`, `AVERAGE_WITH_REGULAR`, `HIGHEST_SCORE`), rounding scale/mode and `missingGradeAsZero`
+- Grade recording (`/grades`), optimistic locking (`@Version` / `expectedVersion` -> `409 Conflict`), DB uniqueness on `(student_id, activity_id)` and immutable `GradeHistory` audit trail (`/grades/{id}/history`, `/grades/student/{studentId}/history`)
+- Explicit distinction between `0.00` and missing (`null`) grades, plus `DRAFT` (`PROVISIONAL`) vs `PUBLISHED` (`FINAL`)
+- Student averages (`/grades/student/{studentId}/average`) and consolidated report cards (`/report-cards/student/{studentId}`) exposing full applied policy metadata
+- Cross-service `RestClient` validation against `student-service` and `activity-service` (`404`/`503`)
+- OpenAPI / Swagger documentation and calculation edge-case + concurrency tests
+
+## Frontend (Sprint 8 additions)
+
+- Web Gradebook & Report Cards view (`/gradebook`) integrated with `student-service`, `activity-service` and `grade-service`
+- Centralized API client (`VITE_ACTIVITY_API_URL`, `VITE_GRADE_API_URL`) and 4-service health view in `/api-status`
 
 ## Frontend
 
@@ -550,6 +565,7 @@ Full contracts and `curl` examples for `/subjects`, `/academic-periods`, `/teach
 - `student-service`: `http://localhost:8081/swagger-ui/index.html`
 - `classroom-service`: `http://localhost:8082/swagger-ui/index.html`
 - `activity-service`: `http://localhost:8083/swagger-ui/index.html`
+- `grade-service`: `http://localhost:8084/swagger-ui/index.html`
 
 ---
 
@@ -648,7 +664,8 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 - **`student-service` (20 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2).
 - **`classroom-service` (55 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2 — including concurrent assignment uniqueness and period date-shrink protection), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4 — multi-threaded duplicate enrollment, `capacity = 1` race, re-enrollment after cancellation, `409` referential integrity guard and non-positive capacity validation), `ClassroomCrudAndOpenApiRegressionTest` (2).
 - **`activity-service` (17 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`).
-- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 5 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
+- **`grade-service` (13 tests)**: `GradeClientsTest` (2), `GradeCalculationEngineTest` (8 — weighted/arithmetic averages, `0.00` vs `null` missing, rounding, recovery rules, `PROVISIONAL`/`FINAL`), `GradeAndReportCardIntegrationTest` (3 — policy versioning, optimistic lock `409`, audit history, 6-thread concurrency, `503` and OpenAPI `/v3/api-docs`).
+- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 7 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
 
 ## Run Tests
 
@@ -656,6 +673,7 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 (cd student-service && ./mvnw test)
 (cd classroom-service && ./mvnw test)
 (cd activity-service && ./mvnw test)
+(cd grade-service && ./mvnw test)
 (cd frontend && npm ci && npm run lint && npm test && npm run build)
 ```
 
@@ -746,11 +764,11 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 8 - `grade-service` and Report Cards
 
-- [ ] Grade registration
-- [ ] Average calculation
-- [ ] Academic history
-- [ ] Configurable grading periods, weights and recovery rules
-- [ ] Report card API and web views
+- [x] Grade registration
+- [x] Average calculation
+- [x] Academic history
+- [x] Configurable grading periods, weights and recovery rules
+- [x] Report card API and web views
 
 ## Sprint 9 - Identity and Access
 
@@ -884,6 +902,25 @@ Activity service Swagger UI:
 http://localhost:8083/swagger-ui/index.html
 ```
 
+## Run the Grade Service
+
+```bash
+cd grade-service
+./mvnw spring-boot:run
+```
+
+The grade service is available at:
+
+```text
+http://localhost:8084
+```
+
+Grade service Swagger UI:
+
+```text
+http://localhost:8084/swagger-ui/index.html
+```
+
 ## Run the Frontend
 
 ```bash
@@ -904,6 +941,8 @@ The frontend currently communicates with:
 | --- | --- |
 | student-service | http://localhost:8081 |
 | classroom-service | http://localhost:8082 |
+| activity-service | http://localhost:8083 |
+| grade-service | http://localhost:8084 |
 
 ---
 
