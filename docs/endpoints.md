@@ -185,8 +185,57 @@ curl http://localhost:8082/enrollments/student/1/history
 
 ---
 
-## 3) Planned Services (Sprints 7–11)
+## 3) `activity-service` (`http://localhost:8083`)
 
-- **`activity-service` (Sprint 7)**: `POST /activities`, `GET /activities`, `GET /activities/classroom/{classroomId}`
+Swagger UI: `http://localhost:8083/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8083/v3/api-docs`
+
+### Activities (Implemented — Sprint 7)
+- `GET /activities` (`?classroomId=&subjectId=&academicPeriodId=&teachingAssignmentId=&type=&status=`)
+- `GET /activities/{id}`
+- `GET /activities/classroom/{classroomId}` (`?subjectId=&academicPeriodId=&type=&status=`)
+- `GET /activities/assignment/{teachingAssignmentId}` (`?type=&status=`)
+- `POST /activities` (validates `classroomId`, `subjectId`, `academicPeriodId`, and optional `teachingAssignmentId` via `classroom-service`; returns `404` if missing, `400` if subject inactive / period closed / `dueDate` outside period / assignment mismatch, `409` on duplicate scheduled activity, `503` if `classroom-service` is unreachable)
+- `PUT /activities/{id}` (blocked for `CLOSED` and `CANCELLED` activities)
+- `PATCH /activities/{id}/status` (`DRAFT -> PUBLISHED -> CLOSED` or `-> CANCELLED`)
+- `DELETE /activities/{id}` (soft cancel `CANCELLED`, blocked for `CLOSED` activities)
+
+Supported types (`ActivityType`): `EXAM`, `ASSIGNMENT`, `PROJECT`, `QUIZ`, `PARTICIPATION`, `RECOVERY`.
+
+#### Example HTTP requests (`activity-service`)
+
+```bash
+# Register an assessment linked to classroom, subject, period and optional teachingAssignment
+curl -X POST http://localhost:8083/activities \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Prova Bimestral 1",
+    "description": "Álgebra e Geometria",
+    "type": "EXAM",
+    "classroomId": 1,
+    "subjectId": 1,
+    "academicPeriodId": 1,
+    "teachingAssignmentId": 1,
+    "maxScore": 10.00,
+    "weight": 2.00,
+    "dueDate": "2026-04-20",
+    "dueTime": "08:30:00"
+  }'
+
+# List activities by classroom
+curl "http://localhost:8083/activities/classroom/1?type=EXAM"
+
+# Publish an activity
+curl -X PATCH http://localhost:8083/activities/1/status \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "PUBLISHED" }'
+
+# Soft-cancel an activity (preserves history and releases scheduling uniqueness)
+curl -X DELETE http://localhost:8083/activities/1
+```
+
+---
+
+## 4) Planned Services (Sprints 8–11)
+
 - **`grade-service` (Sprint 8)**: `POST /grades`, `GET /grades/student/{studentId}`, `GET /grades/student/{studentId}/average`
 - **`notification-service` (Sprint 11)**: RabbitMQ consumer for `student.created`, `activity.created`, `grade.created`

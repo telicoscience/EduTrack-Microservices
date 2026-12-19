@@ -182,7 +182,7 @@ edutrack-microservices/
 `-- README.md
 ```
 
-At this stage, `student-service`, `classroom-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
+At this stage, `student-service`, `classroom-service`, `activity-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
 
 ---
 
@@ -192,7 +192,8 @@ The project currently includes:
 
 - A functional `student-service` (students, guardians and N:M guardian-student relationships)
 - A functional `classroom-service` (classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments)
-- Cross-service REST validation between `classroom-service` and `student-service` with explicit `404` and `503` handling
+- A functional `activity-service` (assessment and academic activity registration, types, lifecycle and scheduling validated against `classroom-service`)
+- Cross-service REST validation (`classroom-service` -> `student-service` and `activity-service` -> `classroom-service`) with explicit `404` and `503` handling
 - Academic domain documentation with editable Mermaid diagrams, ADRs and future guardian access/privacy policy ([academic-domain.md](docs/academic-domain.md), [guardian-access-policy.md](docs/guardian-access-policy.md))
 - A React frontend integrated with both backend services
 - Input validation and centralized global exception handling (`400`, `404`, `409`, `503`)
@@ -242,6 +243,15 @@ The project currently includes:
 - Guardian profiles (`/guardians`) with unique normalized emails and soft deactivation
 - Explicit N:M guardian-student links (`/guardian-relationships`, `/students/{id}/guardians`, `/guardians/{id}/students`) with soft revocation audit trail
 - Documented future authorization contract and minor-privacy guidelines in [guardian-access-policy.md](docs/guardian-access-policy.md) (authentication/authorization deferred to Sprint 9)
+
+### Activity Service (Sprint 7)
+
+- Activity and assessment registration (`/activities`, `/activities/classroom/{classroomId}`, `/activities/assignment/{teachingAssignmentId}`)
+- Explicit activity types (`EXAM`, `ASSIGNMENT`, `PROJECT`, `QUIZ`, `PARTICIPATION`, `RECOVERY`), `BigDecimal` `maxScore` and `weight` (preparing Sprint 8 weighted averages and recovery rules), `dueDate` and optional `dueTime`
+- Lifecycle transitions (`DRAFT` -> `PUBLISHED` -> `CLOSED` or `CANCELLED`) with soft cancellation preserving historical records
+- Cross-service `RestClient` validation against `classroom-service` (verifying classroom, active subject, open academic period, `dueDate` within period range, and optional `teachingAssignmentId` consistency) with `404` and `503` handling
+- Database-level uniqueness under concurrency (`active_activity_key`) and centralized `400`/`404`/`409`/`503` exception handling
+- OpenAPI / Swagger documentation and unit + integration tests
 
 ## Frontend
 
@@ -539,6 +549,7 @@ Full contracts and `curl` examples for `/subjects`, `/academic-periods`, `/teach
 
 - `student-service`: `http://localhost:8081/swagger-ui/index.html`
 - `classroom-service`: `http://localhost:8082/swagger-ui/index.html`
+- `activity-service`: `http://localhost:8083/swagger-ui/index.html`
 
 ---
 
@@ -636,6 +647,7 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 
 - **`student-service` (20 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2).
 - **`classroom-service` (55 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2 — including concurrent assignment uniqueness and period date-shrink protection), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4 — multi-threaded duplicate enrollment, `capacity = 1` race, re-enrollment after cancellation, `409` referential integrity guard and non-positive capacity validation), `ClassroomCrudAndOpenApiRegressionTest` (2).
+- **`activity-service` (17 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`).
 - **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 5 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
 
 ## Run Tests
@@ -643,6 +655,7 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 ```bash
 (cd student-service && ./mvnw test)
 (cd classroom-service && ./mvnw test)
+(cd activity-service && ./mvnw test)
 (cd frontend && npm ci && npm run lint && npm test && npm run build)
 ```
 
@@ -727,9 +740,9 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 7 - `activity-service`
 
-- [ ] Activity registration
-- [ ] Activity types
-- [ ] Classroom integration
+- [x] Activity registration
+- [x] Activity types
+- [x] Classroom integration
 
 ## Sprint 8 - `grade-service` and Report Cards
 
@@ -850,6 +863,25 @@ Classroom service Swagger UI:
 
 ```text
 http://localhost:8082/swagger-ui/index.html
+```
+
+## Run the Activity Service
+
+```bash
+cd activity-service
+./mvnw spring-boot:run
+```
+
+The activity service is available at:
+
+```text
+http://localhost:8083
+```
+
+Activity service Swagger UI:
+
+```text
+http://localhost:8083/swagger-ui/index.html
 ```
 
 ## Run the Frontend

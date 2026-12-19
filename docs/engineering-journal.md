@@ -332,6 +332,45 @@ Auditar rigorosamente a entrega integrada da Sprint 6 (`bc17790`) sob a ótica d
 - **Lock pessimista (`SELECT ... FOR UPDATE`) sem segurar lock durante chamadas HTTP**: validar dependências externas antes de adquirir lock de linha e ordenar locks por ID ascendente em transferências para prevenir deadlocks.
 - **Ordem de flush no Hibernate (`saveAndFlush`)**: por que `INSERT` ocorre antes de `UPDATE` por padrão no flush automático e como `saveAndFlush` evita violações falsas de unicidade durante transferências transacionais.
 
+---
+
+# 2026-12-19 — Sprint 7 — Implementação do `activity-service`
+
+## Problema resolvido
+Implementar o terceiro microsserviço da plataforma (`activity-service`, porta `8083`, banco `activity_db` na porta `5435`) para cadastro, tipificação, agendamento e ciclo de vida de atividades e avaliações escolares, integrado via contrato REST explícito ao `classroom-service` e preparado para a Sprint 8 (`grade-service`) e Sprint 20 (agendamento de avaliações docentes).
+
+## Conceitos técnicos empregados
+- Microsserviço Spring Boot 3.5.15 / Java 21 independente com banco PostgreSQL próprio (`activity_db`) e sem relacionamentos JPA cross-database.
+- Precisão numérica com `BigDecimal` para `maxScore` e `weight`, evitando erros de ponto flutuante nos cálculos de média ponderada da Sprint 8.
+- Comunicação síncrona com `classroom-service` via Spring `RestClient` com timeouts configuráveis e tradução de erros (`404` -> `ResourceNotFoundException`, falha de rede/`5xx` -> `ExternalServiceUnavailableException` `503`).
+- Unicidade em banco sob concorrência via chave anulável `active_activity_key` (`classroom:subject:period:dueDate:normalizedTitle`, limpa para `NULL` ao cancelar) e `DataIntegrityViolationException -> 409 Conflict`.
+- Ciclo de vida explícito (`DRAFT -> PUBLISHED -> CLOSED` ou `CANCELLED`), protegendo atividades encerradas contra alteração ou cancelamento.
+
+## Decisões arquiteturais
+- Suportar associação obrigatória a `(classroomId, subjectId, academicPeriodId)` e opcional a `teachingAssignmentId`: quando informado, o serviço valida no `classroom-service` se a atribuição está `ACTIVE` e se corresponde exatamente à mesma turma, disciplina e período, prevenindo agendamento no contexto errado (requisito de IHC da Sprint 20).
+- Incluir `RECOVERY` em `ActivityType`, `weight` padrão `1.00` e `dueTime` opcional para reutilizar o mesmo cadastro nas Sprints 8 e 20 sem recriar outro registro de avaliações.
+- Cancelamento lógico (`DELETE /activities/{id}` -> `CANCELLED`) em vez de exclusão física para preservar histórico de notas futuras.
+
+## Alternativas consideradas
+- Usar `Double` para `maxScore` e `weight`: descartado devido a imprecisões binárias em cálculos de notas e médias.
+- Armazenar `subject` como texto livre (como no rascunho inicial de `docs/endpoints.md`): descartado após a Sprint 6 para manter integridade com `subjectId`, `academicPeriodId` e `teachingAssignmentId` do `classroom-service`.
+
+## Testes executados e resultados
+- `activity-service` (`./mvnw test`): **17/17 aprovados** (`RestClassroomServiceClientTest` 4, `ActivityServiceTest` 9, `ActivityIntegrationTest` 4 — incluindo concorrência 6 threads, `400`/`404`/`503` e OpenAPI `/v3/api-docs`).
+- Regressão `student-service` (`./mvnw test`): **20/20 aprovados**.
+- Regressão `classroom-service` (`./mvnw test`): **55/55 aprovados**.
+- Regressão `frontend` (`npm run lint && npm test && npm run build`): **5/5 aprovados**, lint sem erros, build concluído.
+- Validação live em PostgreSQL 16 descartável (`edutrack-s7-classroom-db` + `edutrack-s7-activity-db`): integração real `classroom-service` (`18082`) <-> `activity-service` (`18083`), validação de `dueDate` fora do período (`400`), turma inexistente (`404`), corrida concorrente 6 requisições (1 `201` + 5 `409`), transição de status, cancelamento lógico + reagendamento, tipo `RECOVERY`, OpenAPI (`200`) e `classroom-service` parado retornando `HTTP 503`.
+
+## Rastreabilidade de commits (`feature/sprint-7-activity-service`)
+- `66e56ca` — `feat(activity): scaffold activity-service and model activity domain`
+- `2df98f8` — `feat(activity): integrate classroom-service contract and activity lifecycle`
+- `602a9c7` — `test(activity): add unit, client, concurrency and integration tests`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que usar `BigDecimal` em notas/pesos (aritmética decimal exata) e por que validar consistência entre `teachingAssignmentId` e `(classroomId, subjectId, academicPeriodId)` na borda de serviço para impedir escrita no contexto errado.
+
+
 
 
 
