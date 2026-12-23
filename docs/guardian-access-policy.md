@@ -1,7 +1,7 @@
 # Guardian-Student Relationships and Future Access Policy
 
-> [!IMPORTANT]
-> **Implementation scope disclaimer (Sprint 6):** This document defines the **domain representation** and the **future authorization contract** for guardian-student relationships. **Authentication and runtime access enforcement are NOT implemented in Sprint 6.** Full identity management, authentication, and resource-based authorization belong to **Sprint 9 (Identity and Access)**. Do not use real student or guardian data in the current unauthenticated development environment.
+> [!NOTE]
+> **Implementation status (updated in Sprint 9):** Domain modeling and revocation history were implemented in **Sprint 6**. Server-side JWT authentication, role-based authorization, active guardian-student link verification (`/guardians/me/students`), immediate revocation enforcement (`403 Forbidden`), and CPF masking/redaction (LGPD data minimization) are now **enforced at runtime in Sprint 9** across `identity-service`, `student-service`, `classroom-service`, `activity-service`, and `grade-service`. See [identity-and-access.md](identity-and-access.md) for the full RBAC matrix. Continue using synthetic data in local HTTP development environments until HTTPS/TLS is configured in production (Sprint 12).
 
 ---
 
