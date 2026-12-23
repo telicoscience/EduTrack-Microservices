@@ -1,4 +1,3 @@
-version: '3.9'
 
 services:
   rabbitmq:
@@ -59,8 +58,21 @@ services:
     volumes:
       - grade_db_data:/var/lib/postgresql/data
 
+  identity-db:
+    image: postgres:16
+    container_name: edutrack-identity-db
+    environment:
+      POSTGRES_DB: identity_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5437:5432"
+    volumes:
+      - identity_db_data:/var/lib/postgresql/data
+
 volumes:
   student_db_data:
   classroom_db_data:
   activity_db_data:
   grade_db_data:
+  identity_db_data:
