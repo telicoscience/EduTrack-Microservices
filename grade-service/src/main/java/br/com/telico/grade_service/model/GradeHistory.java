@@ -46,6 +46,15 @@ public class GradeHistory {
     @Column(length = 300)
     private String changeReason;
 
+    @Column(name = "actor_user_id", length = 100)
+    private String actorUserId;
+
+    @Column(name = "actor_email", length = 160)
+    private String actorEmail;
+
+    @Column(name = "actor_role", length = 30)
+    private String actorRole;
+
     @Column(nullable = false)
     private Instant changedAt = Instant.now();
 
@@ -61,6 +70,9 @@ public class GradeHistory {
             GradeStatus previousStatus,
             GradeStatus newStatus,
             String changeReason,
+            String actorUserId,
+            String actorEmail,
+            String actorRole,
             Instant changedAt
     ) {
         this.gradeId = gradeId;
@@ -71,6 +83,9 @@ public class GradeHistory {
         this.previousStatus = previousStatus;
         this.newStatus = newStatus;
         this.changeReason = changeReason;
+        this.actorUserId = actorUserId;
+        this.actorEmail = actorEmail;
+        this.actorRole = actorRole;
         this.changedAt = changedAt != null ? changedAt : Instant.now();
     }
 
@@ -108,6 +123,18 @@ public class GradeHistory {
 
     public String getChangeReason() {
         return changeReason;
+    }
+
+    public String getActorUserId() {
+        return actorUserId;
+    }
+
+    public String getActorEmail() {
+        return actorEmail;
+    }
+
+    public String getActorRole() {
+        return actorRole;
     }
 
     public Instant getChangedAt() {

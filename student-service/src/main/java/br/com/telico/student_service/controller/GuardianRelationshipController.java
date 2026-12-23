@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -17,6 +18,8 @@ import br.com.telico.student_service.dto.CreateGuardianRelationshipRequest;
 import br.com.telico.student_service.dto.GuardianRelationshipResponse;
 import br.com.telico.student_service.dto.RevokeGuardianRelationshipRequest;
 import br.com.telico.student_service.model.RelationshipStatus;
+import br.com.telico.student_service.security.AuthenticatedUser;
+import br.com.telico.student_service.security.StudentAccessPolicy;
 import br.com.telico.student_service.service.GuardianRelationshipService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,13 +27,24 @@ import jakarta.validation.Valid;
 
 @CrossOrigin(origins = "http://localhost:5173")
 @RestController
-@Tag(name = "Guardian-Student Relationships", description = "N:M guardian-student links and revocation audit history (authorization enforced in Sprint 9)")
+@Tag(name = "Guardian-Student Relationships", description = "N:M guardian-student links, server-side dependent resolution and revocation audit history")
 public class GuardianRelationshipController {
 
     private final GuardianRelationshipService relationshipService;
+    private final StudentAccessPolicy accessPolicy;
 
-    public GuardianRelationshipController(GuardianRelationshipService relationshipService) {
+    public GuardianRelationshipController(
+            GuardianRelationshipService relationshipService,
+            StudentAccessPolicy accessPolicy
+    ) {
         this.relationshipService = relationshipService;
+        this.accessPolicy = accessPolicy;
+    }
+
+    @GetMapping("/guardians/me/students")
+    @Operation(summary = "List active dependents for the authenticated guardian", description = "Resolves guardian identity strictly from the verified JWT and returns only ACTIVE relationships.")
+    public List<GuardianRelationshipResponse> findMyActiveStudents(@AuthenticationPrincipal AuthenticatedUser user) {
+        return accessPolicy.listCurrentGuardianActiveDependents(user);
     }
 
     @GetMapping("/guardian-relationships")

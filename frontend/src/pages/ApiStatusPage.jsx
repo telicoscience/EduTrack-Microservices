@@ -1,8 +1,9 @@
-import { studentUrl, classroomUrl, activityUrl, gradeUrl } from "../api/client";
+import { studentUrl, classroomUrl, activityUrl, gradeUrl, identityUrl } from "../api/client";
 import { getStudents } from "../api/StudentsApi";
 import { getClassrooms } from "../api/ClassroomsApi";
 import { getActivities } from "../api/ActivitiesApi";
 import { getGrades } from "../api/GradesApi";
+import { checkIdentityHealth } from "../api/AuthApi";
 import useResource from "../hooks/useResource";
 
 function ServiceStatus({ name, url, load }) {
@@ -24,6 +25,7 @@ export default function ApiStatusPage() {
     <section>
       <h1>API Status</h1>
       <div className="dashboard-grid">
+        <ServiceStatus name="Identity Service" url={identityUrl} load={checkIdentityHealth} />
         <ServiceStatus name="Student Service" url={studentUrl} load={getStudents} />
         <ServiceStatus name="Classroom Service" url={classroomUrl} load={getClassrooms} />
         <ServiceStatus name="Activity Service" url={activityUrl} load={getActivities} />

@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -54,7 +55,9 @@ public class StudentCrudAndOpenApiRegressionTest {
 
     @Test
     void shouldExecuteFullStudentCrudAndSearchWithoutRegression() throws Exception {
+        String manager = TestJwtFactory.managerBearer();
         MvcResult created = mockMvc.perform(post("/students")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -76,11 +79,13 @@ public class StudentCrudAndOpenApiRegressionTest {
 
         Long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
 
-        mockMvc.perform(get("/students/search?name=beatriz"))
+        mockMvc.perform(get("/students/search?name=beatriz")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
         mockMvc.perform(put("/students/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -99,10 +104,12 @@ public class StudentCrudAndOpenApiRegressionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Beatriz Updated"));
 
-        mockMvc.perform(delete("/students/{id}", id))
+        mockMvc.perform(delete("/students/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/students/{id}", id))
+        mockMvc.perform(get("/students/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }

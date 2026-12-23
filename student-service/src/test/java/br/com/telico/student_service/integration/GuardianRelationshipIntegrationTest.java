@@ -21,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -86,6 +87,7 @@ public class GuardianRelationshipIntegrationTest {
 
         // Duplicate active link must fail with 409
         mockMvc.perform(post("/guardian-relationships")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -97,17 +99,20 @@ public class GuardianRelationshipIntegrationTest {
                 .andExpect(status().isConflict());
 
         // Guardian's dependents list returns 2 active students
-        mockMvc.perform(get("/guardians/{id}/students?activeOnly=true", motherId))
+        mockMvc.perform(get("/guardians/{id}/students?activeOnly=true", motherId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
         // Student A's guardians list returns 2 active guardians
-        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId()))
+        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
         // Revoke relationship 1 -> active guardians drops to 1, full history remains 2
         mockMvc.perform(patch("/guardian-relationships/{id}/revoke", rel1)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "reason": "Updated authorization document" }
@@ -116,25 +121,30 @@ public class GuardianRelationshipIntegrationTest {
                 .andExpect(jsonPath("$.status").value("REVOKED"))
                 .andExpect(jsonPath("$.revocationReason").value("Updated authorization document"));
 
-        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId()))
+        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        mockMvc.perform(get("/students/{id}/guardians", studentA.getId()))
+        mockMvc.perform(get("/students/{id}/guardians", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
         // Re-linking after revocation succeeds and preserves revoked history (now 3 rows total, 2 active)
         createRelationship(motherId, studentA.getId(), "MOTHER", true);
-        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId()))
+        mockMvc.perform(get("/students/{id}/guardians?activeOnly=true", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
-        mockMvc.perform(get("/students/{id}/guardians", studentA.getId()))
+        mockMvc.perform(get("/students/{id}/guardians", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
 
         // Deleting student with existing guardian relationships must return 409 Conflict instead of 500
-        mockMvc.perform(delete("/students/{id}", studentA.getId()))
+        mockMvc.perform(delete("/students/{id}", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
     }
@@ -159,6 +169,7 @@ public class GuardianRelationshipIntegrationTest {
             Callable<Integer> task = () -> {
                 gate.await();
                 return mockMvc.perform(post("/guardian-relationships")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
                         .andReturn().getResponse().getStatus();
@@ -184,7 +195,8 @@ public class GuardianRelationshipIntegrationTest {
 
     @Test
     void shouldPreserveExistingStudentCrudContractWithoutRegression() throws Exception {
-        mockMvc.perform(get("/students/{id}", studentA.getId()))
+        mockMvc.perform(get("/students/{id}", studentA.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Lucas Demo"))
                 .andExpect(jsonPath("$.guardianName").value("Maria Demo"))
@@ -193,6 +205,7 @@ public class GuardianRelationshipIntegrationTest {
 
     private Long createGuardian(String name, String email) throws Exception {
         MvcResult result = mockMvc.perform(post("/guardians")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -208,6 +221,7 @@ public class GuardianRelationshipIntegrationTest {
 
     private Long createRelationship(Long guardianId, Long studentId, String type, boolean primary) throws Exception {
         MvcResult result = mockMvc.perform(post("/guardian-relationships")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

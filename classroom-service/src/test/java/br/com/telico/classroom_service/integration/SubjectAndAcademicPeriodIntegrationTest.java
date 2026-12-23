@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -68,6 +69,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
                 """;
 
         MvcResult created = mockMvc.perform(post("/subjects")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -78,15 +80,18 @@ public class SubjectAndAcademicPeriodIntegrationTest {
         Long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
 
         mockMvc.perform(post("/subjects")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
 
-        mockMvc.perform(delete("/subjects/{id}", id))
+        mockMvc.perform(delete("/subjects/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isNoContent());
 
-        mockMvc.perform(get("/subjects?activeOnly=true"))
+        mockMvc.perform(get("/subjects?activeOnly=true")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
     }
@@ -94,6 +99,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
     @Test
     void shouldReturnValidationErrorsForInvalidSubject() throws Exception {
         mockMvc.perform(post("/subjects")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "code": "", "name": "", "workloadHours": -5 }
@@ -108,6 +114,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
     @Test
     void shouldManageAcademicPeriodLifecycleAndValidateDates() throws Exception {
         mockMvc.perform(post("/academic-periods")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -123,6 +130,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
                 .andExpect(jsonPath("$.error").value("Business rule violation"));
 
         MvcResult created = mockMvc.perform(post("/academic-periods")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -144,6 +152,7 @@ public class SubjectAndAcademicPeriodIntegrationTest {
         Long id = json.get("id").asLong();
 
         mockMvc.perform(patch("/academic-periods/{id}/status", id)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "status": "ACTIVE" }
@@ -151,7 +160,8 @@ public class SubjectAndAcademicPeriodIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
-        mockMvc.perform(get("/academic-periods?schoolYear=2026&status=ACTIVE"))
+        mockMvc.perform(get("/academic-periods?schoolYear=2026&status=ACTIVE")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
     }

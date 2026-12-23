@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -99,7 +100,9 @@ public class GradeAndReportCardIntegrationTest {
     @Test
     void shouldApplyConfiguredPolicyRecordAuditHistoryEnforceOptimisticLockAndGenerateReportCard() throws Exception {
         // Configure grading policy for period 2026
+        String manager = TestJwtFactory.managerBearer();
         mockMvc.perform(post("/grading-policies")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -119,6 +122,7 @@ public class GradeAndReportCardIntegrationTest {
 
         // Score above maxScore -> 400; cancelled activity -> 400
         mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 10, "score": 11.00 }
@@ -126,6 +130,7 @@ public class GradeAndReportCardIntegrationTest {
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 13, "score": 7.00 }
@@ -134,6 +139,7 @@ public class GradeAndReportCardIntegrationTest {
 
         // Record exam grade as DRAFT (4.50, weight 2) and assignment as PUBLISHED (6.00, weight 1)
         MvcResult examRes = mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 10, "score": 4.50, "status": "DRAFT", "reason": "Initial marking" }
@@ -145,6 +151,7 @@ public class GradeAndReportCardIntegrationTest {
         Long examGradeId = examJson.get("id").asLong();
 
         mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 11, "score": 6.00, "status": "PUBLISHED" }
@@ -153,6 +160,7 @@ public class GradeAndReportCardIntegrationTest {
 
         // Update exam grade to PUBLISHED with valid expectedVersion=0 -> version becomes 1
         mockMvc.perform(put("/grades/{id}", examGradeId)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "score": 4.50, "status": "PUBLISHED", "reason": "Reviewed and published", "expectedVersion": 0 }
@@ -163,6 +171,7 @@ public class GradeAndReportCardIntegrationTest {
 
         // Stale update with expectedVersion=0 must fail with 409 Conflict
         mockMvc.perform(put("/grades/{id}", examGradeId)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "score": 9.00, "expectedVersion": 0 }
@@ -170,12 +179,14 @@ public class GradeAndReportCardIntegrationTest {
                 .andExpect(status().isConflict());
 
         // Audit history for examGradeId has 2 entries
-        mockMvc.perform(get("/grades/{id}/history", examGradeId))
+        mockMvc.perform(get("/grades/{id}/history", examGradeId)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
         // Regular weighted average = (4.5*2 + 6.0*1)/3 = 15/3 = 5.00 -> RECOVERY_REQUIRED
-        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026&publishedOnly=true"))
+        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026&publishedOnly=true")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.studentName").value("Lucas Demo"))
                 .andExpect(jsonPath("$.subjects[0].regularAverage").value(5.00))
@@ -184,13 +195,15 @@ public class GradeAndReportCardIntegrationTest {
 
         // Record recovery score 7.50 -> REPLACE_IF_HIGHER -> finalAverage = 7.50 -> APPROVED
         mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 12, "score": 7.50, "status": "PUBLISHED" }
                                 """))
                 .andExpect(status().isCreated());
 
-        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026&publishedOnly=true"))
+        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026&publishedOnly=true")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.overallAverage").value(7.50))
                 .andExpect(jsonPath("$.subjects[0].recoveryScore").value(7.50))
@@ -198,7 +211,8 @@ public class GradeAndReportCardIntegrationTest {
                 .andExpect(jsonPath("$.subjects[0].academicResult").value("APPROVED"))
                 .andExpect(jsonPath("$.subjects[0].publicationStatus").value("FINAL"));
 
-        mockMvc.perform(get("/grades/student/1/average?academicPeriodId=2026&subjectId=100&publishedOnly=true"))
+        mockMvc.perform(get("/grades/student/1/average?academicPeriodId=2026&subjectId=100&publishedOnly=true")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.average").value(7.50));
     }
@@ -216,6 +230,7 @@ public class GradeAndReportCardIntegrationTest {
             Callable<Integer> task = () -> {
                 gate.await();
                 return mockMvc.perform(post("/grades")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
                         .andReturn().getResponse().getStatus();
@@ -241,6 +256,7 @@ public class GradeAndReportCardIntegrationTest {
         when(activityServiceClient.getActivity(500L))
                 .thenThrow(new ExternalServiceUnavailableException("activity-service down"));
         mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "studentId": 1, "activityId": 500, "score": 8.00 }

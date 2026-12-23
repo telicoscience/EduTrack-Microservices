@@ -9,6 +9,7 @@ import br.com.telico.student_service.model.Guardian;
 
 public interface GuardianRepository extends JpaRepository<Guardian, Long> {
     Optional<Guardian> findByEmailIgnoreCase(String email);
+    Optional<Guardian> findByIdentityUserId(String identityUserId);
     boolean existsByEmailIgnoreCase(String email);
     List<Guardian> findByActiveTrue();
 }

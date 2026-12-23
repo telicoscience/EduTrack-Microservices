@@ -297,7 +297,47 @@ curl http://localhost:8084/grades/student/1/history
 
 ---
 
-## 5) Planned Services (Sprints 9–12)
+## 5) `identity-service` (`http://localhost:8085`) — Implemented (Sprint 9)
+
+Swagger UI: `http://localhost:8085/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8085/v3/api-docs`
+
+All domain endpoints across `student-service`, `classroom-service`, `activity-service`, and `grade-service` now require an `Authorization: Bearer <token>` header obtained from `POST /auth/login`. Full RBAC matrix and resource boundaries are documented in [identity-and-access.md](identity-and-access.md).
+
+### Authentication & Accounts
+- `GET /auth/health` (public health check)
+- `POST /auth/login` (public — validates BCrypt password for active account, returns HS256 `accessToken` + user profile without `passwordHash`)
+- `GET /auth/me` (authenticated — returns current user profile)
+- `GET /auth/users` (`MANAGER` only — optional `?role=MANAGER|TEACHER|STUDENT|GUARDIAN`)
+- `POST /auth/users` (`MANAGER` only — creates user account with role and optional `linkedEntityId`; `409` on duplicate email)
+- `PATCH /auth/users/{id}/link` (`MANAGER` only — links account to domain entity ID)
+- `PATCH /auth/users/{id}/deactivate` (`MANAGER` only — deactivates account so subsequent logins fail with `401`)
+
+### Additional Role-Scoped Endpoints Added in Sprint 9
+- `GET http://localhost:8081/students/me` (`STUDENT` only — returns authenticated student's own profile with masked CPF)
+- `GET http://localhost:8081/guardians/me/students` (`GUARDIAN` only — returns only `ACTIVE` relationships for the authenticated active guardian)
+- `GET http://localhost:8082/teachers/me/assignments` (`TEACHER` only — returns only `ACTIVE` teaching assignments for the authenticated active teacher)
+
+#### Example HTTP requests (`identity-service`)
+
+```bash
+# Authenticate as synthetic development manager
+TOKEN=$(curl -s -X POST http://localhost:8085/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "manager@edutrack.local", "password": "Manager123!" }' \
+  | python3 -c "import sys, json; print(json.load(sys.stdin)['accessToken'])")
+
+# Inspect current user profile
+curl http://localhost:8085/auth/me \
+  -H "Authorization: Bearer $TOKEN"
+
+# Call protected domain API with Bearer JWT
+curl http://localhost:8081/students \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 6) Planned Services (Sprints 11–12)
 
 - **`notification-service` (Sprint 11)**: RabbitMQ consumer for `student.created`, `activity.created`, `grade.created`
 - **`api-gateway` (Sprint 12)**: unified edge routing (`/api/*`)

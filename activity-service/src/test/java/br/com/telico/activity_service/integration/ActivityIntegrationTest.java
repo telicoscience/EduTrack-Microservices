@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -99,7 +100,9 @@ public class ActivityIntegrationTest {
                 }
                 """;
 
+        String manager = TestJwtFactory.managerBearer();
         MvcResult created = mockMvc.perform(post("/activities")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated())
@@ -112,22 +115,26 @@ public class ActivityIntegrationTest {
         Long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
 
         // Filter by classroom and by assignment
-        mockMvc.perform(get("/activities/classroom/1?type=EXAM"))
+        mockMvc.perform(get("/activities/classroom/1?type=EXAM")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
-        mockMvc.perform(get("/activities/assignment/4"))
+        mockMvc.perform(get("/activities/assignment/4")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
         // Update draft and publish
         mockMvc.perform(put("/activities/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload.replace("Equações e funções", "Equações lineares")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.description").value("Equações lineares"));
 
         mockMvc.perform(patch("/activities/{id}/status", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "status": "PUBLISHED" }
@@ -136,17 +143,20 @@ public class ActivityIntegrationTest {
                 .andExpect(jsonPath("$.status").value("PUBLISHED"));
 
         // Cancel activity -> releases unique active key while preserving record
-        mockMvc.perform(delete("/activities/{id}", id))
+        mockMvc.perform(delete("/activities/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isNoContent());
 
         // Re-scheduling with same title & dueDate now succeeds
         mockMvc.perform(post("/activities")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(payload))
                 .andExpect(status().isCreated());
 
         // History contains both CANCELLED and new DRAFT
-        mockMvc.perform(get("/activities/classroom/1"))
+        mockMvc.perform(get("/activities/classroom/1")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
     }
@@ -173,6 +183,7 @@ public class ActivityIntegrationTest {
             Callable<Integer> task = () -> {
                 gate.await();
                 return mockMvc.perform(post("/activities")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
                         .andReturn().getResponse().getStatus();
@@ -201,6 +212,7 @@ public class ActivityIntegrationTest {
     void shouldHandleValidation400MissingReference404AndClassroomUnavailable503() throws Exception {
         // Validation errors -> 400
         mockMvc.perform(post("/activities")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "title": "", "maxScore": 0, "classroomId": -1 }
@@ -213,6 +225,7 @@ public class ActivityIntegrationTest {
         // Missing classroom -> 404
         when(classroomServiceClient.getClassroom(999L)).thenThrow(new ResourceNotFoundException("Classroom", 999L));
         mockMvc.perform(post("/activities")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -232,6 +245,7 @@ public class ActivityIntegrationTest {
         when(classroomServiceClient.getClassroom(500L))
                 .thenThrow(new ExternalServiceUnavailableException("classroom-service unreachable"));
         mockMvc.perform(post("/activities")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

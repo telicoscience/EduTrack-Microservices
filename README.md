@@ -566,6 +566,9 @@ Full contracts and `curl` examples for `/subjects`, `/academic-periods`, `/teach
 - `classroom-service`: `http://localhost:8082/swagger-ui/index.html`
 - `activity-service`: `http://localhost:8083/swagger-ui/index.html`
 - `grade-service`: `http://localhost:8084/swagger-ui/index.html`
+- `identity-service`: `http://localhost:8085/swagger-ui/index.html`
+
+Security architecture, role/resource authorization matrix, LGPD CPF masking/redaction, and grade audit logging are documented in [docs/identity-and-access.md](docs/identity-and-access.md).
 
 ---
 
@@ -661,15 +664,17 @@ The project already demonstrates:
 
 The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode) across both services:
 
-- **`student-service` (20 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2).
-- **`classroom-service` (55 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2 — including concurrent assignment uniqueness and period date-shrink protection), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4 — multi-threaded duplicate enrollment, `capacity = 1` race, re-enrollment after cancellation, `409` referential integrity guard and non-positive capacity validation), `ClassroomCrudAndOpenApiRegressionTest` (2).
-- **`activity-service` (17 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`).
-- **`grade-service` (13 tests)**: `GradeClientsTest` (2), `GradeCalculationEngineTest` (8 — weighted/arithmetic averages, `0.00` vs `null` missing, rounding, recovery rules, `PROVISIONAL`/`FINAL`), `GradeAndReportCardIntegrationTest` (3 — policy versioning, optimistic lock `409`, audit history, 6-thread concurrency, `503` and OpenAPI `/v3/api-docs`).
-- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 7 tests), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
+- **`identity-service` (6 tests)**: `JwtTokenServiceTest` (2 — HS256 issuance/verification and tampered/expired/wrong-secret rejection), `IdentityIntegrationTest` (4 — BCrypt login without `passwordHash`, `/auth/me`, `401`/`403` enforcement, manager-only user creation/deactivation, OpenAPI Bearer scheme).
+- **`student-service` (24 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2), `StudentSecurityAuthorizationTest` (4 — `401`, teacher CPF redaction & read-only, student own-profile isolation with masked CPF, guardian active-link & immediate revocation `403`).
+- **`classroom-service` (57 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4), `ClassroomCrudAndOpenApiRegressionTest` (2), `ClassroomSecurityAuthorizationTest` (2 — `401`/`403` role enforcement, `/teachers/me/assignments`, student/guardian enrollment isolation).
+- **`activity-service` (18 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`), `ActivitySecurityAuthorizationTest` (1 — teacher assignment scope `403`, student/guardian draft hiding & mutation denial).
+- **`grade-service` (15 tests)**: `GradeClientsTest` (2), `GradeCalculationEngineTest` (8 — weighted/arithmetic averages, `0.00` vs `null` missing, rounding, recovery rules, `PROVISIONAL`/`FINAL`), `GradeAndReportCardIntegrationTest` (3 — policy versioning, optimistic lock `409`, audit history, 6-thread concurrency, `503` and OpenAPI `/v3/api-docs`), `GradeSecurityAndAuditTest` (2 — `GradeHistory` actor attribution `actorUserId`/`actorEmail`/`actorRole`, teacher scope `403`, student/guardian `publishedOnly=true` & revocation `403`).
+- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 8 tests — including Bearer JWT attachment and `401`/`403` handling), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
 
 ## Run Tests
 
 ```bash
+(cd identity-service && ./mvnw test)
 (cd student-service && ./mvnw test)
 (cd classroom-service && ./mvnw test)
 (cd activity-service && ./mvnw test)
@@ -772,9 +777,9 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 9 - Identity and Access
 
-- [ ] Authentication and role-based authorization
-- [ ] Enforce student, guardian, teacher and school resource boundaries
-- [ ] Audit grade changes and protect personal data
+- [x] Authentication and role-based authorization (`identity-service` + Spring Security HS256 JWT across all services)
+- [x] Enforce student, guardian, teacher and school resource boundaries ([identity-and-access.md](docs/identity-and-access.md))
+- [x] Audit grade changes (`actorUserId`, `actorEmail`, `actorRole`) and protect personal data (LGPD CPF redaction/masking)
 
 ## Sprint 10 - Boletim+ Mobile
 
@@ -921,6 +926,25 @@ Grade service Swagger UI:
 http://localhost:8084/swagger-ui/index.html
 ```
 
+## Run the Identity Service
+
+```bash
+cd identity-service
+./mvnw spring-boot:run
+```
+
+The identity service is available at:
+
+```text
+http://localhost:8085
+```
+
+Identity service Swagger UI:
+
+```text
+http://localhost:8085/swagger-ui/index.html
+```
+
 ## Run the Frontend
 
 ```bash
@@ -939,6 +963,7 @@ The frontend currently communicates with:
 
 | Service | URL |
 | --- | --- |
+| identity-service | http://localhost:8085 |
 | student-service | http://localhost:8081 |
 | classroom-service | http://localhost:8082 |
 | activity-service | http://localhost:8083 |
@@ -978,6 +1003,7 @@ The local PostgreSQL service ports are listed below:
 | `classroom-db` | `5434` |
 | `activity-db` | `5435` |
 | `grade-db` | `5436` |
+| `identity-db` | `5437` |
 
 ---
 

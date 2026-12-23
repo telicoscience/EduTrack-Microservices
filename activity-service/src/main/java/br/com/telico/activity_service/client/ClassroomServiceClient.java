@@ -1,6 +1,7 @@
 package br.com.telico.activity_service.client;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public interface ClassroomServiceClient {
 
@@ -11,6 +12,8 @@ public interface ClassroomServiceClient {
     AcademicPeriodSummary getAcademicPeriod(Long academicPeriodId);
 
     TeachingAssignmentSummary getTeachingAssignment(Long teachingAssignmentId);
+
+    List<TeachingAssignmentSummary> getCurrentTeacherActiveAssignments();
 
     record ClassroomSummary(Long id, String name, String grade, Integer schoolYear, String shift, String schoolCode) {
     }

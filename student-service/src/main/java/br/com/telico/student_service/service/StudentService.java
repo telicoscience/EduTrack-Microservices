@@ -34,6 +34,7 @@ public class StudentService {
         student.setGuardianName(request.getGuardianName());
         student.setAverageScore(request.getAverageScore());
         student.setAttendanceRate(request.getAttendanceRate());
+        student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
 
         return studentRepository.save(student);
     }
@@ -63,6 +64,9 @@ public class StudentService {
         student.setGuardianName(request.getGuardianName());
         student.setAverageScore(request.getAverageScore());
         student.setAttendanceRate(request.getAttendanceRate());
+        if (request.getIdentityUserId() != null) {
+            student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
+        }
 
         return studentRepository.save(student);
     }
@@ -70,5 +74,13 @@ public class StudentService {
     public void delete(Long id) {
         Student student = findById(id);
         studentRepository.delete(student);
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

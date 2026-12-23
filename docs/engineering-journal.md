@@ -404,6 +404,54 @@ Implementar o quarto microsserviço (`grade-service`, porta `8084`, banco `grade
 - Diferença entre lock otimista (`@Version` + `expectedVersion`, ideal para formulários web editados por humanos sem travar o banco) e lock pessimista (`SELECT ... FOR UPDATE`, ideal para contenção curta como capacidade de turma).
 - Por que preservar `null` vs. `0.00` é crítico em sistemas educacionais (evitar reprovações indevidas por provas ainda não corrigidas).
 
+---
+
+# 2026-12-23 — Sprint 9 — Identity, RBAC, Resource Authorization, Grade Audit e Proteção de Dados Pessoais
+
+## Problema resolvido
+Implementar autenticação stateless baseada em JWT (`identity-service`, porta `8085`, banco `identity_db` na porta `5437`), autorização por papel (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`) e por recurso em todos os microsserviços de domínio, trilha de auditoria atribuída ao ator em `GradeHistory`, minimização de dados pessoais (LGPD — ocultação/mascaramento de `cpf`) e integração de login no frontend React.
+
+## Conceitos técnicos empregados
+- **Spring Security stateless (`SessionCreationPolicy.STATELESS`)** com filtro `OncePerRequestFilter` verificando assinatura HMAC-SHA256 em tempo constante (`MessageDigest.isEqual`), emissor (`iss`) e expiração (`exp`).
+- **BCrypt (`BCryptPasswordEncoder`)** isolado exclusivamente no `identity-service` (`user_accounts`), mantendo `Student`, `Teacher` e `Guardian` livres de senhas ou credenciais.
+- **Propagação de Bearer JWT entre microsserviços** via `ClientHttpRequestInterceptor` no `RestClient`, preservando a identidade real do chamador em chamadas encadeadas (`classroom -> student`, `activity -> classroom`, `grade -> student/activity/classroom`).
+- **Autorização em nível de recurso (ABAC/ownership server-side)**:
+  - `TEACHER`: só cria/edita atividades e notas dentro de suas próprias atribuições ativas (`/teachers/me/assignments`).
+  - `STUDENT`: restrito ao próprio perfil (`/students/me`), próprias matrículas e notas/boletins `PUBLISHED` (`publishedOnly=true` forçado no servidor).
+  - `GUARDIAN`: restrito a dependentes com vínculo `ACTIVE` (`/guardians/me/students`) e notas `PUBLISHED`, com revogação imediata (`403 Forbidden`) assim que o vínculo passa para `REVOKED` ou o responsável é desativado.
+- **Auditoria de alterações de notas**: `GradeHistory` grava `actorUserId`, `actorEmail` e `actorRole` a partir do `SecurityContextHolder` autenticado (nunca aceito do corpo da requisição).
+- **Minimização de dados pessoais (LGPD Art. 14)**: `StudentResponse` retorna `cpf` completo apenas para `MANAGER`, `null` para `TEACHER` e mascarado (`***.***.***-XX`) para o próprio `STUDENT` e `GUARDIAN` ativo.
+
+## Decisões arquiteturais
+- **ADR-009**: Serviço dedicado `identity-service` + verificação local de JWT HS256 nos serviços de domínio (documentado em `docs/identity-and-access.md`), com nota explícita de endurecimento para produção (`APP_JWT_SECRET` via variável de ambiente / migração futura para RS256/JWKS e TLS no gateway na Sprint 12).
+- **ADR-010**: Resolução de identidade estritamente server-side (`/students/me`, `/guardians/me/students`, `/teachers/me/assignments`), nunca confiando em `studentId`/`guardianId`/`teacherId` fornecidos pelo cliente para decisão de autorização.
+- **ADR-011**: Auditoria imutável de notas e projeções de `StudentResponse` por perfil.
+
+## Alternativas consideradas
+- Introduzir Keycloak ou servidor OAuth2 externo nesta sprint: descartado por adicionar complexidade operacional desnecessária ao escopo atual, enquanto o padrão Bearer JWT mantém total compatibilidade futura com um OIDC/JWKS provider.
+- Validar permissões apenas no frontend: descartado por ser inseguro; todas as fronteiras de acesso são aplicadas no backend e testadas com cenários de acesso não autorizado (`401`/`403`).
+
+## Testes executados e resultados
+- `identity-service` (`./mvnw test`): **6/6 aprovados** (`JwtTokenServiceTest` 2, `IdentityIntegrationTest` 4).
+- `student-service` (`./mvnw test`): **24/24 aprovados** (incluindo 4 novos testes em `StudentSecurityAuthorizationTest`: `401`, redação de CPF para professor, isolamento de estudante com CPF mascarado e revogação imediata de responsável `403`).
+- `classroom-service` (`./mvnw test`): **57/57 aprovados** (incluindo 2 novos testes em `ClassroomSecurityAuthorizationTest`: `401`/`403`, `/teachers/me/assignments` e isolamento de matrículas).
+- `activity-service` (`./mvnw test`): **18/18 aprovados** (incluindo `ActivitySecurityAuthorizationTest`: escopo docente `403`, ocultação de `DRAFT` e bloqueio de mutação por aluno/responsável).
+- `grade-service` (`./mvnw test`): **15/15 aprovados** (incluindo 2 novos testes em `GradeSecurityAndAuditTest`: auditoria de ator `TEACHER`/`MANAGER`, escopo docente `403`, `publishedOnly=true` forçado e revogação de responsável `403`).
+- `frontend` (`npm run lint && npm test && npm run build`): **8/8 testes unitários aprovados**, ESLint sem erros/warnings, build Vite concluído.
+- **Validação live dos 5 microsserviços simultaneamente contra 5 bancos PostgreSQL 16 descartáveis (`edutrack-s9-*`, removidos ao final)**: `401` sem token nos 5 serviços, login dos 4 perfis sintéticos, matrícula cross-service com propagação de JWT, redação de CPF para professor, bloqueio `403` de professor fora de sua atribuição, auditoria `GradeHistory` atribuindo `TEACHER` e `MANAGER`, isolamento/mascaramento de `STUDENT` com `publishedOnly=true` forçado, acesso de `GUARDIAN` apenas ao dependente ativo e bloqueio imediato `403` após revogação do vínculo no `student-service` e `grade-service`.
+
+## Rastreabilidade de commits (`feature/sprint-9-identity-access`)
+- `d66491c` — `docs(security): document Sprint 9 identity and access architecture`
+- `f6bd5e2` — `feat(identity): add identity-service with BCrypt accounts and HS256 JWT authentication`
+- `a9feb9b` — `feat(security): enforce JWT auth, ownership checks and PII minimization in student-service`
+- `2d1a84e` — `feat(security): enforce JWT auth, role boundaries and teacher scope in classroom and activity services`
+- `e6af22c` — `feat(security): enforce RBAC, guardian/student boundaries and actor-attributed grade audit in grade-service`
+- `b76735a` — `feat(frontend): add sign-in page, Bearer JWT client auth and Identity Service status`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **autenticação (401)** e **autorização (403)**, e entre **RBAC** (controle por papel) e **autorização em nível de recurso / BOLA-IDOR defense** (impedir que um aluno ou responsável leia dados de outro estudante apenas trocando o `id` na URL).
+- Como propagar contexto de segurança em arquiteturas de microsserviços sem perder o princípio do menor privilégio e como aplicar revogação imediata sem depender apenas da expiração de JWT.
+
 
 
 

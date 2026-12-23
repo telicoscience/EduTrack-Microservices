@@ -4,6 +4,8 @@ import { createStudent, deleteStudent, getStudentById, searchStudentsByName } fr
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities } from "../src/api/ActivitiesApi.js";
 import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
+import { login, logout } from "../src/api/AuthApi.js";
+import { clearAuthSession } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -67,4 +69,33 @@ test("report card request encodes optional period and publishedOnly filters", as
     fetch.mock.calls[0].arguments[0],
     "http://localhost:8084/report-cards/student/5?academicPeriodId=2026&publishedOnly=true"
   );
+});
+
+test("login attaches Bearer token on subsequent API calls and handles 401/403", async t => {
+  clearAuthSession();
+  const fetch = t.mock.method(globalThis, "fetch", async url => {
+    if (url.endsWith("/auth/login")) {
+      return Response.json({
+        accessToken: "jwt-demo-token",
+        tokenType: "Bearer",
+        user: { id: 1, email: "manager@edutrack.local", fullName: "Marina", role: "MANAGER" },
+      });
+    }
+    return Response.json([]);
+  });
+
+  await login("manager@edutrack.local", "Manager123!");
+  await getActivities();
+  assert.equal(fetch.mock.calls[1].arguments[1].headers.Authorization, "Bearer jwt-demo-token");
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Authentication required" }, { status: 401 }));
+  await assert.rejects(getActivities(), /Authentication required/);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Forbidden for role" }, { status: 403 }));
+  await assert.rejects(getActivities(), /Forbidden for role/);
+
+  logout();
+  fetch.mock.mockImplementation(async () => Response.json([]));
+  await getActivities();
+  assert.equal(fetch.mock.calls[4].arguments[1].headers, undefined);
 });
