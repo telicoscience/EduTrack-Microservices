@@ -1,2 +1,36 @@
 .env
 .env.local
+
+# Java / Maven
+target/
+*.class
+
+# Spring Boot
+*.log
+logs/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# Node.js / React / Vite
+node_modules/
+dist/
+coverage/
+
+# Environment
+.env.*.local
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Arquivos temporários dos testes
+matriculados-*.txt
+avaliados-*.txt
+estudante-lab.json
