@@ -1,9 +1,11 @@
 package br.com.telico.classroom_service.controller;
 
 import java.util.List;
+import java.util.Set;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -18,6 +20,8 @@ import br.com.telico.classroom_service.dto.EnrollmentResponse;
 import br.com.telico.classroom_service.dto.TransferEnrollmentRequest;
 import br.com.telico.classroom_service.dto.UpdateEnrollmentStatusRequest;
 import br.com.telico.classroom_service.model.EnrollmentStatus;
+import br.com.telico.classroom_service.security.AuthenticatedUser;
+import br.com.telico.classroom_service.security.ClassroomAccessPolicy;
 import br.com.telico.classroom_service.service.EnrollmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,9 +33,11 @@ import jakarta.validation.Valid;
 public class EnrollmentController {
 
     private final EnrollmentService enrollmentService;
+    private final ClassroomAccessPolicy accessPolicy;
 
-    public EnrollmentController(EnrollmentService enrollmentService) {
+    public EnrollmentController(EnrollmentService enrollmentService, ClassroomAccessPolicy accessPolicy) {
         this.enrollmentService = enrollmentService;
+        this.accessPolicy = accessPolicy;
     }
 
     @GetMapping("/enrollments")
@@ -40,20 +46,38 @@ public class EnrollmentController {
             @RequestParam(required = false) Long studentId,
             @RequestParam(required = false) Long classroomId,
             @RequestParam(required = false) Long academicPeriodId,
-            @RequestParam(required = false) EnrollmentStatus status
+            @RequestParam(required = false) EnrollmentStatus status,
+            @AuthenticationPrincipal AuthenticatedUser user
     ) {
-        return enrollmentService.findAll(studentId, classroomId, academicPeriodId, status);
+        Long effectiveStudentId = accessPolicy.resolveStudentFilterForEnrollmentList(studentId, user);
+        if (user.isGuardian() && effectiveStudentId == null) {
+            Set<Long> allowed = accessPolicy.getAllowedGuardianStudentIds(user);
+            return enrollmentService.findAll(null, classroomId, academicPeriodId, status)
+                    .stream()
+                    .filter(e -> allowed.contains(e.studentId()))
+                    .toList();
+        }
+        return enrollmentService.findAll(effectiveStudentId, classroomId, academicPeriodId, status);
     }
 
     @GetMapping("/enrollments/{id}")
     @Operation(summary = "Get enrollment by ID")
-    public EnrollmentResponse findById(@PathVariable Long id) {
-        return enrollmentService.findById(id);
+    public EnrollmentResponse findById(
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthenticatedUser user
+    ) {
+        EnrollmentResponse enrollment = enrollmentService.findById(id);
+        accessPolicy.assertCanReadStudentEnrollments(enrollment.studentId(), user);
+        return enrollment;
     }
 
     @GetMapping("/enrollments/student/{studentId}/history")
     @Operation(summary = "Get student enrollment history", description = "Returns all enrollments for a student ordered from most recent period.")
-    public List<EnrollmentResponse> findStudentHistory(@PathVariable Long studentId) {
+    public List<EnrollmentResponse> findStudentHistory(
+            @PathVariable Long studentId,
+            @AuthenticationPrincipal AuthenticatedUser user
+    ) {
+        accessPolicy.assertCanReadStudentEnrollments(studentId, user);
         return enrollmentService.findStudentHistory(studentId);
     }
 

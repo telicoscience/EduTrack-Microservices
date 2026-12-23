@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -98,6 +99,7 @@ public class TeacherAndAssignmentIntegrationTest {
     @Test
     void shouldAssignTeacherToMultipleSubjectsInSameClassroomAndPreventDuplicates() throws Exception {
         MvcResult teacherResult = mockMvc.perform(post("/teachers")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -124,6 +126,7 @@ public class TeacherAndAssignmentIntegrationTest {
                 """.formatted(teacherId, classroom.getId(), math.getId(), period.getId());
 
         MvcResult createdAssignment = mockMvc.perform(post("/teaching-assignments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mathAssignment))
                 .andExpect(status().isCreated())
@@ -138,6 +141,7 @@ public class TeacherAndAssignmentIntegrationTest {
 
         // Duplicate active assignment must fail with 409
         mockMvc.perform(post("/teaching-assignments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mathAssignment))
                 .andExpect(status().isConflict());
@@ -154,27 +158,32 @@ public class TeacherAndAssignmentIntegrationTest {
                 """.formatted(teacherId, classroom.getId(), physics.getId(), period.getId());
 
         mockMvc.perform(post("/teaching-assignments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(physicsAssignment))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.subjectCode").value("PHY-9"));
 
         // Query by teacher returns 2 active assignments
-        mockMvc.perform(get("/teaching-assignments?teacherId={id}&status=ACTIVE", teacherId))
+        mockMvc.perform(get("/teaching-assignments?teacherId={id}&status=ACTIVE", teacherId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2));
 
         // Deactivate first assignment and verify history preserved
-        mockMvc.perform(patch("/teaching-assignments/{id}/deactivate", assignmentId))
+        mockMvc.perform(patch("/teaching-assignments/{id}/deactivate", assignmentId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("INACTIVE"));
 
-        mockMvc.perform(get("/teaching-assignments?teacherId={id}&status=ACTIVE", teacherId))
+        mockMvc.perform(get("/teaching-assignments?teacherId={id}&status=ACTIVE", teacherId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
 
         // Re-creating assignment after deactivation succeeds (active key released)
         mockMvc.perform(post("/teaching-assignments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(mathAssignment))
                 .andExpect(status().isCreated())
@@ -184,6 +193,7 @@ public class TeacherAndAssignmentIntegrationTest {
     @Test
     void shouldPreventConcurrentDuplicateAssignmentsAndProtectPeriodDateBounds() throws Exception {
         MvcResult teacherResult = mockMvc.perform(post("/teachers")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -214,6 +224,7 @@ public class TeacherAndAssignmentIntegrationTest {
             Callable<Integer> task = () -> {
                 gate.await();
                 return mockMvc.perform(post("/teaching-assignments")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content(payload))
                         .andReturn().getResponse().getStatus();
@@ -238,6 +249,7 @@ public class TeacherAndAssignmentIntegrationTest {
 
         // Shrinking period dates so active assignment falls outside must be rejected with 400
         mockMvc.perform(put("/academic-periods/{id}", period.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -255,6 +267,7 @@ public class TeacherAndAssignmentIntegrationTest {
 
         // Non-positive IDs must fail validation with 400
         mockMvc.perform(post("/teaching-assignments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

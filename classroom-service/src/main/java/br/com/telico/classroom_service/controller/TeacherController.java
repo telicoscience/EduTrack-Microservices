@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,6 +18,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import br.com.telico.classroom_service.dto.TeacherRequest;
 import br.com.telico.classroom_service.dto.TeacherResponse;
+import br.com.telico.classroom_service.dto.TeachingAssignmentResponse;
+import br.com.telico.classroom_service.security.AuthenticatedUser;
+import br.com.telico.classroom_service.security.ClassroomAccessPolicy;
 import br.com.telico.classroom_service.service.TeacherService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,9 +33,17 @@ import jakarta.validation.Valid;
 public class TeacherController {
 
     private final TeacherService teacherService;
+    private final ClassroomAccessPolicy accessPolicy;
 
-    public TeacherController(TeacherService teacherService) {
+    public TeacherController(TeacherService teacherService, ClassroomAccessPolicy accessPolicy) {
         this.teacherService = teacherService;
+        this.accessPolicy = accessPolicy;
+    }
+
+    @GetMapping("/me/assignments")
+    @Operation(summary = "List active teaching assignments for the authenticated teacher")
+    public List<TeachingAssignmentResponse> findMyAssignments(@AuthenticationPrincipal AuthenticatedUser user) {
+        return accessPolicy.listCurrentTeacherActiveAssignments(user);
     }
 
     @GetMapping

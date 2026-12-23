@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -101,6 +102,7 @@ public class EnrollmentConcurrencyIntegrationTest {
             Callable<Integer> task = () -> {
                 startGate.await();
                 MvcResult res = mockMvc.perform(post("/enrollments")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -145,6 +147,7 @@ public class EnrollmentConcurrencyIntegrationTest {
             Callable<Integer> task = () -> {
                 startGate.await();
                 MvcResult res = mockMvc.perform(post("/enrollments")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .content("""
                                         {
@@ -181,6 +184,7 @@ public class EnrollmentConcurrencyIntegrationTest {
     @Test
     void shouldAllowReEnrollmentAfterCancellationAndReturn409WhenDeletingReferencedClassroom() throws Exception {
         MvcResult first = mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -195,12 +199,14 @@ public class EnrollmentConcurrencyIntegrationTest {
         Long firstId = objectMapper.readTree(first.getResponse().getContentAsString()).get("id").asLong();
 
         // Deleting a referenced classroom must return 409 Conflict instead of 500
-        mockMvc.perform(delete("/classrooms/{id}", classroomB.getId()))
+        mockMvc.perform(delete("/classrooms/{id}", classroomB.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.status").value(409));
 
         // Cancel first enrollment -> releases active key
         mockMvc.perform(patch("/enrollments/{id}/status", firstId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "status": "CANCELLED", "reason": "Schedule adjustment" }
@@ -210,6 +216,7 @@ public class EnrollmentConcurrencyIntegrationTest {
 
         // Re-enrolling same student in same period must now succeed preserving history
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -227,6 +234,7 @@ public class EnrollmentConcurrencyIntegrationTest {
     @Test
     void shouldRejectNonPositiveClassroomCapacity() throws Exception {
         mockMvc.perform(post("/classrooms")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

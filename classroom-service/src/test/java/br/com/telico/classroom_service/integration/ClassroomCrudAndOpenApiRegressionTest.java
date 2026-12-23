@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -54,7 +55,9 @@ public class ClassroomCrudAndOpenApiRegressionTest {
 
     @Test
     void shouldExecuteFullClassroomCrudWithoutRegression() throws Exception {
+        String manager = TestJwtFactory.managerBearer();
         MvcResult created = mockMvc.perform(post("/classrooms")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -72,6 +75,7 @@ public class ClassroomCrudAndOpenApiRegressionTest {
         Long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
 
         mockMvc.perform(put("/classrooms/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -87,10 +91,12 @@ public class ClassroomCrudAndOpenApiRegressionTest {
                 .andExpect(jsonPath("$.name").value("B"))
                 .andExpect(jsonPath("$.schoolCode").value("SCH-01"));
 
-        mockMvc.perform(delete("/classrooms/{id}", id))
+        mockMvc.perform(delete("/classrooms/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isOk());
 
-        mockMvc.perform(get("/classrooms/{id}", id))
+        mockMvc.perform(get("/classrooms/{id}", id)
+                        .header(HttpHeaders.AUTHORIZATION, manager))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.error").value("Classroom not found"));
     }

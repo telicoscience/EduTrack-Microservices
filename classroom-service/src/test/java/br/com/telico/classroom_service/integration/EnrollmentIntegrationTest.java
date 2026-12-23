@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -92,6 +93,7 @@ public class EnrollmentIntegrationTest {
 
         // Enroll in 2025 and mark COMPLETED
         MvcResult r2025 = mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -107,6 +109,7 @@ public class EnrollmentIntegrationTest {
         Long id2025 = objectMapper.readTree(r2025.getResponse().getContentAsString()).get("id").asLong();
 
         mockMvc.perform(patch("/enrollments/{id}/status", id2025)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 { "status": "COMPLETED", "reason": "Promoted to next grade" }
@@ -116,6 +119,7 @@ public class EnrollmentIntegrationTest {
 
         // Enroll in 2026 classroom A
         MvcResult r2026 = mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -131,6 +135,7 @@ public class EnrollmentIntegrationTest {
 
         // Duplicate active enrollment in 2026 rejected with 409
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -143,6 +148,7 @@ public class EnrollmentIntegrationTest {
 
         // Transfer from A to B in 2026 preserves old record as TRANSFERRED and creates new ACTIVE
         mockMvc.perform(post("/enrollments/{id}/transfer", id2026)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -156,7 +162,8 @@ public class EnrollmentIntegrationTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
 
         // Full history for student 101 has 3 records (2026 ACTIVE, 2026 TRANSFERRED, 2025 COMPLETED)
-        mockMvc.perform(get("/enrollments/student/101/history"))
+        mockMvc.perform(get("/enrollments/student/101/history")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3))
                 .andExpect(jsonPath("$[0].status").value("ACTIVE"))
@@ -170,6 +177,7 @@ public class EnrollmentIntegrationTest {
                 .when(studentServiceClient).verifyStudentExists(500L);
 
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -185,6 +193,7 @@ public class EnrollmentIntegrationTest {
                 .when(studentServiceClient).verifyStudentExists(999L);
 
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -203,6 +212,7 @@ public class EnrollmentIntegrationTest {
         doNothing().when(studentServiceClient).verifyStudentExists(202L);
 
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
@@ -215,6 +225,7 @@ public class EnrollmentIntegrationTest {
 
         // classroomA capacity is 1, so second active student must fail with 409
         mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {

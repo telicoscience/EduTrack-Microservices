@@ -5,8 +5,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import br.com.telico.activity_service.security.AuthenticatedUser;
 
 import br.com.telico.activity_service.client.ClassroomServiceClient;
 import br.com.telico.activity_service.client.ClassroomServiceClient.AcademicPeriodSummary;
@@ -42,21 +47,33 @@ public class ActivityService {
             ActivityType type,
             ActivityStatus status
     ) {
+        AuthenticatedUser caller = currentUser();
         return activityRepository.findFiltered(
                         classroomId, subjectId, academicPeriodId, teachingAssignmentId, type, status
                 )
                 .stream()
+                .filter(activity -> canViewActivity(activity, caller))
                 .map(ActivityResponse::from)
                 .toList();
     }
 
     @Transactional(readOnly = true)
     public ActivityResponse findById(Long id) {
-        return ActivityResponse.from(findEntityById(id));
+        Activity activity = findEntityById(id);
+        if (!canViewActivity(activity, currentUser())) {
+            throw new AccessDeniedException("Unpublished activities are only visible to teachers and managers");
+        }
+        return ActivityResponse.from(activity);
     }
 
     @Transactional
     public ActivityResponse create(ActivityRequest request) {
+        assertTeacherAuthorizedForTarget(
+                request.getClassroomId(),
+                request.getSubjectId(),
+                request.getAcademicPeriodId(),
+                request.getTeachingAssignmentId()
+        );
         ActivityStatus initialStatus = request.getStatus() != null ? request.getStatus() : ActivityStatus.DRAFT;
         if (initialStatus == ActivityStatus.CLOSED || initialStatus == ActivityStatus.CANCELLED) {
             throw new BusinessRuleException("New activities must start in DRAFT or PUBLISHED status");
@@ -102,6 +119,18 @@ public class ActivityService {
     @Transactional
     public ActivityResponse update(Long id, ActivityRequest request) {
         Activity activity = findEntityById(id);
+        assertTeacherAuthorizedForTarget(
+                activity.getClassroomId(),
+                activity.getSubjectId(),
+                activity.getAcademicPeriodId(),
+                activity.getTeachingAssignmentId()
+        );
+        assertTeacherAuthorizedForTarget(
+                request.getClassroomId(),
+                request.getSubjectId(),
+                request.getAcademicPeriodId(),
+                request.getTeachingAssignmentId()
+        );
         if (activity.getStatus() == ActivityStatus.CLOSED || activity.getStatus() == ActivityStatus.CANCELLED) {
             throw new BusinessRuleException("Activities in " + activity.getStatus() + " status cannot be modified");
         }
@@ -152,6 +181,12 @@ public class ActivityService {
     @Transactional
     public ActivityResponse updateStatus(Long id, ActivityStatus targetStatus) {
         Activity activity = findEntityById(id);
+        assertTeacherAuthorizedForTarget(
+                activity.getClassroomId(),
+                activity.getSubjectId(),
+                activity.getAcademicPeriodId(),
+                activity.getTeachingAssignmentId()
+        );
         validateStatusTransition(activity.getStatus(), targetStatus);
         activity.setStatus(targetStatus);
         if (targetStatus == ActivityStatus.CANCELLED) {
@@ -164,6 +199,12 @@ public class ActivityService {
     @Transactional
     public void cancel(Long id) {
         Activity activity = findEntityById(id);
+        assertTeacherAuthorizedForTarget(
+                activity.getClassroomId(),
+                activity.getSubjectId(),
+                activity.getAcademicPeriodId(),
+                activity.getTeachingAssignmentId()
+        );
         if (activity.getStatus() == ActivityStatus.CLOSED) {
             throw new BusinessRuleException("Closed activities cannot be cancelled");
         }
@@ -235,5 +276,48 @@ public class ActivityService {
         }
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private AuthenticatedUser currentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth != null && auth.getPrincipal() instanceof AuthenticatedUser user) {
+            return user;
+        }
+        return null;
+    }
+
+    private boolean canViewActivity(Activity activity, AuthenticatedUser caller) {
+        if (caller == null || caller.isManager() || caller.isTeacher()) {
+            return true;
+        }
+        return activity.getStatus() == ActivityStatus.PUBLISHED || activity.getStatus() == ActivityStatus.CLOSED;
+    }
+
+    private void assertTeacherAuthorizedForTarget(
+            Long classroomId,
+            Long subjectId,
+            Long academicPeriodId,
+            Long teachingAssignmentId
+    ) {
+        AuthenticatedUser caller = currentUser();
+        if (caller == null || caller.isManager()) {
+            return;
+        }
+        if (!caller.isTeacher()) {
+            throw new AccessDeniedException("Only managers and assigned teachers can modify activities");
+        }
+        List<TeachingAssignmentSummary> assignments = classroomServiceClient.getCurrentTeacherActiveAssignments();
+        boolean matches = assignments.stream().anyMatch(a ->
+                "ACTIVE".equalsIgnoreCase(a.status())
+                        && classroomId.equals(a.classroomId())
+                        && subjectId.equals(a.subjectId())
+                        && academicPeriodId.equals(a.academicPeriodId())
+                        && (teachingAssignmentId == null || teachingAssignmentId.equals(a.id()))
+        );
+        if (!matches) {
+            throw new AccessDeniedException(
+                    "Teachers can only manage activities for their active teaching assignments"
+            );
+        }
     }
 }
