@@ -3,12 +3,15 @@ package br.com.telico.grade_service.service;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.telico.grade_service.client.ActivityServiceClient;
 import br.com.telico.grade_service.client.ActivityServiceClient.ActivitySummary;
+import br.com.telico.grade_service.client.ClassroomServiceClient.TeachingAssignmentSummary;
 import br.com.telico.grade_service.client.StudentServiceClient;
 import br.com.telico.grade_service.dto.GradeHistoryResponse;
 import br.com.telico.grade_service.dto.GradeResponse;
@@ -22,6 +25,8 @@ import br.com.telico.grade_service.model.GradeHistory;
 import br.com.telico.grade_service.model.GradeStatus;
 import br.com.telico.grade_service.repository.GradeHistoryRepository;
 import br.com.telico.grade_service.repository.GradeRepository;
+import br.com.telico.grade_service.security.AuthenticatedUser;
+import br.com.telico.grade_service.security.GradeAccessPolicy;
 
 @Service
 public class GradeService {
@@ -30,17 +35,20 @@ public class GradeService {
     private final GradeHistoryRepository historyRepository;
     private final StudentServiceClient studentServiceClient;
     private final ActivityServiceClient activityServiceClient;
+    private final GradeAccessPolicy accessPolicy;
 
     public GradeService(
             GradeRepository gradeRepository,
             GradeHistoryRepository historyRepository,
             StudentServiceClient studentServiceClient,
-            ActivityServiceClient activityServiceClient
+            ActivityServiceClient activityServiceClient,
+            GradeAccessPolicy accessPolicy
     ) {
         this.gradeRepository = gradeRepository;
         this.historyRepository = historyRepository;
         this.studentServiceClient = studentServiceClient;
         this.activityServiceClient = activityServiceClient;
+        this.accessPolicy = accessPolicy;
     }
 
     @Transactional(readOnly = true)
@@ -52,7 +60,11 @@ public class GradeService {
             Long academicPeriodId,
             GradeStatus status
     ) {
-        return gradeRepository.findFiltered(studentId, activityId, classroomId, subjectId, academicPeriodId, status)
+        GradeStatus effectiveStatus = accessPolicy.mustRestrictToPublishedOnly() ? GradeStatus.PUBLISHED : status;
+        List<Grade> candidates = gradeRepository.findFiltered(
+                studentId, activityId, classroomId, subjectId, academicPeriodId, effectiveStatus
+        );
+        return accessPolicy.filterAccessibleGrades(studentId, candidates)
                 .stream()
                 .map(GradeResponse::from)
                 .toList();
@@ -60,12 +72,17 @@ public class GradeService {
 
     @Transactional(readOnly = true)
     public GradeResponse findById(Long id) {
-        return GradeResponse.from(findEntityById(id));
+        Grade grade = findEntityById(id);
+        accessPolicy.assertCanReadGrade(grade);
+        return GradeResponse.from(grade);
     }
 
     @Transactional(readOnly = true)
     public List<GradeHistoryResponse> findHistoryByGrade(Long gradeId) {
-        findEntityById(gradeId);
+        Grade grade = findEntityById(gradeId);
+        accessPolicy.assertCanWriteAcademicScope(
+                grade.getClassroomId(), grade.getSubjectId(), grade.getAcademicPeriodId()
+        );
         return historyRepository.findByGradeIdOrderByChangedAtDescIdDesc(gradeId)
                 .stream()
                 .map(GradeHistoryResponse::from)
@@ -74,8 +91,22 @@ public class GradeService {
 
     @Transactional(readOnly = true)
     public List<GradeHistoryResponse> findHistoryByStudent(Long studentId) {
-        return historyRepository.findByStudentIdOrderByChangedAtDescIdDesc(studentId)
-                .stream()
+        List<TeachingAssignmentSummary> teacherAssignments = accessPolicy.currentTeacherAssignmentsIfTeacher();
+        List<GradeHistory> history = historyRepository.findByStudentIdOrderByChangedAtDescIdDesc(studentId);
+        if (teacherAssignments != null) {
+            Set<Long> allowedGradeIds = gradeRepository.findFiltered(studentId, null, null, null, null, null)
+                    .stream()
+                    .filter(g -> teacherAssignments.stream().anyMatch(a ->
+                            "ACTIVE".equalsIgnoreCase(a.status())
+                                    && g.getClassroomId().equals(a.classroomId())
+                                    && g.getSubjectId().equals(a.subjectId())
+                                    && g.getAcademicPeriodId().equals(a.academicPeriodId())
+                    ))
+                    .map(Grade::getId)
+                    .collect(Collectors.toSet());
+            history = history.stream().filter(h -> allowedGradeIds.contains(h.getGradeId())).toList();
+        }
+        return history.stream()
                 .map(GradeHistoryResponse::from)
                 .toList();
     }
@@ -84,6 +115,12 @@ public class GradeService {
     public GradeResponse record(RecordGradeRequest request) {
         studentServiceClient.getStudent(request.getStudentId());
         ActivitySummary activity = activityServiceClient.getActivity(request.getActivityId());
+
+        accessPolicy.assertCanWriteAcademicScope(
+                activity.classroomId(),
+                activity.subjectId(),
+                activity.academicPeriodId()
+        );
 
         if ("CANCELLED".equalsIgnoreCase(activity.status())) {
             throw new BusinessRuleException("Cannot record grades for a cancelled activity");
@@ -118,6 +155,7 @@ public class GradeService {
 
         Grade saved = gradeRepository.saveAndFlush(grade);
 
+        AuthenticatedUser actor = accessPolicy.currentUser();
         historyRepository.save(new GradeHistory(
                 saved.getId(),
                 saved.getStudentId(),
@@ -127,6 +165,9 @@ public class GradeService {
                 null,
                 saved.getStatus(),
                 trimToNull(request.getReason()) != null ? request.getReason().trim() : "Initial grade entry",
+                actor != null ? actor.userId() : "system",
+                actor != null ? actor.email() : "system@edutrack.local",
+                actor != null ? actor.role() : "SYSTEM",
                 now
         ));
 
@@ -136,6 +177,12 @@ public class GradeService {
     @Transactional
     public GradeResponse update(Long id, UpdateGradeRequest request) {
         Grade grade = findEntityById(id);
+
+        accessPolicy.assertCanWriteAcademicScope(
+                grade.getClassroomId(),
+                grade.getSubjectId(),
+                grade.getAcademicPeriodId()
+        );
 
         if (request.getExpectedVersion() != null && !request.getExpectedVersion().equals(grade.getVersion())) {
             throw new DuplicateResourceException(
@@ -158,6 +205,7 @@ public class GradeService {
 
         Grade saved = gradeRepository.saveAndFlush(grade);
 
+        AuthenticatedUser actor = accessPolicy.currentUser();
         historyRepository.save(new GradeHistory(
                 saved.getId(),
                 saved.getStudentId(),
@@ -167,6 +215,9 @@ public class GradeService {
                 previousStatus,
                 saved.getStatus(),
                 trimToNull(request.getReason()) != null ? request.getReason().trim() : "Grade updated",
+                actor != null ? actor.userId() : "system",
+                actor != null ? actor.email() : "system@edutrack.local",
+                actor != null ? actor.role() : "SYSTEM",
                 now
         ));
 

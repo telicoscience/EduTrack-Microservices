@@ -19,6 +19,7 @@ import br.com.telico.grade_service.model.Grade;
 import br.com.telico.grade_service.model.GradeStatus;
 import br.com.telico.grade_service.model.GradingPolicy;
 import br.com.telico.grade_service.repository.GradeRepository;
+import br.com.telico.grade_service.security.GradeAccessPolicy;
 
 @Service
 public class ReportCardService {
@@ -27,23 +28,28 @@ public class ReportCardService {
     private final GradingPolicyService gradingPolicyService;
     private final GradeCalculationEngine calculationEngine;
     private final StudentServiceClient studentServiceClient;
+    private final GradeAccessPolicy accessPolicy;
 
     public ReportCardService(
             GradeRepository gradeRepository,
             GradingPolicyService gradingPolicyService,
             GradeCalculationEngine calculationEngine,
-            StudentServiceClient studentServiceClient
+            StudentServiceClient studentServiceClient,
+            GradeAccessPolicy accessPolicy
     ) {
         this.gradeRepository = gradeRepository;
         this.gradingPolicyService = gradingPolicyService;
         this.calculationEngine = calculationEngine;
         this.studentServiceClient = studentServiceClient;
+        this.accessPolicy = accessPolicy;
     }
 
     @Transactional(readOnly = true)
     public ReportCardResponse generateReportCard(Long studentId, Long academicPeriodId, boolean publishedOnly) {
+        accessPolicy.assertCanReadStudentAcademicData(studentId);
+        boolean effectivePublishedOnly = publishedOnly || accessPolicy.mustRestrictToPublishedOnly();
         StudentSummary student = studentServiceClient.getStudent(studentId);
-        GradeStatus statusFilter = publishedOnly ? GradeStatus.PUBLISHED : null;
+        GradeStatus statusFilter = effectivePublishedOnly ? GradeStatus.PUBLISHED : null;
         List<Grade> grades = gradeRepository.findFiltered(studentId, null, null, null, academicPeriodId, statusFilter);
 
         Map<String, List<Grade>> grouped = new LinkedHashMap<>();
@@ -93,7 +99,7 @@ public class ReportCardService {
                 student.name(),
                 student.registration(),
                 academicPeriodId,
-                publishedOnly,
+                effectivePublishedOnly,
                 overallAverage,
                 totalGraded,
                 totalMissing,
@@ -109,12 +115,14 @@ public class ReportCardService {
             Long subjectId,
             boolean publishedOnly
     ) {
-        GradeStatus statusFilter = publishedOnly ? GradeStatus.PUBLISHED : null;
+        accessPolicy.assertCanReadStudentAcademicData(studentId);
+        boolean effectivePublishedOnly = publishedOnly || accessPolicy.mustRestrictToPublishedOnly();
+        GradeStatus statusFilter = effectivePublishedOnly ? GradeStatus.PUBLISHED : null;
         List<Grade> grades = gradeRepository.findFiltered(studentId, null, null, subjectId, academicPeriodId, statusFilter);
 
         if (grades.isEmpty()) {
             return new StudentAverageResponse(
-                    studentId, academicPeriodId, subjectId, publishedOnly, null, 0, 0, 0, "PROVISIONAL"
+                    studentId, academicPeriodId, subjectId, effectivePublishedOnly, null, 0, 0, 0, "PROVISIONAL"
             );
         }
 
@@ -128,7 +136,7 @@ public class ReportCardService {
                     studentId,
                     first.getAcademicPeriodId(),
                     subjectId,
-                    publishedOnly,
+                    effectivePublishedOnly,
                     entry.finalAverage(),
                     entry.gradedCount(),
                     entry.missingCount(),
@@ -180,7 +188,7 @@ public class ReportCardService {
                 studentId,
                 academicPeriodId,
                 null,
-                publishedOnly,
+                effectivePublishedOnly,
                 overall,
                 graded,
                 missing,

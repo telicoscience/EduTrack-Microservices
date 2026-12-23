@@ -4,8 +4,12 @@ import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
@@ -13,6 +17,7 @@ import org.springframework.web.client.RestClientResponseException;
 
 import br.com.telico.grade_service.exception.ExternalServiceUnavailableException;
 import br.com.telico.grade_service.exception.ResourceNotFoundException;
+import br.com.telico.grade_service.security.AuthenticatedUser;
 
 @Component
 public class RestActivityServiceClient implements ActivityServiceClient {
@@ -32,6 +37,13 @@ public class RestActivityServiceClient implements ActivityServiceClient {
         this.restClient = builder
                 .baseUrl(baseUrl)
                 .requestFactory(requestFactory)
+                .requestInterceptor((request, body, execution) -> {
+                    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+                    if (auth != null && auth.getPrincipal() instanceof AuthenticatedUser user && user.rawToken() != null) {
+                        request.getHeaders().set(HttpHeaders.AUTHORIZATION, "Bearer " + user.rawToken());
+                    }
+                    return execution.execute(request, body);
+                })
                 .build();
     }
 
@@ -55,6 +67,9 @@ public class RestActivityServiceClient implements ActivityServiceClient {
         } catch (RestClientResponseException ex) {
             if (ex.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
                 throw new ResourceNotFoundException("Activity", activityId);
+            }
+            if (ex.getStatusCode().value() == HttpStatus.FORBIDDEN.value()) {
+                throw new AccessDeniedException("Not permitted to access activity " + activityId);
             }
             throw new ExternalServiceUnavailableException(
                     "activity-service returned unexpected status " + ex.getStatusCode().value()

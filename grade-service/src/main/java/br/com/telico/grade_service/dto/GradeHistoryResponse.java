@@ -16,6 +16,9 @@ public record GradeHistoryResponse(
         GradeStatus previousStatus,
         GradeStatus newStatus,
         String changeReason,
+        String actorUserId,
+        String actorEmail,
+        String actorRole,
         Instant changedAt
 ) {
     public static GradeHistoryResponse from(GradeHistory history) {
@@ -29,6 +32,9 @@ public record GradeHistoryResponse(
                 history.getPreviousStatus(),
                 history.getNewStatus(),
                 history.getChangeReason(),
+                history.getActorUserId(),
+                history.getActorEmail(),
+                history.getActorRole(),
                 history.getChangedAt()
         );
     }
