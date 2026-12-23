@@ -122,3 +122,14 @@ input, select {
   border-radius: 8px;
   background: #fff1f2;
 }
+.nav-user { display: inline-flex; align-items: center; gap: 8px; }
+.nav-signout {
+  background: none;
+  border: 1px solid #94a3b8;
+  color: #dbe6f0;
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.nav-signout:hover { background: #334155; color: white; }
