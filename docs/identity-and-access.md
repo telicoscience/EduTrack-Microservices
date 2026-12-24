@@ -17,6 +17,8 @@
 - **Decision**: Never trust client-supplied `studentId`, `teacherId`, or `guardianId` to authorize access. Every restricted resource resolves the caller's identity from the verified JWT (`sub` = `identityUserId`, plus optional `linkedEntityId` fallback) and validates ownership/relationships on the server.
 - **Cross-service authorization checks**:
   - `activity-service` and `grade-service` verify active `TeachingAssignment` ownership in `classroom-service` whenever a `TEACHER` mutates activities or records/updates grades.
+  - Report cards and averages use the same active-assignment grade filter as individual grade queries, before calculating aggregates or exposing nested grades.
+  - For a new teacher-recorded grade, `grade-service` also verifies student enrollment in the activity's classroom and academic period through `GET /enrollments`. `ACTIVE`, `TRANSFERRED` and `COMPLETED` establish academic membership; `CANCELLED` or absent records do not. This permits historically valid grades after transfers while keeping the teacher's assignment restriction. The check fails closed with `403` for invalid membership and `503` when the registry is unavailable. Existing grade corrections retain their assignment and audit rules; manager behavior is unchanged.
   - `grade-service` and `classroom-service` verify active student/guardian access against `student-service` (`/students/me` for `STUDENT`, `/guardians/me/students?activeOnly=true` for `GUARDIAN`).
   - Revoking a `GuardianStudentRelationship` or deactivating a `Guardian` takes effect immediately (`403 Forbidden`) because access is checked live against `student-service` on every request.
 
@@ -48,7 +50,7 @@
 | `GET /activities/**` | Allowed | Allowed | Allowed (published/read-only) | Allowed (published/read-only) | `401` |
 | `POST/PUT/PATCH/DELETE /activities/**` | Allowed | Assigned classroom/subject/period only, else `403` | `403` | `403` | `401` |
 | `POST/PUT /grading-policies/**` | Allowed | `403` | `403` | `403` | `401` |
-| `POST/PUT /grades/**` | Allowed | Assigned classroom/subject/period only, else `403` | `403` | `403` | `401` |
+| `POST/PUT /grades/**` | Allowed | Assigned classroom/subject/period only; creation also requires valid student enrollment, else `403` | `403` | `403` | `401` |
 | `GET /grades/student/{studentId}`, `/average`, `/report-cards/student/{studentId}` | Any (`publishedOnly` optional) | Allowed (assigned scope) | Own only (`publishedOnly=true` forced), else `403` | Active dependent only (`publishedOnly=true` forced), else `403` | `401` |
 | `GET /grades/{id}/history`, `/grades/student/{studentId}/history` | Allowed | Allowed (assigned scope) | `403` | `403` | `401` |
 
@@ -72,3 +74,9 @@
 - `sub` is the immutable string ID of `UserAccount` in `identity_db` and matches `Student.identityUserId`, `Teacher.identityUserId`, and `Guardian.identityUserId`.
 - `linkedEntityId` is an optional numeric correlation ID (`studentId`, `teacherId`, or `guardianId`) maintained by `MANAGER` accounts when provisioning academic users.
 - OpenAPI endpoints (`/v3/api-docs/**`, `/swagger-ui/**`) remain accessible for contract inspection and declare a `bearerAuth` HTTP Bearer scheme.
+
+## 4. Development and production boundaries
+
+- The identity service disables new logins for deactivated accounts. Stateless JWTs already issued can remain valid until their expiration; immediate account-wide token revocation is not implemented. Guardian-link revocation is checked live against the academic service.
+- Demo bootstrap and the default JWT configuration are development-only. Disable demo accounts, inject unique secrets, and enforce HTTPS before storing real educational records. Infrastructure hardening is tracked in Sprint 12. The manager's ability to amend historical data and the documented teacher directory read policy are unchanged by the validation fixes.
+- See [Sprint 9 validation evidence](sprint-9-validation.md) for actual test results and remaining E2E/PostgreSQL verification.
