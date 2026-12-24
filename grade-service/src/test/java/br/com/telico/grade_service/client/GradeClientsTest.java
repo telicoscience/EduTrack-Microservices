@@ -1,6 +1,8 @@
 package br.com.telico.grade_service.client;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -45,6 +47,33 @@ public class GradeClientsTest {
         assertThrows(ResourceNotFoundException.class, () -> client.getStudent(99L));
         assertThrows(ExternalServiceUnavailableException.class, () -> client.getStudent(2L));
         assertThrows(ExternalServiceUnavailableException.class, () -> client.getStudent(3L));
+        server.verify();
+    }
+
+    @Test
+    void classroomClientVerifiesEnrollmentScopeAndFailsClosed() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://localhost:8082");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        RestClassroomServiceClient client = new RestClassroomServiceClient(builder.build());
+
+        String uri = "http://localhost:8082/enrollments?studentId=1&classroomId=2&academicPeriodId=3";
+        server.expect(requestTo(uri))
+                .andExpect(method(HttpMethod.GET))
+                .andRespond(withSuccess("""
+                        [{"studentId":1,"classroomId":2,"academicPeriodId":3,"status":"TRANSFERRED"}]
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri))
+                .andRespond(withSuccess("""
+                        [{"studentId":1,"classroomId":2,"academicPeriodId":3,"status":"CANCELLED"},
+                         {"studentId":1,"classroomId":9,"academicPeriodId":3,"status":"ACTIVE"}]
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri)).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(uri)).andRespond(withServerError());
+
+        assertTrue(client.hasValidEnrollment(1L, 2L, 3L));
+        assertFalse(client.hasValidEnrollment(1L, 2L, 3L));
+        assertFalse(client.hasValidEnrollment(1L, 2L, 3L));
+        assertThrows(ExternalServiceUnavailableException.class, () -> client.hasValidEnrollment(1L, 2L, 3L));
         server.verify();
     }
 

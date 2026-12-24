@@ -58,6 +58,17 @@ public class GradeAccessPolicy {
         }
     }
 
+    public void assertCanRecordGradeForStudent(
+            Long studentId, Long classroomId, Long subjectId, Long academicPeriodId
+    ) {
+        assertCanWriteAcademicScope(classroomId, subjectId, academicPeriodId);
+        AuthenticatedUser caller = currentUser();
+        if (caller != null && caller.isTeacher()
+                && !classroomServiceClient.hasValidEnrollment(studentId, classroomId, academicPeriodId)) {
+            throw new AccessDeniedException("Student does not have a valid enrollment in this assigned class and period");
+        }
+    }
+
     public void assertCanReadStudentAcademicData(Long studentId) {
         AuthenticatedUser caller = currentUser();
         if (caller == null || caller.isManager() || caller.isTeacher()) {

@@ -76,4 +76,37 @@ public class RestClassroomServiceClient implements ClassroomServiceClient {
             );
         }
     }
+
+    @Override
+    public boolean hasValidEnrollment(Long studentId, Long classroomId, Long academicPeriodId) {
+        try {
+            EnrollmentSummary[] body = restClient.get()
+                    .uri(uri -> uri.path("/enrollments")
+                            .queryParam("studentId", studentId)
+                            .queryParam("classroomId", classroomId)
+                            .queryParam("academicPeriodId", academicPeriodId)
+                            .build())
+                    .retrieve()
+                    .body(EnrollmentSummary[].class);
+            // Preserve the academic history of transferred or completed students.
+            return body != null && Arrays.stream(body).anyMatch(enrollment ->
+                    studentId.equals(enrollment.studentId())
+                            && classroomId.equals(enrollment.classroomId())
+                            && academicPeriodId.equals(enrollment.academicPeriodId())
+                            && ("ACTIVE".equals(enrollment.status())
+                                || "TRANSFERRED".equals(enrollment.status())
+                                || "COMPLETED".equals(enrollment.status()))
+            );
+        } catch (RestClientResponseException ex) {
+            if (ex.getStatusCode().value() == HttpStatus.FORBIDDEN.value()) {
+                throw new AccessDeniedException("Teacher cannot verify enrollment in the assigned class");
+            }
+            throw new ExternalServiceUnavailableException(
+                    "classroom-service returned unexpected status " + ex.getStatusCode().value()
+                            + " while verifying student enrollment", ex);
+        } catch (ResourceAccessException ex) {
+            throw new ExternalServiceUnavailableException(
+                    "classroom-service is currently unavailable; unable to verify student enrollment", ex);
+        }
+    }
 }

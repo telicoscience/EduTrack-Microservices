@@ -6,6 +6,11 @@ public interface ClassroomServiceClient {
 
     List<TeachingAssignmentSummary> getCurrentTeacherActiveAssignments();
 
+    boolean hasValidEnrollment(Long studentId, Long classroomId, Long academicPeriodId);
+
+    record EnrollmentSummary(Long studentId, Long classroomId, Long academicPeriodId, String status) {
+    }
+
     record TeachingAssignmentSummary(
             Long id,
             Long teacherId,
