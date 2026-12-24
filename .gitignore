@@ -32,6 +32,10 @@ web-build/
 .DS_Store
 Thumbs.db
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Arquivos temporários dos testes
 matriculados-*.txt
 avaliados-*.txt
