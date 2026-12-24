@@ -58,6 +58,26 @@ def expect_ok(status, payload, context):
     return payload
 
 
+def ensure_user(token, email, full_name, password, role, users_by_email):
+    existing = users_by_email.get(email.lower())
+    if existing:
+        return existing
+    st, created = api(
+        "POST",
+        f"{IDENTITY_URL}/auth/users",
+        {
+            "email": email,
+            "fullName": full_name,
+            "password": password,
+            "role": role,
+        },
+        token,
+    )
+    user = expect_ok(st, created, f"Criar conta sintética {email}")
+    users_by_email[email.lower()] = user
+    return user
+
+
 def ensure_student(token, spec, existing):
     for s in existing:
         if s.get("registration") == spec["registration"] or (
@@ -245,12 +265,15 @@ def main():
     users = expect_ok(st, users, "Listar contas em identity-service")
     users_by_email = {u["email"].lower(): u for u in users}
 
-    teacher_user = users_by_email.get("teacher@edutrack.local")
-    student_user = users_by_email.get("student@edutrack.local")
-    guardian_user = users_by_email.get("guardian@edutrack.local")
-    if not (teacher_user and student_user and guardian_user):
-        print("[ERRO] Contas sintéticas padrão não encontradas no identity-service.")
-        sys.exit(1)
+    teacher_user = ensure_user(
+        token, "teacher@edutrack.local", "Prof. Helena Costa", "Teacher123!", "TEACHER", users_by_email
+    )
+    student_user = ensure_user(
+        token, "student@edutrack.local", "Lucas Almeida", "Student123!", "STUDENT", users_by_email
+    )
+    guardian_user = ensure_user(
+        token, "guardian@edutrack.local", "Maria Almeida", "Guardian123!", "GUARDIAN", users_by_email
+    )
 
     print("1/5 Criando estudantes e vínculos de responsável em student-service...")
     _, existing_students = api("GET", f"{STUDENT_URL}/students", token=token)
