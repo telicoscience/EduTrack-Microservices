@@ -18,10 +18,12 @@ logs/
 .project
 .settings/
 
-# Node.js / React / Vite
+# Node.js / React / Vite / Expo
 node_modules/
 dist/
 coverage/
+.expo/
+web-build/
 
 # Environment
 .env.*.local
