@@ -25,7 +25,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:8088", "http://127.0.0.1:8088"})
 @RestController
 @Tag(name = "Guardian-Student Relationships", description = "N:M guardian-student links, server-side dependent resolution and revocation audit history")
 public class GuardianRelationshipController {

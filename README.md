@@ -670,6 +670,7 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 - **`activity-service` (18 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`), `ActivitySecurityAuthorizationTest` (1 — teacher assignment scope `403`, student/guardian draft hiding & mutation denial).
 - **`grade-service` (18 tests)**: `GradeClientsTest` (3), `GradeCalculationEngineTest` (8 — weighted/arithmetic averages, `0.00` vs `null` missing, rounding, recovery rules, `PROVISIONAL`/`FINAL`), `GradeAndReportCardIntegrationTest` (3 — policy versioning, optimistic lock `409`, audit history, 6-thread concurrency, `503` and OpenAPI `/v3/api-docs`), `GradeSecurityAndAuditTest` (4 — `GradeHistory` actor attribution `actorUserId`/`actorEmail`/`actorRole`, teacher scope `403`, student/guardian `publishedOnly=true` & revocation `403`, teacher report-card/average scope, enrollment-based authorization and fail-closed `503`).
 - **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 8 tests — including Bearer JWT attachment and `401`/`403` handling), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
+- **`mobile` (Boletim+ Mobile — 10 tests + Expo Web export + 360px Playwright smoke check)**: `tests/api.test.mjs` (3 — host config, Bearer JWT attachment/logout, `401`/`403`/`409`/`503`/network mapping), `tests/academicHelpers.test.mjs` (4 — blank vs zero `0,0` parsing, `guardianReportReducer` dependent-switch state clearing & stale-response guard, class performance summary), `tests/accessibility.test.mjs` (3 — WCAG 2.1 AA contrast `>= 4.5:1` across all color pairs, touch targets `>= 44pt`, screen-reader `accessibilityRole` headers), plus `expo export --platform web` and Playwright 360×800 verification across Student, Guardian and Teacher flows.
 
 ## Run Tests
 
@@ -680,6 +681,7 @@ The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration te
 (cd activity-service && ./mvnw test)
 (cd grade-service && ./mvnw test)
 (cd frontend && npm ci && npm run lint && npm test && npm run build)
+(cd mobile && npm ci && npm test && npm run export:web)
 ```
 
 Run the [browser scenarios](frontend/README.md#verification) with disposable local databases and both APIs running.
@@ -784,10 +786,10 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 10 - Boletim+ Mobile
 
-- [ ] Validate IHC prototypes and user journeys
-- [ ] Initialize React Native + Expo client
-- [ ] Implement authenticated report cards and progress views
-- [ ] Test accessibility and usability with synthetic data
+- [x] Validate IHC prototypes and user journeys ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
+- [x] Initialize React Native + Expo client (`mobile/`, Expo SDK 58 + Expo Web `:8088`)
+- [x] Implement authenticated report cards and progress views (Student, Guardian with dependent-switch state hygiene, and Teacher grades/performance)
+- [x] Test accessibility and usability with synthetic data (WCAG 2.1 AA contrast, `>= 44pt` touch targets, screen-reader semantics, and 360×800 Playwright viewport validation)
 
 ## Sprint 11 - RabbitMQ and Notifications
 
@@ -969,6 +971,16 @@ The frontend currently communicates with:
 | classroom-service | http://localhost:8082 |
 | activity-service | http://localhost:8083 |
 | grade-service | http://localhost:8084 |
+
+## Run Boletim+ Mobile (React Native + Expo)
+
+```bash
+cd mobile
+npm ci
+npm run web      # Expo Web on http://localhost:8088
+```
+
+For Android Emulator (`EXPO_PUBLIC_API_HOST=10.0.2.2 npm run android`) or Expo Go on a physical phone (`EXPO_PUBLIC_API_HOST=<LAN_IP> npm start`), see [mobile/README.md](mobile/README.md) and [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md).
 
 ---
 

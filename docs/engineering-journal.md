@@ -452,6 +452,44 @@ Implementar autenticação stateless baseada em JWT (`identity-service`, porta `
 - Diferença entre **autenticação (401)** e **autorização (403)**, e entre **RBAC** (controle por papel) e **autorização em nível de recurso / BOLA-IDOR defense** (impedir que um aluno ou responsável leia dados de outro estudante apenas trocando o `id` na URL).
 - Como propagar contexto de segurança em arquiteturas de microsserviços sem perder o princípio do menor privilégio e como aplicar revogação imediata sem depender apenas da expiração de JWT.
 
+---
+
+# 2026-12-23 — Sprint 10 — Boletim+ Mobile (React Native + Expo, IHC e Acessibilidade)
+
+## Problema resolvido
+Criar o aplicativo móvel **Boletim+ Mobile** (`mobile/`) em React Native + Expo consumindo os 5 microsserviços existentes com autenticação JWT (`identity-service`), implementando fielmente os protótipos de IHC (`screenshot/boletim-plus/`) para **Estudante**, **Responsável** e **Professor**, com salvaguardas de privacidade, higiene de estado na troca de dependentes e acessibilidade WCAG 2.1 AA.
+
+## Conceitos técnicos empregados
+- **React Native 0.88 + Expo SDK 58** com suporte unificado a Android, iOS e **Expo Web** (`http://localhost:8088`, evitando colisão com `student-service` na porta `8081`).
+- **CORS explícito** atualizado nos 5 microsserviços Spring Boot para aceitar `http://localhost:8088` e `http://127.0.0.1:8088` além de `http://localhost:5173`.
+- **Autenticação real vs. protótipo estático**: `LoginScreen` exige e-mail + senha validados via `POST /auth/login` no `identity-service` (os cartões sintéticos apenas preenchem as credenciais de desenvolvimento local) e permite configurar o host da API para Android Emulator (`10.0.2.2`) ou Expo Go em celular físico.
+- **Higiene de estado para responsáveis (`guardianReportReducer`)**: ao alternar de dependente (`Trocar aluno`), o estado anterior do boletim é limpo sincronamente (`reportCard: null`) e respostas atrasadas de requisições anteriores são descartadas por `requestToken`, impedindo vazamento visual de notas de um irmão sob o nome de outro (`docs/guardian-access-policy.md` §4.5).
+- **Distinção rigorosa de vazio (`null` → `—`) vs. zero (`0,0`)**: `parseGradeInput` e `summarizeClassPerformance` preservam campos vazios como pendentes, exibindo `PROVISIONAL` vs. `FINAL` e a `GradingPolicy` vigente em cada disciplina.
+- **Acessibilidade WCAG 2.1 AA**: paleta verificada matematicamente com razão de contraste `>= 4.5:1` em todos os pares de cores, alvos de toque `>= 44pt` (`>= 48pt` em botões primários) e semântica de leitor de tela (`accessibilityRole`, `accessibilityLabel`, `accessibilityHint`, `accessibilityLiveRegion`).
+
+## Decisões arquiteturais
+- Separar lógica pura de negócio/API/tema (`mobile/src/api/`, `mobile/src/domain/`, `mobile/src/theme/`) sem dependência de módulos nativos do React Native, permitindo execução instantânea e determinística de testes unitários, de contrato e de contraste via `node --test`.
+- Manter navegação enxuta controlada por estado autenticável em `mobile/App.js` para garantir compatibilidade imediata com React 19 + Expo SDK 58 em Web, Android e iOS sem atrito de dependências nativas adicionais.
+
+## Testes executados e resultados
+- `mobile` (`npm test`): **10/10 aprovados** (`api.test.mjs` 3, `academicHelpers.test.mjs` 4, `accessibility.test.mjs` 3).
+- `mobile` (`npx expo export --platform web`): bundle web compilado sem erros (`212 modules`, `469KB` em `mobile/dist`).
+- **Validação Playwright em viewport mobile `360×800`** contra o bundle exportado (`mobile/dist`) com dados sintéticos cobrindo as 3 jornadas (**Estudante** com nota pendente `—`, **Responsável** com troca entre dois dependentes e **Professor** em *Lançar notas* + *Desempenho da turma*): **0 erros de console**, **0 erros de página** e **0 overflow horizontal** (`overflowLogin: false`, `overflowEnd: false`).
+- **Regressão completa dos 5 microsserviços backend** após atualização de CORS (`./mvnw test` em H2): **123/123 aprovados** (`identity` 6, `student` 24, `classroom` 57, `activity` 18, `grade` 18).
+- **Regressão `frontend`** (`npm run lint && npm test && npm run build`): **8/8 aprovados**, lint sem erros, build concluído.
+
+## Rastreabilidade de commits (`feature/sprint-10-boletim-plus-mobile`)
+- `40c239f` — `docs(mobile): validate Boletim+ IHC prototypes, journeys and accessibility targets`
+- `99012b4` — `feat(cors): allow Boletim+ Expo Web origin across all five microservices`
+- `214374e` — `feat(mobile): initialize Boletim+ React Native and Expo workspace`
+- `5d60465` — `feat(mobile): add API client, auth context, design tokens and academic helpers`
+- `37355ab` — `feat(mobile): implement authenticated Boletim+ screens for Student, Guardian and Teacher`
+- `442f013` — `test(mobile): add API contract, guardian state-hygiene and WCAG accessibility tests`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Como prevenir race conditions e vazamento de dados entre perfis/dependentes em aplicativos móveis usando `requestToken` + limpeza síncrona de estado no reducer antes de iniciar o novo fetch.
+- Como projetar uma arquitetura compartilhada Web + Mobile sobre os mesmos contratos REST e políticas de autorização server-side sem duplicar regras de negócio no cliente.
+
 
 
 
