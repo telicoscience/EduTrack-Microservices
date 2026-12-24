@@ -52,8 +52,13 @@ Because React Native runs across **Expo Web**, **Android Emulator**, **iOS Simul
    - `401`, `403`, `409`, and `503` responses map to clear, actionable Portuguese messages.
 
 ### Synthetic-Data Manual Usability Checklist
-Use **only synthetic development accounts and records** (never real student data):
-1. **Student journey:** Sign in as `student@edutrack.local` → verify own name & masked context → open Mathematics → check `PROVISIONAL` vs `FINAL` badge, `0,0` vs `—` (pending), and recovery score if present.
+Use **only synthetic development accounts and records** (never real student data). With the 5 microservices running locally, populate the synthetic demo dataset once (idempotent) using:
+
+```bash
+python3 scripts/seed-demo-data.py
+```
+
+1. **Student journey:** Sign in as `student@edutrack.local` (`Student123!`) → verify own name & masked context → open Mathematics → check `PROVISIONAL` vs `FINAL` badge, `0,0` vs `—` (pending), and recovery alert.
 2. **Guardian journey:** Sign in as `guardian@edutrack.local` → verify two linked dependents appear → open Dependent 1 → tap **Trocar aluno** → switch to Dependent 2 → verify Dependent 1's grades are immediately cleared before Dependent 2 loads → verify revoking a link blocks access with a clear `403` message.
 3. **Teacher journey:** Sign in as `teacher@edutrack.local` → verify class/subject/period pills before opening **Lançar notas** → leave one student blank and set another to `0,0` → save → verify blank stays pending (`—`) while `0,0` saves explicitly → open **Desempenho da turma** and verify partial average reflects the pending student.
 4. **Narrow viewport & screen reader check:** Verify at `360px` width (no horizontal overflow, readable font scaling, clear focus outlines on Expo Web).

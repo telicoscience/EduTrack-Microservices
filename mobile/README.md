@@ -5,7 +5,13 @@ Boletim+ Mobile is the authenticated mobile companion for **EduTrack Microservic
 ## Running Locally
 
 1. Start the 5 databases and 5 Spring Boot microservices from the repository root (see root `README.md`).
-2. Install dependencies and run Boletim+ Mobile:
+2. Populate synthetic demo data (students, guardian with 2 dependents, teacher assignments, enrollments, activities and grades) so every mobile role screen has data immediately:
+
+```bash
+python3 scripts/seed-demo-data.py
+```
+
+3. Install dependencies and run Boletim+ Mobile:
 
 ```bash
 cd mobile
