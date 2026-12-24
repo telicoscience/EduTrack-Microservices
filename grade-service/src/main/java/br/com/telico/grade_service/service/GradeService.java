@@ -5,6 +5,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import br.com.telico.grade_service.messaging.GradeEventPublisher; 
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ public class GradeService {
     private final StudentServiceClient studentServiceClient;
     private final ActivityServiceClient activityServiceClient;
     private final GradeAccessPolicy accessPolicy;
+    private final GradeEventPublisher eventPublisher;
 
     public GradeService(
             GradeRepository gradeRepository,
@@ -44,11 +47,24 @@ public class GradeService {
             ActivityServiceClient activityServiceClient,
             GradeAccessPolicy accessPolicy
     ) {
+        this(gradeRepository, historyRepository, studentServiceClient, activityServiceClient, accessPolicy, null);
+    }
+
+    @Autowired
+    public GradeService(
+            GradeRepository gradeRepository,
+            GradeHistoryRepository historyRepository,
+            StudentServiceClient studentServiceClient,
+            ActivityServiceClient activityServiceClient,
+            GradeAccessPolicy accessPolicy,
+            GradeEventPublisher eventPublisher
+    ) {
         this.gradeRepository = gradeRepository;
         this.historyRepository = historyRepository;
         this.studentServiceClient = studentServiceClient;
         this.activityServiceClient = activityServiceClient;
         this.accessPolicy = accessPolicy;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -171,7 +187,12 @@ public class GradeService {
                 actor != null ? actor.role() : "SYSTEM",
                 now
         ));
-
+        if (eventPublisher != null) {
+            eventPublisher.publishGradeCreated(saved);
+            if (saved.getStatus() == GradeStatus.PUBLISHED) {
+                eventPublisher.publishGradePublished(saved);
+            }
+        }
         return GradeResponse.from(saved);
     }
 
@@ -221,6 +242,10 @@ public class GradeService {
                 actor != null ? actor.role() : "SYSTEM",
                 now
         ));
+
+        if (eventPublisher != null && previousStatus != GradeStatus.PUBLISHED && saved.getStatus() == GradeStatus.PUBLISHED) {
+            eventPublisher.publishGradePublished(saved);
+        }
 
         return GradeResponse.from(saved);
     }
