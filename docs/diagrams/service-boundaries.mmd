@@ -1,6 +1,15 @@
 flowchart LR
+    subgraph Clients["Clients (HTTP + Bearer JWT)"]
+        WEB["EduTrack Web (:5173)<br/>React + Vite"]
+        MOB["Boletim+ Mobile (:8088 / Expo Go)<br/>React Native + Expo"]
+    end
+
+    subgraph IdentityContext["identity-service (:8085) — identity_db"]
+        UA["UserAccount<br/>(BCrypt + HS256 JWT)"]
+    end
+
     subgraph StudentContext["student-service (:8081) — student_db"]
-        S["Student"]
+        S["Student<br/>(LGPD CPF projection)"]
         G["Guardian"]
         GSR["GuardianStudentRelationship"]
         S --- GSR
@@ -22,4 +31,30 @@ flowchart LR
         AP --- E
     end
 
-    E -. "REST validation: GET /students/{studentId}" .-> S
+    subgraph ActivityContext["activity-service (:8083) — activity_db"]
+        ACT["Activity<br/>(classroomId, subjectId, periodId, assignmentId)"]
+    end
+
+    subgraph GradeContext["grade-service (:8084) — grade_db"]
+        GP["GradingPolicy"]
+        GR["Grade (@Version)"]
+        GH["GradeHistory (actorUserId, actorRole)"]
+        GR --- GH
+    end
+
+    WEB --> UA
+    MOB --> UA
+    WEB --> StudentContext
+    WEB --> ClassroomContext
+    WEB --> ActivityContext
+    WEB --> GradeContext
+    MOB --> StudentContext
+    MOB --> ClassroomContext
+    MOB --> ActivityContext
+    MOB --> GradeContext
+
+    E -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
+    ACT -. "REST + JWT: /classrooms, /subjects, /academic-periods, /teachers/me/assignments" .-> ClassroomContext
+    GR -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
+    GR -. "REST + JWT: /activities/{id}" .-> ACT
+    GR -. "REST + JWT: /teachers/me/assignments, /enrollments" .-> ClassroomContext

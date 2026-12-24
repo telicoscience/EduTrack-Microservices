@@ -1,10 +1,10 @@
 # EduTrack Microservices
 
-EduTrack is an educational management and academic progress platform built with Java, Spring Boot, and React. It combines EduTrack Web (academic management) and Boletim+ (planned mobile companion) on a shared backend.
+EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, PostgreSQL, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of five domain microservices with JWT authentication, role/resource authorization, grade auditing, and LGPD data minimization.
 
 ## Product vision
 
-Teachers manage classes, assessments and grades; students monitor their own progress; guardians monitor linked students; school managers review authorized academic indicators. The mobile client is planned with React Native and Expo. Both clients will use shared API contracts and role- and resource-based authorization. No mobile app or production authentication is currently implemented.
+Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement. Local environments run over HTTP using synthetic data only; HTTPS/TLS and centralized gateway hardening are planned for Sprint 12.
 
 ---
 
@@ -28,52 +28,72 @@ EduTrack combines a web workspace for academic management with Boletim+, a plann
 
 ## EduTrack Web — current implementation
 
-The React client supports full student and classroom CRUD, student search and separate service status checks. Gradebook, assessment management, role-specific dashboards and authentication are future deliveries.
+The React + Vite client (`frontend/`, port `5173`) is integrated with all five microservices and supports JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 5-service status monitoring (`/api-status`).
 
-[Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png)
+[Sign in](screenshot/frontend-login.png) · [Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png) · [Gradebook](screenshot/frontend-gradebook.png) · [API Status](screenshot/frontend-api-status.png)
 
-See [product vision, personas and interaction journeys](docs/product-discovery.md) for the current walkthrough and proposed role-specific usability tasks.
+<p align="center">
+  <img src="screenshot/frontend-login.png" alt="EduTrack Web Sign In" width="300">
+  <img src="screenshot/frontend-gradebook.png" alt="EduTrack Web Gradebook and Report Cards" width="300">
+  <img src="screenshot/frontend-api-status.png" alt="EduTrack Web 5-Service API Status" width="300">
+</p>
 
-## Boletim+ — interactive mobile prototype
+See [product vision, personas and interaction journeys](docs/product-discovery.md) and [frontend/README.md](frontend/README.md) for routes and walkthroughs.
+
+## Boletim+ Mobile — implemented app (Sprint 10) and Figma IHC prototype
+
+**Boletim+ Mobile** (`mobile/`) is now implemented in **React Native + Expo** (supporting Android, iOS, and Expo Web at `http://localhost:8088`), authenticated against `identity-service` (`POST /auth/login`) and connected to all five microservices. See [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md) and [mobile/README.md](mobile/README.md).
+
+### Implemented Boletim+ Mobile screenshots (390×844 viewport, synthetic data)
+
+<p align="center">
+  <img src="screenshot/boletim-plus-app/login.png" alt="Boletim+ Mobile real login screen" width="200">
+  <img src="screenshot/boletim-plus-app/student-subjects.png" alt="Boletim+ Mobile student subjects" width="200">
+  <img src="screenshot/boletim-plus-app/student-detail.png" alt="Boletim+ Mobile student subject detail" width="200">
+</p>
+
+<p align="center">
+  <img src="screenshot/boletim-plus-app/guardian-dependents.png" alt="Boletim+ Mobile guardian dependents" width="200">
+  <img src="screenshot/boletim-plus-app/guardian-report.png" alt="Boletim+ Mobile guardian report card" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-classes.png" alt="Boletim+ Mobile teacher classes" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-grades.png" alt="Boletim+ Mobile teacher grade entry" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-performance.png" alt="Boletim+ Mobile teacher class performance" width="200">
+</p>
+
+### Original Figma HCI prototype (design reference)
 
 [Explore the original Figma prototype](https://www.figma.com/design/MLTzBnX2hQAwLdYAk0jAas).
 
-The screenshots below are exported from the original Portuguese-language HCI prototype. They use demonstration data and depict intended interaction, not a deployed mobile application. Login, local saving and synchronization are simulated in Figma.
+The reference screenshots below are preserved from the original Portuguese-language HCI design study (`screenshot/boletim-plus/`), which guided the Sprint 10 mobile implementation:
 
-<p align="center"><img src="screenshot/boletim-plus/login.png" alt="Boletim+ role selection screen" width="220"></p>
+<p align="center"><img src="screenshot/boletim-plus/login.png" alt="Boletim+ prototype role selection screen" width="200"></p>
 
-### 1. Teacher
+#### 1. Teacher (prototype reference)
 
-Teachers select their assigned class, subject and academic period, enter grades, review class performance and manage recovery grades. The prototype includes validation cues, unsaved-change warnings and simulated offline saving and synchronization. The planned web workspace will support bulk grade entry and academic management; mobile provides a compact workflow.
+<p align="center"><img src="screenshot/boletim-plus/teacher-classes.png" alt="Teacher class selection prototype" width="200"> <img src="screenshot/boletim-plus/teacher-grades.png" alt="Teacher grade entry prototype" width="200"> <img src="screenshot/boletim-plus/teacher-performance.png" alt="Teacher class performance prototype" width="200"></p>
 
-<p align="center"><img src="screenshot/boletim-plus/teacher-classes.png" alt="Teacher class selection" width="220"> <img src="screenshot/boletim-plus/teacher-grades.png" alt="Teacher grade entry" width="220"> <img src="screenshot/boletim-plus/teacher-performance.png" alt="Teacher class performance" width="220"></p>
+#### 2. Student (prototype reference)
 
-### 2. Student
+<p align="center"><img src="screenshot/boletim-plus/student-subjects.png" alt="Student subject list prototype" width="200"> <img src="screenshot/boletim-plus/student-report.png" alt="Student mathematics grades prototype" width="200"></p>
 
-Students consult their own subjects and grade history, including provisional and final academic results. The mobile interface prioritizes clear subject selection and understandable grades. Future access must be restricted to the authenticated student's records.
+#### 3. Parent / Guardian (prototype reference)
 
-<p align="center"><img src="screenshot/boletim-plus/student-subjects.png" alt="Student subject list" width="220"> <img src="screenshot/boletim-plus/student-report.png" alt="Student mathematics grades" width="220"></p>
+<p align="center"><img src="screenshot/boletim-plus/guardian-dependents.png" alt="Guardian dependent selection prototype" width="200"> <img src="screenshot/boletim-plus/guardian-report.png" alt="Guardian student report card prototype" width="200"></p>
 
-### 3. Parent / Guardian
+#### 4. School Manager — web roadmap
 
-Guardians select a linked dependent, view their report card and inspect subject-level results. The mobile interface supports switching between dependents without exposing unrelated students. Guardian links and read-only permissions must be enforced by the backend.
-
-<p align="center"><img src="screenshot/boletim-plus/guardian-dependents.png" alt="Guardian dependent selection" width="220"> <img src="screenshot/boletim-plus/guardian-report.png" alt="Guardian student report card" width="220"></p>
-
-### 4. School Manager — planned interface
-
-The school manager will primarily use EduTrack Web to oversee authorized classes, teaching assignments, enrollment and academic indicators. Proposed screens include an overview dashboard, class and subject filters, grade publication status and aggregate performance reports. This role has no dedicated Figma prototype yet; the existing web dashboard above is not a manager-specific implementation.
+The school manager primarily uses **EduTrack Web** (`frontend/`) for administrative CRUD, enrollments, grading policies, and audit trails. Dedicated manager analytics dashboards and Sprints 15–23 teacher workflow enhancements remain scheduled in the roadmap below.
 
 ## Interface delivery status
 
 | User role | Primary interface | Current status |
 | --- | --- | --- |
-| Teacher | Web and mobile | Mobile interaction prototyped; web CRUD foundations available |
-| Student | Mobile | Mobile interaction prototyped |
-| Parent / Guardian | Mobile | Mobile interaction prototyped |
-| School Manager | Web | Planned; dedicated interface not designed |
+| Teacher | Web and mobile | Implemented in **Boletim+ Mobile** (classes, grade entry, class performance) + Web Gradebook; advanced teacher workflows scheduled for Sprints 15–23 |
+| Student | Mobile | Implemented in **Boletim+ Mobile** (own published subjects, averages, recovery & policy details; `403` isolation enforced server-side) |
+| Parent / Guardian | Mobile | Implemented in **Boletim+ Mobile** (active dependents list, dependent switcher with synchronous state clearing, read-only published report cards, immediate revocation enforcement) |
+| School Manager | Web | Authenticated CRUD, Gradebook & API Status available on **EduTrack Web**; dedicated analytics dashboard planned (Sprint 13) |
 
-The production system must enforce role and resource authorization, audit grade changes, protect minors' data and prevent unauthorized access. Real student data must not be used in the current unauthenticated development environment.
+Role and resource authorization, actor-attributed grade auditing, and LGPD CPF masking/redaction are enforced server-side across all five microservices (Sprint 9). Continue using synthetic data locally until HTTPS/TLS and gateway hardening are configured (Sprint 12).
 
 ---
 
@@ -102,24 +122,31 @@ The main goal is to build an incremental application that can be clearly explain
 ### Backend
 
 - Java 21
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- Hibernate
-- OpenAPI
-- Swagger UI
+- Spring Boot 3.5
+- Spring Web & `RestClient`
+- Spring Security (stateless HS256 JWT + BCrypt)
+- Spring Data JPA & Hibernate
+- Bean Validation
+- OpenAPI / Swagger UI (with HTTP Bearer security scheme)
 
-### Frontend
+### Web Frontend (`frontend/`)
 
-- React
+- React 19
 - Vite
 - JavaScript
 - Fetch API
 - React Router
 
+### Mobile (`mobile/` — Boletim+ Mobile)
+
+- React Native 0.88
+- Expo SDK 58 (Android, iOS & Expo Web)
+- WCAG 2.1 AA design tokens & screen-reader semantics
+
 ### Database
 
-- PostgreSQL
+- PostgreSQL 16 (database-per-service)
+- H2 (PostgreSQL compatibility mode for automated tests)
 
 ### Infrastructure in Use
 
@@ -128,12 +155,14 @@ The main goal is to build an incremental application that can be clearly explain
 
 ### Infrastructure Available for Future Integration
 
-- RabbitMQ
+- RabbitMQ (Sprint 11)
 
 ### Testing
 
-- JUnit
-- Mockito
+- JUnit 5 & Mockito
+- Spring Boot Test (`@SpringBootTest`, `MockMvc`, `MockRestServiceServer`)
+- Node Test Runner (`node:test`)
+- Playwright (Web E2E & Mobile 360px viewport smoke validation)
 
 ## Planned
 
@@ -148,20 +177,19 @@ The main goal is to build an incremental application that can be clearly explain
 
 The system is being developed with a microservices architecture in which each domain has its own responsibility and structural independence.
 
-## Planned Microservices
+## Microservices and Service Boundaries
 
-The planned service boundaries are shown below:
+The service boundaries and delivery status are shown below (see editable Mermaid source in [docs/diagrams/service-boundaries.mmd](docs/diagrams/service-boundaries.mmd)):
 
-| Service | Responsibility |
-| --- | --- |
-| `student-service` | Student directory, guardian profiles and N:M guardian-student relationships (`student_db`) |
-| `classroom-service` | Classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments (`classroom_db`) |
-| `activity-service` | Activity management |
-| `grade-service` | Grade and average management |
-| `notification-service` | Event consumption and notifications |
-| `api-gateway` | Centralized application gateway |
-| Identity and access (planned) | Authentication, role and resource authorization |
-| Academic analytics (planned) | Progress indicators and reporting |
+| Service | Port | Status | Responsibility |
+| --- | --- | --- | --- |
+| `identity-service` | `8085` | Implemented (Sprint 9) | User accounts, BCrypt password hashing, roles (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`), and HS256 JWT issuance (`identity_db`) |
+| `student-service` | `8081` | Implemented (Sprints 1–6, 9) | Student directory, guardian profiles, N:M guardian-student links, server-side dependent resolution and LGPD CPF projection (`student_db`) |
+| `classroom-service` | `8082` | Implemented (Sprints 4, 6, 9) | Classrooms, subjects, academic periods, teachers, teaching assignments (`/teachers/me/assignments`) and enrollments (`classroom_db`) |
+| `activity-service` | `8083` | Implemented (Sprints 7, 9) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`) validated against teacher assignments (`activity_db`) |
+| `grade-service` | `8084` | Implemented (Sprints 8, 9) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory` audit trail and report cards (`grade_db`) |
+| `notification-service` | — | Planned (Sprint 11) | RabbitMQ event consumption, retries/DLQ and authorized notifications |
+| `api-gateway` | — | Planned (Sprint 12) | Centralized application gateway and HTTPS-ready edge routing |
 
 ---
 
@@ -169,20 +197,23 @@ The planned service boundaries are shown below:
 
 ```text
 edutrack-microservices/
-|-- frontend/
-|-- student-service/
-|-- classroom-service/
-|-- activity-service/
-|-- grade-service/
-|-- notification-service/
-|-- api-gateway/
-|-- screenshot/
-|-- docs/
-|-- docker-compose.yml
+|-- identity-service/     # Spring Boot (:8085) — BCrypt + HS256 JWT auth
+|-- student-service/      # Spring Boot (:8081) — Students, guardians & PII protection
+|-- classroom-service/    # Spring Boot (:8082) — Classrooms, subjects, periods, teachers & enrollments
+|-- activity-service/     # Spring Boot (:8083) — Assessments & activities
+|-- grade-service/        # Spring Boot (:8084) — Grading policies, grades, audit & report cards
+|-- frontend/             # EduTrack Web (React + Vite, :5173)
+|-- mobile/               # Boletim+ Mobile (React Native + Expo, :8088 / Expo Go)
+|-- scripts/              # Synthetic demo data seeder (seed-demo-data.py)
+|-- notification-service/ # Placeholder — Sprint 11
+|-- api-gateway/          # Placeholder — Sprint 12
+|-- screenshot/           # Web screenshots, Boletim+ app screenshots & Figma prototypes
+|-- docs/                 # Architecture, domain model, security, IHC & engineering journal
+|-- docker-compose.yml    # 5 PostgreSQL 16 DBs + RabbitMQ
 `-- README.md
 ```
 
-At this stage, `student-service`, `classroom-service`, `activity-service`, `grade-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
+At this stage, all five backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`), **EduTrack Web** (`frontend/`), and **Boletim+ Mobile** (`mobile/`) are implemented and tested. `notification-service` (Sprint 11) and `api-gateway` (Sprint 12) remain placeholders.
 
 ---
 
@@ -190,17 +221,14 @@ At this stage, `student-service`, `classroom-service`, `activity-service`, `grad
 
 The project currently includes:
 
-- A functional `student-service` (students, guardians and N:M guardian-student relationships)
-- A functional `classroom-service` (classrooms, subjects, academic periods, teachers, teaching assignments and student enrollments)
-- A functional `activity-service` (assessment and academic activity registration, types, lifecycle and scheduling validated against `classroom-service`)
-- A functional `grade-service` (grade recording, immutable audit history, configurable versioned grading policies, weighted/arithmetic averages, recovery rules and report card API)
-- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service` & `activity-service`) with explicit `404` and `503` handling
-- Academic domain documentation with editable Mermaid diagrams, ADRs and future guardian access/privacy policy ([academic-domain.md](docs/academic-domain.md), [guardian-access-policy.md](docs/guardian-access-policy.md))
-- A React frontend integrated with both backend services
-- Input validation and centralized global exception handling (`400`, `404`, `409`, `503`)
-- OpenAPI / Swagger documentation for all endpoints
-- Unit, Spring Boot integration and Playwright E2E tests
-- PostgreSQL persistence (database-per-service)
+- Five functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`) with database-per-service PostgreSQL 16 persistence
+- Stateless HS256 JWT authentication, BCrypt password hashing, role- and resource-based authorization, cross-service Bearer JWT propagation, actor-attributed grade audit history, and LGPD CPF redaction/masking ([identity-and-access.md](docs/identity-and-access.md))
+- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
+- **EduTrack Web** (`frontend/`, React + Vite) integrated with all five services (Login, CRUDs, Gradebook/Report Cards, 5-service API Status)
+- **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys + WCAG 2.1 AA contrast & touch targets ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
+- Idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py)) for instant local testing across all roles
+- OpenAPI / Swagger documentation with `bearerAuth` across all five services
+- 123 backend tests, 8 web unit tests, 10 mobile tests, Vite/Expo production builds, and Playwright validation
 
 ---
 
@@ -612,11 +640,11 @@ Missing students requested through `GET /students/{id}` or `PUT /students/{id}` 
 
 ---
 
-# Frontend
+# Frontend & Mobile Clients
 
-EduTrack Web is the React + Vite client for both services. It includes list, create and edit screens, confirmed deletion, student details and search. The dashboard shows independent counts and API availability. Browser tests cover both CRUD flows against Spring Boot and PostgreSQL.
-
-See the [frontend guide](frontend/README.md) for routes, API configuration and verification commands.
+- **EduTrack Web** (`frontend/`, `:5173`): React + Vite client integrated with all five services (JWT login, student/classroom CRUD, search, Gradebook & Report Cards, and 5-service API Status). See [frontend/README.md](frontend/README.md).
+- **Boletim+ Mobile** (`mobile/`, `:8088` / Expo Go): React Native + Expo companion app implementing authenticated Student, Guardian and Teacher journeys with WCAG 2.1 AA contrast and dependent-switch state hygiene. See [mobile/README.md](mobile/README.md) and [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md).
+- **Synthetic demo dataset**: run `python3 scripts/seed-demo-data.py` with the five services running to populate fictional students, a guardian with two dependents, teacher assignments, enrollments, activities and grades.
 
 ---
 
@@ -662,7 +690,7 @@ The project already demonstrates:
 
 # Implemented Tests
 
-The backend includes unit tests and `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode) across both services:
+The repository includes automated unit, `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode), frontend tests, mobile tests, and Playwright verification across all five backend services, EduTrack Web, and Boletim+ Mobile:
 
 - **`identity-service` (6 tests)**: `JwtTokenServiceTest` (2 — HS256 issuance/verification and tampered/expired/wrong-secret rejection), `IdentityIntegrationTest` (4 — BCrypt login without `passwordHash`, `/auth/me`, `401`/`403` enforcement, manager-only user creation/deactivation, OpenAPI Bearer scheme).
 - **`student-service` (24 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2), `StudentSecurityAuthorizationTest` (4 — `401`, teacher CPF redaction & read-only, student own-profile isolation with masked CPF, guardian active-link & immediate revocation `403`).
@@ -1020,9 +1048,9 @@ The local PostgreSQL service ports are listed below:
 
 ---
 
-# Frontend Roadmap
+# Client Roadmap
 
-The web client supports student and classroom CRUD. Upcoming work covers enrollment and subject relationships, assessments, report cards and authenticated role-specific views. See the [technical roadmap](#technical-roadmap) for sequencing.
+**EduTrack Web** (`frontend/`) supports authenticated student/classroom CRUD, search, Gradebook/Report Cards, and 5-service API status. **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows. Upcoming client work covers notifications (Sprint 11), analytics dashboards (Sprint 13), and accessible teacher workflows (Sprints 15–23). See the [technical roadmap](#technical-roadmap) for sequencing.
 
 ---
 
@@ -1051,8 +1079,8 @@ This project is being used to consolidate knowledge of:
 
 # Notes
 
-The `student-service` and `classroom-service` currently use PostgreSQL persistence with Spring Data JPA and Hibernate.
+All five backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, and `grade-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization.
 
-The frontend communicates directly with both services during local development. Classroom CORS permits the local web origin (http://localhost:5173); production access policies remain planned. Use synthetic data until authentication, authorization and privacy controls are implemented.
+Both clients (`http://localhost:5173` for EduTrack Web and `http://localhost:8088` for Boletim+ Expo Web) communicate directly with the local services during development; centralized API Gateway routing and HTTPS/TLS hardening are planned for Sprint 12. Always use synthetic data in local HTTP development environments.
 
-Additional microservices will be implemented incrementally following the project roadmap.
+Additional microservices (`notification-service`, `api-gateway`) will be implemented incrementally following the project roadmap.

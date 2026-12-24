@@ -1,41 +1,43 @@
 # EduTrack Web
 
-React, Vite and React Router client for the student and classroom services. Use synthetic data only. The development APIs have no authentication.
+React, Vite and React Router web client integrated with all five EduTrack microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, and `grade-service`). Use synthetic development data only.
 
 ## Local setup
 
-Start PostgreSQL and both Spring services as described in the [project README](../README.md#running-the-project). From this directory, use Node 22.13+ or Node 24.
+Start PostgreSQL (`docker compose up -d`) and the five Spring Boot services as described in the [project README](../README.md#running-the-project). From this directory, use Node 22.13+ or Node 24.
 
 ```sh
 npm ci
 npm run dev -- --strictPort
 ```
 
-Open [localhost:5173](http://localhost:5173). Both Spring controllers allow this specific web origin for local development.
+Open [http://localhost:5173](http://localhost:5173) and sign in at `/login` (e.g., synthetic `MANAGER` account `manager@edutrack.local` / `Manager123!`). All five backend services allow this web origin via CORS.
 
 ## Configuration
 
 The defaults work with the local services. To change a service base URL, set the corresponding variable in `frontend/.env.local` and restart Vite. Do not include the resource path or any secrets.
 
 ```dotenv
+VITE_IDENTITY_API_URL=http://localhost:8085
 VITE_STUDENT_API_URL=http://localhost:8081
 VITE_CLASSROOM_API_URL=http://localhost:8082
 VITE_ACTIVITY_API_URL=http://localhost:8083
 VITE_GRADE_API_URL=http://localhost:8084
 ```
 
-`src/api/client.js` handles transport, empty DELETE responses and HTTP errors. The two resource modules define endpoints. The forms submit the full writable profile on PUT, with blank optional fields sent as null. The service checks use collection reads, so they indicate whether the client can currently load data.
+`src/api/client.js` centralizes HTTP transport, Bearer JWT attachment (`Authorization: Bearer <token>`), empty DELETE responses, and error handling (`400`, `401`, `403`, `404`, `409`, `503`). Resource modules (`AuthApi.js`, `StudentsApi.js`, `ClassroomsApi.js`, `ActivitiesApi.js`, `GradesApi.js`) define the service endpoints.
 
 ## Routes
 
 | Path | Task |
 | --- | --- |
-| `/`, `/api-status` | View counts and check each API |
-| `/students`, `/students/search`, `/students/:id` | List, delete, search and inspect students |
-| `/students/new`, `/students/:id/edit` | Create or edit a student |
+| `/login` | Authenticate against `identity-service` (with synthetic dev quick-fill accounts) |
+| `/`, `/api-status` | View dashboard counts and check health/status across all 5 microservices |
+| `/students`, `/students/search`, `/students/:id` | List, delete, search and inspect students (role-scoped + LGPD CPF projection) |
+| `/students/new`, `/students/:id/edit` | Create or edit a student (`MANAGER` only) |
 | `/classrooms` | List, edit or delete classrooms |
-| `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom |
-| `/gradebook` | Record grades, view report cards and inspect grade audit history |
+| `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom (`MANAGER` only) |
+| `/gradebook` | Record grades, view report cards and inspect actor-attributed grade audit history |
 
 ## Verification
 
@@ -45,14 +47,14 @@ npm test
 npm run build
 ```
 
-The API client tests stub HTTP. For browser tests, use **disposable local databases** and run both services and the Vite dev server on their default ports. In a second terminal in this directory, run the following commands.
+The API client tests stub HTTP (`tests/api.test.js`, 8 tests). For browser E2E tests (`tests/crud.e2e.js`), use **disposable local databases** with `identity-service`, `student-service`, `classroom-service` and the Vite dev server running on their default ports:
 
 ```sh
 npx playwright install chromium
 npm run test:e2e
 ```
 
-Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable. Each scenario creates, edits, reloads and deletes a uniquely named demo record. An interrupted run may leave demo records in the test databases.
+Alternatively, set `CHROMIUM_PATH` to an installed Chromium executable.
 
 ## Author
 
