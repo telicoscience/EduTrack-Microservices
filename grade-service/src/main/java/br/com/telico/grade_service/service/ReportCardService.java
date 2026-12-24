@@ -50,7 +50,10 @@ public class ReportCardService {
         boolean effectivePublishedOnly = publishedOnly || accessPolicy.mustRestrictToPublishedOnly();
         StudentSummary student = studentServiceClient.getStudent(studentId);
         GradeStatus statusFilter = effectivePublishedOnly ? GradeStatus.PUBLISHED : null;
-        List<Grade> grades = gradeRepository.findFiltered(studentId, null, null, null, academicPeriodId, statusFilter);
+        List<Grade> grades = accessPolicy.filterAccessibleGrades(
+                studentId,
+                gradeRepository.findFiltered(studentId, null, null, null, academicPeriodId, statusFilter)
+        );
 
         Map<String, List<Grade>> grouped = new LinkedHashMap<>();
         for (Grade g : grades) {
@@ -118,7 +121,10 @@ public class ReportCardService {
         accessPolicy.assertCanReadStudentAcademicData(studentId);
         boolean effectivePublishedOnly = publishedOnly || accessPolicy.mustRestrictToPublishedOnly();
         GradeStatus statusFilter = effectivePublishedOnly ? GradeStatus.PUBLISHED : null;
-        List<Grade> grades = gradeRepository.findFiltered(studentId, null, null, subjectId, academicPeriodId, statusFilter);
+        List<Grade> grades = accessPolicy.filterAccessibleGrades(
+                studentId,
+                gradeRepository.findFiltered(studentId, null, null, subjectId, academicPeriodId, statusFilter)
+        );
 
         if (grades.isEmpty()) {
             return new StudentAverageResponse(

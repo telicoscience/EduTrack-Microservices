@@ -155,6 +155,66 @@ class GradeSecurityAndAuditTest {
     }
 
     @Test
+    void scopesTeacherReportCardsAndAveragesToActiveAssignments() throws Exception {
+        String managerToken = TestJwtFactory.managerBearer();
+        String teacherToken = TestJwtFactory.bearer("201", "helena@edutrack.local", "Prof. Helena", "TEACHER", 10L);
+        when(classroomServiceClient.getCurrentTeacherActiveAssignments()).thenReturn(
+                List.of(new TeachingAssignmentSummary(4L, 10L, 1L, 100L, 2026L, "ACTIVE"))
+        );
+
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 1, "activityId": 10, "score": 8.00, "status": "PUBLISHED" }
+                                """))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, managerToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 1, "activityId": 20, "score": 2.00, "status": "DRAFT" }
+                                """))
+                .andExpect(status().isCreated());
+
+        // A manager remains able to see both subjects.
+        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026")
+                        .header(HttpHeaders.AUTHORIZATION, managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subjects.length()").value(2))
+                .andExpect(jsonPath("$.overallAverage").value(5.00));
+
+        // A teacher's aggregate, nested grades and subject list must all respect the assignment.
+        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subjects.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].subjectId").value(100))
+                .andExpect(jsonPath("$.subjects[0].grades.length()").value(1))
+                .andExpect(jsonPath("$.totalGradedCount").value(1))
+                .andExpect(jsonPath("$.overallAverage").value(8.00));
+        mockMvc.perform(get("/grades/student/1/average?academicPeriodId=2026")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gradedCount").value(1))
+                .andExpect(jsonPath("$.average").value(8.00));
+        mockMvc.perform(get("/grades/student/1/average?academicPeriodId=2026&subjectId=200")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.gradedCount").value(0))
+                .andExpect(jsonPath("$.average").isEmpty());
+
+        // Removing the teaching assignment removes the previously visible grades.
+        when(classroomServiceClient.getCurrentTeacherActiveAssignments()).thenReturn(List.of());
+        mockMvc.perform(get("/report-cards/student/1?academicPeriodId=2026")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subjects.length()").value(0))
+                .andExpect(jsonPath("$.totalGradedCount").value(0))
+                .andExpect(jsonPath("$.overallAverage").isEmpty());
+    }
+
+    @Test
     void restrictsStudentAndGuardianToOwnPublishedGradesAndEnforcesRevocation() throws Exception {
         String managerToken = TestJwtFactory.managerBearer();
         String studentToken = TestJwtFactory.bearer("301", "lucas@edutrack.local", "Lucas Demo", "STUDENT", 1L);
