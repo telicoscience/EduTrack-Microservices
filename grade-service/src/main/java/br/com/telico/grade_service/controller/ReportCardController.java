@@ -12,7 +12,7 @@ import br.com.telico.grade_service.service.ReportCardService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:8088", "http://127.0.0.1:8088"})
 @RestController
 @RequestMapping("/report-cards")
 @Tag(name = "Report Cards", description = "Consolidated student report cards with transparent grading policy details")
