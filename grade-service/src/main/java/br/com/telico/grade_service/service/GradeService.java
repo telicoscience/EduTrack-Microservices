@@ -116,7 +116,8 @@ public class GradeService {
         studentServiceClient.getStudent(request.getStudentId());
         ActivitySummary activity = activityServiceClient.getActivity(request.getActivityId());
 
-        accessPolicy.assertCanWriteAcademicScope(
+        accessPolicy.assertCanRecordGradeForStudent(
+                request.getStudentId(),
                 activity.classroomId(),
                 activity.subjectId(),
                 activity.academicPeriodId()

@@ -1,5 +1,6 @@
 package br.com.telico.grade_service.integration;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -32,6 +33,7 @@ import br.com.telico.grade_service.client.ClassroomServiceClient;
 import br.com.telico.grade_service.client.ClassroomServiceClient.TeachingAssignmentSummary;
 import br.com.telico.grade_service.client.StudentServiceClient;
 import br.com.telico.grade_service.client.StudentServiceClient.StudentSummary;
+import br.com.telico.grade_service.exception.ExternalServiceUnavailableException;
 import br.com.telico.grade_service.repository.GradeHistoryRepository;
 import br.com.telico.grade_service.repository.GradeRepository;
 import br.com.telico.grade_service.repository.GradingPolicyRepository;
@@ -73,6 +75,8 @@ class GradeSecurityAndAuditTest {
 
         when(studentServiceClient.getStudent(1L)).thenReturn(new StudentSummary(1L, "Lucas Demo", "2026-001", "Active"));
         when(studentServiceClient.getStudent(2L)).thenReturn(new StudentSummary(2L, "Sofia Demo", "2026-002", "Active"));
+        when(classroomServiceClient.hasValidEnrollment(1L, 1L, 2026L)).thenReturn(true);
+        when(classroomServiceClient.hasValidEnrollment(2L, 1L, 2026L)).thenReturn(false);
 
         // Activity 10 -> classroom 1, subject 100, period 2026 (assigned to teacher)
         when(activityServiceClient.getActivity(10L)).thenReturn(
@@ -152,6 +156,35 @@ class GradeSecurityAndAuditTest {
                 .andExpect(jsonPath("$[1].actorUserId").value("201"))
                 .andExpect(jsonPath("$[1].actorEmail").value("helena@edutrack.local"))
                 .andExpect(jsonPath("$[1].actorRole").value("TEACHER"));
+    }
+
+    @Test
+    void deniesTeacherGradeCreationForStudentOutsideAssignedClass() throws Exception {
+        String teacherToken = TestJwtFactory.bearer("201", "helena@edutrack.local", "Prof. Helena", "TEACHER", 10L);
+        when(classroomServiceClient.getCurrentTeacherActiveAssignments()).thenReturn(
+                List.of(new TeachingAssignmentSummary(4L, 10L, 1L, 100L, 2026L, "ACTIVE"))
+        );
+
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 2, "activityId": 10, "score": 8.00, "status": "DRAFT" }
+                                """))
+                .andExpect(status().isForbidden());
+
+        // An unavailable registry fails closed and does not create a grade.
+        when(classroomServiceClient.hasValidEnrollment(2L, 1L, 2026L))
+                .thenThrow(new ExternalServiceUnavailableException("Classroom unavailable"));
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 2, "activityId": 10, "score": 8.00, "status": "DRAFT" }
+                                """))
+                .andExpect(status().isServiceUnavailable());
+        assertEquals(0L, gradeRepository.count());
+        assertEquals(0L, historyRepository.count());
     }
 
     @Test
