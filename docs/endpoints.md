@@ -367,6 +367,35 @@ curl -X PATCH http://localhost:8086/notifications/1/read \
 
 ---
 
-## 7) Planned Services (Sprint 12)
+## 7) `api-gateway` (`http://localhost:8080`) — Implemented (Sprint 12)
 
-- **`api-gateway` (Sprint 12)**: unified edge routing (`/api/*`) and HTTPS-ready deployment hardening
+Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (stripping `/api`) to all six domain microservices while preserving `Authorization: Bearer <token>`, injecting `X-Correlation-Id` and security headers (including HSTS on HTTPS/`X-Forwarded-Proto: https`), and returning structured `503` responses if a downstream service is unreachable. See [api-gateway-and-devops.md](api-gateway-and-devops.md).
+
+### Gateway Operations & Unified Routes
+- `GET /gateway/health` (public — gateway status and route count)
+- `GET /gateway/routes` (public — route catalog)
+- `GET /actuator/health` (public — container health probe)
+- `/api/auth/**` → `identity-service` (`:8085`)
+- `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**` → `classroom-service` (`:8082`)
+- `/api/activities/**` → `activity-service` (`:8083`)
+- `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**` → `grade-service` (`:8084`)
+- `/api/notifications/**` → `notification-service` (`:8086`)
+
+#### Example HTTP requests (`api-gateway`)
+
+```bash
+# Check gateway health and route catalog
+curl http://localhost:8080/gateway/health
+curl http://localhost:8080/gateway/routes
+
+# Login through unified API Gateway
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"manager@edutrack.local","password":"Manager123!"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
+
+# Call any domain service through the single gateway port (:8080)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/students
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/notifications
+```

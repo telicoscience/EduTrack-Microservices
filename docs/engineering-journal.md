@@ -538,3 +538,39 @@ Implementar mensageria assíncrona orientada a eventos com **RabbitMQ** entre os
 - Diferença entre **Exchange**, **Binding**, **Routing Key** e **Queue** no RabbitMQ, e por que um `TopicExchange` desacopla produtores e consumidores em arquiteturas de microsserviços.
 - Como lidar com entrega *at-least-once* na prática: **idempotência** com `eventId` único no banco de dados + **retry limitado** + **Dead-Letter Queue (DLQ)** para evitar *poison pills* travando o consumidor em loop infinito.
 - Como evitar acoplamento de classes Java entre microsserviços Spring AMQP usando `TypePrecedence.INFERRED`.
+
+---
+
+# 2026-12-25 — Sprint 12 — API Gateway, Dockerização Completa, HTTPS e CI/CD
+
+## Problema resolvido
+Centralizar o ponto de entrada HTTP dos 6 microsserviços de domínio atrás de um **API Gateway** (`api-gateway`, porta `8080`), adicionar endurecimento de borda pronto para HTTPS/TLS, suportar roteamento unificado nos clientes Web e Mobile, containerizar a plataforma completa (`docker-compose.full.yml`) e automatizar a verificação contínua via **GitHub Actions**.
+
+## Conceitos técnicos empregados
+- **Spring Cloud Gateway Server WebMVC (Spring Cloud `2025.0.0` + Spring Boot `3.5.15`)**: roteamento declarativo funcional sobre Tomcat/Servlet (mesma stack dos 6 serviços de domínio, sem complexidade reativa desnecessária), com `stripPrefix(1)` de `/api/**` para cada serviço.
+- **Defesa em profundidade na borda**: o gateway propaga integralmente o cabeçalho `Authorization: Bearer <token>` para que cada microsserviço continue validando assinatura JWT, papéis e ownership.
+- **Observabilidade e cabeçalhos de segurança (`CorrelationAndSecurityHeadersFilter`)**: gera/propaga `X-Correlation-Id`, aplica `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` e ativa `Strict-Transport-Security` (HSTS) automaticamente sob `X-Forwarded-Proto: https` ou `APP_HTTPS_HSTS_ENABLED=true`.
+- **Resiliência de borda**: falhas de conexão com microsserviços downstream retornam JSON estruturado `503 Service Unavailable` nomeando o serviço afetado.
+- **Dockerização multi-stage não-root**: Dockerfiles `eclipse-temurin:21-jdk-alpine` → `21-jre-alpine` (usuário `edutrack`) para os 7 serviços Java e `node:22-alpine` → `nginx:1.27-alpine` para o `frontend/`, orquestrados em `docker-compose.full.yml` com healthchecks de banco/RabbitMQ e perfil opcional `--profile https` (`deploy/nginx/edutrack-https.conf`).
+- **CI/CD com GitHub Actions (`.github/workflows/ci.yml`)**: matriz paralela para os 7 serviços Java 21, lint/test/build do Web, testes do Mobile, `bash -n scripts/edutrack.sh` e `docker compose config`.
+
+## Decisões arquiteturais
+- Manter `docker-compose.yml` enxuto apenas para infraestrutura local (bancos + RabbitMQ) e criar `docker-compose.full.yml` separado para a stack 100% containerizada, preservando a agilidade do fluxo `./scripts/edutrack.sh start`.
+- Tornar `VITE_API_GATEWAY_URL` e `EXPO_PUBLIC_API_GATEWAY_URL` opcionais nos clientes Web e Mobile, permitindo alternar entre portas diretas locais e porta única `:8080/api` sem quebrar desenvolvimento nem testes existentes.
+
+## Testes executados e resultados
+- **Regressão completa dos 7 microsserviços backend (`./mvnw test`)**: **149/149 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 23, `notification-service` 11, `api-gateway` 4).
+- **EduTrack Web (`frontend`)**: ESLint 0 erros, **9/9** testes unitários aprovados, build Vite concluído (`257.81 kB`).
+- **Boletim+ Mobile (`mobile`)**: **11/11** testes automatizados aprovados.
+- **Docker Compose & scripts**: `docker compose config` validado para `docker-compose.yml`, `docker-compose.full.yml` e perfil `--profile https`; `bash -n scripts/edutrack.sh` aprovado.
+
+## Rastreabilidade de commits (`feature/sprint-12-api-gateway-devops`)
+- `0c8928d` — `feat(gateway): implement centralized Spring Cloud API Gateway`
+- `44a7ac7` — `feat(clients): add API Gateway support in web, mobile and launcher`
+- `93a2727` — `chore(docker): add multi-stage Dockerfiles, full Compose stack and HTTPS edge config`
+- `b500831` — `ci: add GitHub Actions workflow for all 7 services, web, mobile and Docker`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **API Gateway** (roteamento, CORS, headers de segurança, correlação, resiliência de borda) e autorização de domínio (defesa em profundidade nos microsserviços).
+- Terminação TLS em reverse proxy (`Nginx` / Load Balancer) + `server.forward-headers-strategy=framework` + HSTS para apps Spring Boot prontos para HTTPS em produção.
+- Benefícios de imagens Docker **multi-stage** e execução com usuário não-root para segurança e redução de superfície de ataque.
