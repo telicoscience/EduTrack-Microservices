@@ -574,3 +574,35 @@ Centralizar o ponto de entrada HTTP dos 6 microsserviços de domínio atrás de 
 - Diferença entre **API Gateway** (roteamento, CORS, headers de segurança, correlação, resiliência de borda) e autorização de domínio (defesa em profundidade nos microsserviços).
 - Terminação TLS em reverse proxy (`Nginx` / Load Balancer) + `server.forward-headers-strategy=framework` + HSTS para apps Spring Boot prontos para HTTPS em produção.
 - Benefícios de imagens Docker **multi-stage** e execução com usuário não-root para segurança e redução de superfície de ataque.
+
+---
+
+# 2026-12-25 — Sprint 13 — Learning Analytics (Indicadores Descritivos, Tendências e Qualidade de Dados)
+
+## Problema resolvido
+Disponibilizar indicadores descritivos de desempenho, tendências de evolução entre períodos letivos e checagens de qualidade de dados no `grade-service` (`/analytics/**`), roteados pelo `api-gateway` (`/api/analytics/**`) e visualizados no painel autorizado `/analytics` do EduTrack Web, preservando o isolamento de privacidade por papel e vínculo ativo.
+
+## Conceitos técnicos empregados
+- **Motor estatístico descritivo (`LearningAnalyticsEngine`)**: cálculo determinístico em `BigDecimal` de média, mediana (amostras pares e ímpares), mínimo, máximo, faixas da `GradingPolicy` vigente (`abovePassingCount`, `recoveryRangeCount`, `belowRecoveryCount`) e taxa de aprovação.
+- **Higiene estatística (`null` vs `0.00`)**: lançamentos ausentes (`null`) nunca são convertidos para zero — são excluídos das médias e contabilizados em `missingCount`, enquanto zeros explícitos (`0.00`) entram nas médias e são sinalizados separadamente em `zeroCount`.
+- **Tendências por período letivo**: ordenação cronológica por `academicPeriodId` com cálculo de `deltaFromPreviousPeriod` e classificação em `BASELINE`, `IMPROVING` (`>= +0.20`), `STABLE` e `DECLINING` (`<= -0.20`).
+- **Checagens de qualidade de dados (`DataQualityReport`)**: mede completude (`completenessRatePercent`), taxa de publicação (`publicationRatePercent`), rascunhos não publicados (`unpublishedDraftCount`), aviso de amostra pequena (`smallSampleWarning` quando `gradedCount < 5`), `qualityStatus` (`GOOD`, `NEEDS_ATTENTION`, `INSUFFICIENT_DATA`) e mensagens acionáveis.
+- **Autorização em profundidade**: `/analytics/overview` e `/analytics/data-quality` são restritos a `MANAGER` (escopo completo) e `TEACHER` (filtrado às atribuições ativas em `classroom-service`), retornando `403 Forbidden` para `STUDENT` e `GUARDIAN`. `/analytics/students/{studentId}/trends` permite acompanhamento individual (com `publishedOnly=true` obrigatório e bloqueio imediato após revogação de responsável).
+- **Painel Web acessível (`/analytics`)**: cards de KPI, barras de distribuição com `role="progressbar"` + texto e percentual, tabelas de tendência por período e disciplina, e painel de qualidade de dados.
+
+## Decisões arquiteturais
+- Manter Learning Analytics dentro do `grade-service` em vez de criar um oitavo microsserviço com banco duplicado, evitando complexidade desnecessária, garantindo consistência imediata com `GradingPolicy` e reutilizando integralmente `GradeAccessPolicy`.
+
+## Testes executados e resultados
+- **Regressão completa dos 7 microsserviços backend (`./mvnw test`)**: **156/156 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 30, `notification-service` 11, `api-gateway` 4).
+- **EduTrack Web (`frontend`)**: ESLint 0 erros, **10/10** testes unitários aprovados, build Vite concluído (`268.34 kB`).
+- **Boletim+ Mobile (`mobile`)**: **11/11** testes automatizados aprovados.
+
+## Rastreabilidade de commits (`feature/sprint-13-learning-analytics`)
+- `ae0381e` — `feat(analytics): implement descriptive performance indicators, trends and data quality checks`
+- `00579ee` — `feat(gateway): route /api/analytics to grade-service`
+- `88f959f` — `feat(frontend): add authorized Learning Analytics dashboard and API client`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que distinguir `null` (dado ausente) de `0.00` (nota zero real) é crítico em sistemas educacionais e pipelines analíticos.
+- Como projetar endpoints analíticos respeitando **RBAC + autorização em nível de recurso (BOLA/IDOR defense)** para que relatórios agregados nunca vazem dados de turmas ou estudantes não autorizados.

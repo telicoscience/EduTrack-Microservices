@@ -91,7 +91,7 @@ The school manager primarily uses **EduTrack Web** (`frontend/`) for administrat
 | Teacher | Web and mobile | Implemented in **Boletim+ Mobile** (classes, grade entry, class performance) + Web Gradebook; advanced teacher workflows scheduled for Sprints 15–23 |
 | Student | Mobile | Implemented in **Boletim+ Mobile** (own published subjects, averages, recovery & policy details; `403` isolation enforced server-side) |
 | Parent / Guardian | Mobile | Implemented in **Boletim+ Mobile** (active dependents list, dependent switcher with synchronous state clearing, read-only published report cards, immediate revocation enforcement) |
-| School Manager | Web | Authenticated CRUD, Gradebook & API Status available on **EduTrack Web**; dedicated analytics dashboard planned (Sprint 13) |
+| School Manager | Web | Authenticated CRUD, Gradebook, **Learning Analytics (`/analytics`)** & 7-Service API Status available on **EduTrack Web** |
 
 Role and resource authorization, actor-attributed grade auditing, and LGPD CPF masking/redaction are enforced server-side across all five microservices (Sprint 9). Continue using synthetic data locally until HTTPS/TLS and gateway hardening are configured (Sprint 12).
 
@@ -163,7 +163,6 @@ The main goal is to build an incremental application that can be clearly explain
 
 ## Planned
 
-- Learning Analytics dashboards (Sprint 13)
 - AI Exploration with privacy & human oversight (Sprint 14)
 - Accessible Teacher Workflows (Sprints 15–23)
 
@@ -226,11 +225,12 @@ The project currently includes:
 - Asynchronous event-driven messaging with RabbitMQ (`edutrack.events` TopicExchange, `student.created`, `activity.created`, `grade.created`, and `grade.published` — never notifying on `DRAFT` grades), idempotent consumption by `eventId`, exponential retry + Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`), and JWT-authorized notifications API ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
 - Stateless HS256 JWT authentication, BCrypt password hashing, role- and resource-based authorization, cross-service Bearer JWT propagation, actor-attributed grade audit history, and LGPD CPF redaction/masking ([identity-and-access.md](docs/identity-and-access.md))
 - Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`, `notification-service` -> `student-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
-- **EduTrack Web** (`frontend/`, React + Vite) integrated with all seven services (Login, CRUDs, Gradebook/Report Cards, 7-service API Status, optional `VITE_API_GATEWAY_URL`)
+- **Learning Analytics** (`grade-service` `/analytics/overview`, `/analytics/data-quality`, `/analytics/students/{studentId}/trends`, routed via `/api/analytics/**` and visualized in EduTrack Web `/analytics`) with descriptive indicators, period trends, data quality checks, and strict RBAC/ownership isolation ([learning-analytics.md](docs/learning-analytics.md))
+- **EduTrack Web** (`frontend/`, React + Vite) integrated with all seven services (Login, CRUDs, Gradebook/Report Cards, Learning Analytics dashboard, 7-service API Status, optional `VITE_API_GATEWAY_URL`)
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
 - OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
-- 149 backend tests, 9 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright validation
+- 156 backend tests, 10 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright validation
 
 ---
 
@@ -848,8 +848,8 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 13 - Learning Analytics
 
-- [ ] Descriptive performance indicators and progress trends
-- [ ] Authorized dashboards and data quality checks
+- [x] Descriptive performance indicators and progress trends (`grade-service` `/analytics/overview`, `/analytics/students/{studentId}/trends` — mean, median, min/max, policy bands, period deltas `IMPROVING`/`STABLE`/`DECLINING`/`BASELINE`, strict null vs `0.00` separation)
+- [x] Authorized dashboards and data quality checks (`/analytics/data-quality`, RBAC/ownership isolation for `MANAGER`/`TEACHER`/`STUDENT`/`GUARDIAN`, EduTrack Web `/analytics` dashboard and `/api/analytics/**` gateway route) ([learning-analytics.md](docs/learning-analytics.md))
 
 ## Sprint 14 - AI Exploration
 

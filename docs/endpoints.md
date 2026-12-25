@@ -259,6 +259,11 @@ Swagger UI: `http://localhost:8084/swagger-ui/index.html` · OpenAPI JSON: `http
 ### Report Cards (Implemented — Sprint 8)
 - `GET /report-cards/student/{studentId}` (`?academicPeriodId=&publishedOnly=true|false`)
 
+### Learning Analytics (Implemented — Sprint 13)
+- `GET /analytics/overview` (`MANAGER` and `TEACHER` only; optional `?classroomId=&subjectId=&academicPeriodId=&publishedOnly=false`)
+- `GET /analytics/data-quality` (`MANAGER` and `TEACHER` only; optional `?classroomId=&subjectId=&academicPeriodId=`)
+- `GET /analytics/students/{studentId}/trends` (`MANAGER`, assigned `TEACHER`, own `STUDENT` and active `GUARDIAN`; optional `?subjectId=&publishedOnly=false`, forced `publishedOnly=true` for students/guardians)
+
 #### Example HTTP requests (`grade-service`)
 
 ```bash
@@ -379,7 +384,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
 - `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
-- `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**` → `grade-service` (`:8084`)
+- `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
 
 #### Example HTTP requests (`api-gateway`)
