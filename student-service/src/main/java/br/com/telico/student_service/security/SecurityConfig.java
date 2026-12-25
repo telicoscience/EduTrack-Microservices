@@ -50,7 +50,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/students/me").hasRole("STUDENT")
-                        .requestMatchers(HttpMethod.GET, "/students/search").hasAnyRole("MANAGER", "TEACHER")
+                        .requestMatchers(HttpMethod.GET, "/students/search").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.GET, "/students", "/students/{id}").authenticated()
                         .requestMatchers(HttpMethod.POST, "/students/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.PUT, "/students/**").hasRole("MANAGER")

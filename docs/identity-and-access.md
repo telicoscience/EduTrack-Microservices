@@ -40,6 +40,7 @@
 | `GET/POST/PATCH /auth/users/**` | Allowed | `403` | `403` | `403` | `401` |
 | `GET /students` | All (full PII) | All (`cpf` redacted) | Own only (masked `cpf`) | Active dependents only (masked `cpf`) | `401` |
 | `GET /students/{id}` | Any (full PII) | Any (`cpf` redacted) | Own only, else `403` | Active dependent only, else `403` | `401` |
+| `GET /students/search` | Allowed | `403` | `403` | `403` | `401` |
 | `POST/PUT/DELETE /students/**` | Allowed | `403` | `403` | `403` | `401` |
 | `GET /guardians/me/students` | `403` | `403` | `403` | Own active dependents | `401` |
 | `GET/POST/PUT/DELETE /guardians/**`, `/guardian-relationships/**` | Allowed | `403` | `403` | `403` | `401` |

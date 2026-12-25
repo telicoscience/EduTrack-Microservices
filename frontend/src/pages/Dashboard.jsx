@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { getStudents } from "../api/StudentsApi";
 import { getClassrooms } from "../api/ClassroomsApi";
 import useResource from "../hooks/useResource";
+import { useAuth } from "../context/useAuth";
 
 function Summary({ title, path, load }) {
   const { data, loading, error } = useResource(load);
@@ -18,6 +19,9 @@ function Summary({ title, path, load }) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const isManager = user?.role === "MANAGER";
+
   return (
     <section>
       <h1>Dashboard</h1>
@@ -28,10 +32,11 @@ export default function Dashboard() {
       </div>
       <h2>Quick Actions</h2>
       <div className="actions">
-        <Link className="button" to="/students/new">Create Student</Link>
-        <Link className="button" to="/classrooms/new">Create Classroom</Link>
+        {isManager && <Link className="button" to="/students/new">Create Student</Link>}
+        {isManager && <Link className="button" to="/classrooms/new">Create Classroom</Link>}
+        <Link className="button secondary" to="/gradebook">Gradebook</Link>
         <Link className="button secondary" to="/analytics">Learning Analytics</Link>
-        <Link className="button secondary" to="/students/search">Search Students</Link>
+        {isManager && <Link className="button secondary" to="/students/search">Search Students</Link>}
       </div>
     </section>
   );

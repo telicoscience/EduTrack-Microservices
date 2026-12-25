@@ -3,6 +3,7 @@ import "./App.css";
 
 import { AuthProvider } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
+import RequireManager from "./components/RequireManager";
 
 import Dashboard from "./pages/Dashboard";
 import StudentsPage from "./pages/StudentsPage";
@@ -28,14 +29,14 @@ export default function App() {
             <Route path="/login" element={<LoginPage />} />
 
             <Route path="/students" element={<StudentsPage />} />
-            <Route path="/students/new" element={<StudentFormPage />} />
-            <Route path="/students/search" element={<SearchStudentsPage />} />
+            <Route path="/students/new" element={<RequireManager feature="Create Student"><StudentFormPage /></RequireManager>} />
+            <Route path="/students/search" element={<RequireManager feature="Search Students"><SearchStudentsPage /></RequireManager>} />
             <Route path="/students/:id" element={<StudentDetailsPage />} />
-            <Route path="/students/:id/edit" element={<StudentFormPage />} />
+            <Route path="/students/:id/edit" element={<RequireManager feature="Edit Student"><StudentFormPage /></RequireManager>} />
 
             <Route path="/classrooms" element={<ClassroomsPage />} />
-            <Route path="/classrooms/new" element={<ClassroomFormPage />} />
-            <Route path="/classrooms/:id/edit" element={<ClassroomFormPage />} />
+            <Route path="/classrooms/new" element={<RequireManager feature="Create Classroom"><ClassroomFormPage /></RequireManager>} />
+            <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
 
             <Route path="/gradebook" element={<GradebookPage />} />
             <Route path="/analytics" element={<AnalyticsPage />} />

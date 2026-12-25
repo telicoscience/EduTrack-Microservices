@@ -98,7 +98,16 @@ class StudentSecurityAuthorizationTest {
                 .andExpect(jsonPath("$.name").value("Lucas Demo"))
                 .andExpect(jsonPath("$.cpf").value(nullValue()));
 
-        // Teacher cannot mutate students or access guardian directory
+        // Manager can search students; teacher cannot mutate students, search all students, or access guardian directory
+        mockMvc.perform(get("/students/search?name=Lucas")
+                        .header(HttpHeaders.AUTHORIZATION, manager))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mockMvc.perform(get("/students/search?name=Lucas")
+                        .header(HttpHeaders.AUTHORIZATION, teacher))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/students")
                         .header(HttpHeaders.AUTHORIZATION, teacher)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -192,8 +201,12 @@ class StudentSecurityAuthorizationTest {
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].studentId").value(studentA.getId()));
 
-        // Guardian CANNOT access unlinked student B or mutate records
+        // Guardian CANNOT access unlinked student B, search students, or mutate records
         mockMvc.perform(get("/students/{id}", studentB.getId())
+                        .header(HttpHeaders.AUTHORIZATION, guardianToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/students/search?name=Lucas")
                         .header(HttpHeaders.AUTHORIZATION, guardianToken))
                 .andExpect(status().isForbidden());
 

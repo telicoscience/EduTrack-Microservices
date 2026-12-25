@@ -4,6 +4,7 @@ import { useAuth } from "../context/useAuth";
 export default function Navbar() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const isManager = user?.role === "MANAGER";
 
   function handleSignOut() {
     signOut();
@@ -19,8 +20,8 @@ export default function Navbar() {
         <NavLink to="/classrooms">Classrooms</NavLink>
         <NavLink to="/gradebook">Gradebook</NavLink>
         <NavLink to="/analytics">Analytics</NavLink>
-        <NavLink to="/students/new">Create Student</NavLink>
-        <NavLink to="/students/search">Search</NavLink>
+        {isManager && <NavLink to="/students/new">Create Student</NavLink>}
+        {isManager && <NavLink to="/students/search">Search</NavLink>}
         <NavLink to="/api-status">API Status</NavLink>
         {user ? (
           <span className="nav-user">
