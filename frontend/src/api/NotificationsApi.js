@@ -1,4 +1,4 @@
-import { gatewayUrl, notificationUrl, request } from "./client";
+import { gatewayUrl, notificationUrl, request } from "./client.js";
 
 export const getNotifications = (signal) => request(`${notificationUrl}/notifications`, { signal });
 

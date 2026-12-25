@@ -114,3 +114,17 @@ test("resolveServiceUrls supports unified API Gateway URL and direct-port fallba
   assert.equal(viaGateway.gradeUrl, "https://edutrack.example/api");
   assert.equal(viaGateway.notificationUrl, "https://edutrack.example/api");
 });
+
+
+test("analytics API encodes overview, data-quality and student trends filters", async t => {
+  const { getAnalyticsOverview, getAnalyticsDataQuality, getStudentProgressTrends } = await import("../src/api/AnalyticsApi.js");
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true }));
+
+  await getAnalyticsOverview({ classroomId: 2, publishedOnly: true });
+  await getAnalyticsDataQuality({ academicPeriodId: 1 });
+  await getStudentProgressTrends(10, { subjectId: 3, publishedOnly: true });
+
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8084/analytics/overview?classroomId=2&publishedOnly=true");
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8084/analytics/data-quality?academicPeriodId=1");
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8084/analytics/students/10/trends?subjectId=3&publishedOnly=true");
+});

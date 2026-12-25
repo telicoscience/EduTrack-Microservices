@@ -30,6 +30,7 @@ export default function Dashboard() {
       <div className="actions">
         <Link className="button" to="/students/new">Create Student</Link>
         <Link className="button" to="/classrooms/new">Create Classroom</Link>
+        <Link className="button secondary" to="/analytics">Learning Analytics</Link>
         <Link className="button secondary" to="/students/search">Search Students</Link>
       </div>
     </section>
