@@ -1,7 +1,9 @@
 package br.com.telico.student_service.service;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import br.com.telico.student_service.messaging.StudentEventPublisher;
 import br.com.telico.student_service.model.Student;
 import br.com.telico.student_service.repository.StudentRepository;
 import br.com.telico.student_service.exception.StudentNotFoundException;
@@ -10,10 +12,17 @@ import br.com.telico.student_service.dto.CreateStudentRequest;
 @Service
 public class StudentService {
    private final StudentRepository studentRepository;
+   private final StudentEventPublisher eventPublisher;
 
    public StudentService(StudentRepository studentRepository) {
-    this.studentRepository = studentRepository;
-    }
+       this(studentRepository, null);
+   }
+
+   @Autowired
+   public StudentService(StudentRepository studentRepository, StudentEventPublisher eventPublisher) {
+       this.studentRepository = studentRepository;
+       this.eventPublisher = eventPublisher;
+   }
         
 
 
@@ -36,7 +45,11 @@ public class StudentService {
         student.setAttendanceRate(request.getAttendanceRate());
         student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
 
-        return studentRepository.save(student);
+        Student saved = studentRepository.save(student);
+        if (eventPublisher != null) {
+            eventPublisher.publishStudentCreated(saved);
+        }
+        return saved;
     }
 
     

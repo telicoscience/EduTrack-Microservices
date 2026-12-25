@@ -70,9 +70,22 @@ services:
     volumes:
       - identity_db_data:/var/lib/postgresql/data
 
+  notification-db:
+    image: postgres:16
+    container_name: edutrack-notification-db
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5438:5432"
+    volumes:
+      - notification_db_data:/var/lib/postgresql/data
+
 volumes:
   student_db_data:
   classroom_db_data:
   activity_db_data:
   grade_db_data:
   identity_db_data:
+  notification_db_data:

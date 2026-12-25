@@ -337,7 +337,36 @@ curl http://localhost:8081/students \
 
 ---
 
-## 6) Planned Services (Sprints 11–12)
+## 6) `notification-service` (`http://localhost:8086`) — Implemented (Sprint 11)
 
-- **`notification-service` (Sprint 11)**: RabbitMQ consumer for `student.created`, `activity.created`, `grade.created`
-- **`api-gateway` (Sprint 12)**: unified edge routing (`/api/*`)
+Swagger UI: `http://localhost:8086/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8086/v3/api-docs`
+
+Consumes domain events from RabbitMQ (`edutrack.events` → `edutrack.notifications.queue` with exponential retry and DLQ `edutrack.notifications.dlq`). All REST endpoints require a valid Bearer JWT and enforce role/ownership rules (students and active guardians see only `STUDENT_AND_GUARDIAN` `grade.published` notifications; revoked guardians lose access immediately). See [messaging-and-notifications.md](messaging-and-notifications.md).
+
+### Notifications
+- `GET /notifications` (`?studentId=&eventType=&unreadOnly=false`) — returns notifications scoped to the caller's role
+- `GET /notifications/unread-count` (`?studentId=`) — returns `{ "unreadCount": N }` for authorized unread notifications
+- `GET /notifications/{id}` — returns a single notification after role/ownership validation (`403` if outside scope, `404` if missing)
+- `PATCH /notifications/{id}/read` — marks an authorized notification as read, recording `readAt` and `readByUserId`
+
+#### Example HTTP requests (`notification-service`)
+
+```bash
+# List authorized notifications
+curl http://localhost:8086/notifications \
+  -H "Authorization: Bearer $TOKEN"
+
+# Count unread notifications
+curl http://localhost:8086/notifications/unread-count \
+  -H "Authorization: Bearer $TOKEN"
+
+# Mark notification as read
+curl -X PATCH http://localhost:8086/notifications/1/read \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 7) Planned Services (Sprint 12)
+
+- **`api-gateway` (Sprint 12)**: unified edge routing (`/api/*`) and HTTPS-ready deployment hardening

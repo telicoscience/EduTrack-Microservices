@@ -42,19 +42,40 @@ flowchart LR
         GR --- GH
     end
 
+    subgraph Messaging["RabbitMQ (:5672 / :15672)"]
+        EX["TopicExchange: edutrack.events"]
+        Q["Queue: edutrack.notifications.queue"]
+        DLQ["DLX: edutrack.dlx -> edutrack.notifications.dlq"]
+        EX --> Q
+        Q -. "after 3 retries" .-> DLQ
+    end
+
+    subgraph NotificationContext["notification-service (:8086) — notification_db"]
+        NOTIF["Notification<br/>(UNIQUE eventId, RBAC/audience)"]
+    end
+
     WEB --> UA
     MOB --> UA
     WEB --> StudentContext
     WEB --> ClassroomContext
     WEB --> ActivityContext
     WEB --> GradeContext
+    WEB --> NotificationContext
     MOB --> StudentContext
     MOB --> ClassroomContext
     MOB --> ActivityContext
     MOB --> GradeContext
+    MOB --> NotificationContext
 
     E -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
     ACT -. "REST + JWT: /classrooms, /subjects, /academic-periods, /teachers/me/assignments" .-> ClassroomContext
     GR -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
     GR -. "REST + JWT: /activities/{id}" .-> ACT
     GR -. "REST + JWT: /teachers/me/assignments, /enrollments" .-> ClassroomContext
+
+    S == "AMQP: student.created" ==> EX
+    ACT == "AMQP: activity.created" ==> EX
+    GR == "AMQP: grade.created, grade.published" ==> EX
+    Q == "@RabbitListener" ==> NOTIF
+    NOTIF -. "REST + JWT: /students/me, /guardians/me/students" .-> S
+    NOTIF -. "REST + JWT: /teachers/me/assignments" .-> ClassroomContext

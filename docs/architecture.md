@@ -11,10 +11,10 @@ Arquitetura de microsserviços orientada a domínio, com persistência separada 
 - **classroom-service**: CRUD de turmas (`Classroom`), disciplinas (`Subject`), períodos letivos (`AcademicPeriod`), cadastro acadêmico de professores (`Teacher`), atribuições docentes (`TeachingAssignment` + `/teachers/me/assignments`) e matrículas (`Enrollment`) com histórico acadêmico e controle de acesso por papel.
 - **activity-service**: cadastro de atividades e avaliações (`Activity`), tipos (`EXAM`, `ASSIGNMENT`, `PROJECT`, `QUIZ`, `PARTICIPATION`, `RECOVERY`), ciclo de vida (`DRAFT`, `PUBLISHED`, `CLOSED`, `CANCELLED`), pontuação máxima e peso (`BigDecimal`), validando referências e escopo de atribuição docente via REST contra `classroom-service` (`activity_db`, porta `8083`).
 - **grade-service**: lançamento de notas (`Grade`), histórico auditável com identidade do ator (`GradeHistory`: `actorUserId`, `actorEmail`, `actorRole`), políticas configuráveis e versionadas (`GradingPolicy`), cálculo de médias/recuperação e boletins (`/report-cards/student/{studentId}`), validando estudante/vínculo de responsável no `student-service`, atividade no `activity-service` e escopo docente no `classroom-service` (`grade_db`, porta `8084`).
-- **notification-service**: consumo de eventos (`student.created`, `activity.created`, `grade.created`) e logging (planejado — Sprint 11).
+- **notification-service**: consumo assíncrono via RabbitMQ (`edutrack.events` → `edutrack.notifications.queue`, com idempotência por `eventId`, 3 tentativas com backoff e Dead-Letter Queue `edutrack.dlx` → `edutrack.notifications.dlq`), simulação estruturada de entrega e API REST autorizada (`/notifications`, `/notifications/unread-count`, `/notifications/{id}/read`) validando escopo de aluno, responsável ativo e professor (`notification_db`, porta `8086`).
 - **api-gateway**: porta de entrada única (`/api/*`) para os clientes (planejado — Sprint 12).
 
-Consulte o modelo detalhado do domínio acadêmico, diagramas ER e ADRs em [academic-domain.md](academic-domain.md) e a arquitetura de identidade, RBAC e auditoria em [identity-and-access.md](identity-and-access.md).
+Consulte o modelo detalhado do domínio acadêmico, diagramas ER e ADRs em [academic-domain.md](academic-domain.md), a arquitetura de identidade, RBAC e auditoria em [identity-and-access.md](identity-and-access.md) e a topologia de mensageria/notificações em [messaging-and-notifications.md](messaging-and-notifications.md).
 
 ## Comunicação
 
@@ -23,11 +23,11 @@ Consulte o modelo detalhado do domínio acadêmico, diagramas ER e ADRs em [acad
   - `classroom-service` valida aluno, perfil próprio (`STUDENT`) e dependentes ativos (`GUARDIAN`) consultando `student-service`.
   - `activity-service` valida turma, disciplina ativa, período aberto/datas e atribuições ativas do professor (`/teachers/me/assignments`) consultando `classroom-service`.
   - `grade-service` valida aluno/dependentes no `student-service`, atividade no `activity-service` e atribuições do professor no `classroom-service`.
-- **RabbitMQ**
-  - student-service publica `student.created`.
-  - activity-service publica `activity.created`.
-  - grade-service publica `grade.created`.
-  - notification-service consome todos os eventos.
+- **RabbitMQ (`edutrack.events` TopicExchange + `edutrack.dlx` / `edutrack.notifications.dlq`)**
+  - `student-service` publica `student.created` (sem `cpf`).
+  - `activity-service` publica `activity.created`.
+  - `grade-service` publica `grade.created` (interno/staff) e `grade.published` (somente notas `PUBLISHED` ou transição `DRAFT → PUBLISHED`).
+  - `notification-service` consome os 4 eventos de forma idempotente (`event_id` único), com retry exponencial (3 tentativas) e encaminhamento de falhas para `edutrack.notifications.dlq`.
 
 ## Persistência
 
@@ -38,6 +38,7 @@ Cada serviço de domínio possui seu próprio banco PostgreSQL:
 - `activity-db` (`:5435`)
 - `grade-db` (`:5436`)
 - `identity-db` (`:5437`)
+- `notification-db` (`:5438`)
 
 ## Fases de entrega
 

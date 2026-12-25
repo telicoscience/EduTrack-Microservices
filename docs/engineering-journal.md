@@ -501,3 +501,40 @@ Criar o aplicativo móvel **Boletim+ Mobile** (`mobile/`) em React Native + Expo
 
 
 
+
+---
+
+# 2026-12-24 — Sprint 11 — RabbitMQ e Notificações (`notification-service`)
+
+## Problema resolvido
+Implementar mensageria assíncrona orientada a eventos com **RabbitMQ** entre os microsserviços do EduTrack (`student-service`, `activity-service`, `grade-service` → `notification-service`), definindo eventos de publicação de notas sem vazar rascunhos (`DRAFT`), garantindo idempotência no consumo, retry com backoff exponencial + Dead-Letter Queue (DLQ) e uma API REST de notificações protegida por JWT e políticas de autorização por papel e vínculo ativo.
+
+## Conceitos técnicos empregados
+- **TopicExchange (`edutrack.events`)**: roteamento desacoplado por routing keys (`student.created`, `activity.created`, `grade.created`, `grade.published`), mantendo produtores independentes do consumidor.
+- **Publicação fail-safe**: exceções de conectividade com o broker (`AmqpConnectException`) são registradas em log (`WARN`) nos produtores sem interromper a operação transacional HTTP do serviço de origem.
+- **Regra de publicação de notas (`DRAFT` vs `PUBLISHED`)**: `grade-service` emite `grade.created` em toda gravação (visível apenas para staff) e só emite `grade.published` quando a nota nasce `PUBLISHED` ou transiciona de `DRAFT → PUBLISHED` em `update(...)`.
+- **Desacoplamento de desserialização (`TypePrecedence.INFERRED`)**: o consumidor configura `DefaultJackson2JavaTypeMapper` com precedência `INFERRED`, evitando `ClassNotFoundException` causada pelo cabeçalho `__TypeId__` das classes de evento de cada produtor.
+- **Idempotência por `eventId`**: restrição `UNIQUE` em `notifications.event_id` + checagem prévia `existsByEventId(...)` e fallback para `DataIntegrityViolationException` em entregas *at-least-once* concorrentes.
+- **Retry exponencial + Dead-Letter Queue**: `retry.max-attempts=3` (`1s → 2s → 4s`) combinado com `default-requeue-rejected=false`, encaminhando mensagens inválidas ou com falha persistente para `edutrack.dlx` → `edutrack.notifications.dlq`.
+- **Autorização server-side nas notificações**: `NotificationAccessPolicy` restringe `STUDENT` ao próprio `studentId` (`/students/me`), `GUARDIAN` apenas a dependentes ativos (`/guardians/me/students`, revogação imediata), `TEACHER` às suas atribuições ativas (`/teachers/me/assignments`) e `MANAGER` ao escopo total — expondo apenas `STUDENT_AND_GUARDIAN` (`grade.published`) para alunos e responsáveis.
+
+## Decisões arquiteturais
+- Adotar um envelope JSON enxuto sem `cpf` ou dados pessoais sensíveis nos eventos publicados no RabbitMQ (minimização de dados / LGPD).
+- Manter construtores legados nos serviços produtores (`StudentService`, `ActivityService`, `GradeService`) delegando para os construtores `@Autowired` com o publisher, preservando 100% de compatibilidade com os testes unitários existentes.
+- Provisionar banco dedicado `notification_db` (`:5438`) no `docker-compose.yml` seguindo o padrão *database-per-service* e importação de credenciais via `optional:file:../.env[.properties]`.
+
+## Testes executados e resultados
+- **Validação live com RabbitMQ (`http://localhost:15672`)**: validada a publicação real de `student.created` (`student-service`) e `activity.created` (`activity-service`) na exchange `edutrack.events` com inspeção do payload JSON em filas temporárias.
+- **Regressão completa dos 6 microsserviços backend (`./mvnw test` em H2)**: **145/145 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 23, `notification-service` 11).
+- **Regressão Web e Mobile**: `frontend` (**8/8** + lint + Vite build) e `mobile` (**10/10**).
+
+## Rastreabilidade de commits (`feature/sprint-11-rabbitmq-notifications`)
+- `94a4def` — `feat(student): publish student.created events to RabbitMQ`
+- `a472b7c` — `feat(activity): publish activity.created events to RabbitMQ`
+- `f57c3a8` — `feat(grade): publish grade.created and grade.published events`
+- `8d87c41` — `feat(notification): implement RabbitMQ consumer, DLQ and authorized API`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **Exchange**, **Binding**, **Routing Key** e **Queue** no RabbitMQ, e por que um `TopicExchange` desacopla produtores e consumidores em arquiteturas de microsserviços.
+- Como lidar com entrega *at-least-once* na prática: **idempotência** com `eventId` único no banco de dados + **retry limitado** + **Dead-Letter Queue (DLQ)** para evitar *poison pills* travando o consumidor em loop infinito.
+- Como evitar acoplamento de classes Java entre microsserviços Spring AMQP usando `TypePrecedence.INFERRED`.

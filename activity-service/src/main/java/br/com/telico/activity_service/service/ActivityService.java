@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,6 +23,7 @@ import br.com.telico.activity_service.dto.ActivityResponse;
 import br.com.telico.activity_service.exception.BusinessRuleException;
 import br.com.telico.activity_service.exception.DuplicateResourceException;
 import br.com.telico.activity_service.exception.ResourceNotFoundException;
+import br.com.telico.activity_service.messaging.ActivityEventPublisher;
 import br.com.telico.activity_service.model.Activity;
 import br.com.telico.activity_service.model.ActivityStatus;
 import br.com.telico.activity_service.model.ActivityType;
@@ -32,10 +34,21 @@ public class ActivityService {
 
     private final ActivityRepository activityRepository;
     private final ClassroomServiceClient classroomServiceClient;
+    private final ActivityEventPublisher eventPublisher;
 
     public ActivityService(ActivityRepository activityRepository, ClassroomServiceClient classroomServiceClient) {
+        this(activityRepository, classroomServiceClient, null);
+    }
+
+    @Autowired
+    public ActivityService(
+            ActivityRepository activityRepository,
+            ClassroomServiceClient classroomServiceClient,
+            ActivityEventPublisher eventPublisher
+    ) {
         this.activityRepository = activityRepository;
         this.classroomServiceClient = classroomServiceClient;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -113,7 +126,11 @@ public class ActivityService {
         activity.setCreatedAt(now);
         activity.setUpdatedAt(now);
 
-        return ActivityResponse.from(activityRepository.saveAndFlush(activity));
+        Activity saved = activityRepository.saveAndFlush(activity);
+        if (eventPublisher != null) {
+            eventPublisher.publishActivityCreated(saved);
+        }
+        return ActivityResponse.from(saved);
     }
 
     @Transactional

@@ -1,6 +1,6 @@
 # EduTrack Microservices
 
-EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, PostgreSQL, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of five domain microservices with JWT authentication, role/resource authorization, grade auditing, and LGPD data minimization.
+EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, PostgreSQL, RabbitMQ, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of six domain microservices with JWT authentication, role/resource authorization, grade auditing, LGPD data minimization, and event-driven asynchronous notifications.
 
 ## Product vision
 
@@ -152,10 +152,7 @@ The main goal is to build an incremental application that can be clearly explain
 
 - Docker
 - Docker Compose
-
-### Infrastructure Available for Future Integration
-
-- RabbitMQ (Sprint 11)
+- RabbitMQ 3 (TopicExchange `edutrack.events`, durable queues, exponential retry & Dead-Letter Queue `edutrack.notifications.dlq`)
 
 ### Testing
 
@@ -166,7 +163,6 @@ The main goal is to build an incremental application that can be clearly explain
 
 ## Planned
 
-- RabbitMQ messaging integration
 - Spring Cloud Gateway
 - GitHub Actions
 - HTTPS-ready deployment configuration
@@ -184,11 +180,11 @@ The service boundaries and delivery status are shown below (see editable Mermaid
 | Service | Port | Status | Responsibility |
 | --- | --- | --- | --- |
 | `identity-service` | `8085` | Implemented (Sprint 9) | User accounts, BCrypt password hashing, roles (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`), and HS256 JWT issuance (`identity_db`) |
-| `student-service` | `8081` | Implemented (Sprints 1–6, 9) | Student directory, guardian profiles, N:M guardian-student links, server-side dependent resolution and LGPD CPF projection (`student_db`) |
+| `student-service` | `8081` | Implemented (Sprints 1–6, 9, 11) | Student directory, guardian profiles, N:M guardian-student links, LGPD CPF projection, and `student.created` RabbitMQ producer (`student_db`) |
 | `classroom-service` | `8082` | Implemented (Sprints 4, 6, 9) | Classrooms, subjects, academic periods, teachers, teaching assignments (`/teachers/me/assignments`) and enrollments (`classroom_db`) |
-| `activity-service` | `8083` | Implemented (Sprints 7, 9) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`) validated against teacher assignments (`activity_db`) |
-| `grade-service` | `8084` | Implemented (Sprints 8, 9) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory` audit trail and report cards (`grade_db`) |
-| `notification-service` | — | Planned (Sprint 11) | RabbitMQ event consumption, retries/DLQ and authorized notifications |
+| `activity-service` | `8083` | Implemented (Sprints 7, 9, 11) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`), teacher scope validation, and `activity.created` RabbitMQ producer (`activity_db`) |
+| `grade-service` | `8084` | Implemented (Sprints 8, 9, 11) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory`, report cards, and `grade.created` / `grade.published` RabbitMQ producer (`grade_db`) |
+| `notification-service` | `8086` | Implemented (Sprint 11) | RabbitMQ consumer (`edutrack.notifications.queue`), `eventId` idempotency, exponential retry + DLQ (`edutrack.notifications.dlq`), and JWT-authorized notifications API (`notification_db`) |
 | `api-gateway` | — | Planned (Sprint 12) | Centralized application gateway and HTTPS-ready edge routing |
 
 ---
@@ -205,15 +201,15 @@ edutrack-microservices/
 |-- frontend/             # EduTrack Web (React + Vite, :5173)
 |-- mobile/               # Boletim+ Mobile (React Native + Expo, :8088 / Expo Go)
 |-- scripts/              # Synthetic demo data seeder (seed-demo-data.py)
-|-- notification-service/ # Placeholder — Sprint 11
+|-- notification-service/ # Spring Boot (:8086) — RabbitMQ consumer, DLQ & authorized notifications
 |-- api-gateway/          # Placeholder — Sprint 12
 |-- screenshot/           # Web screenshots, Boletim+ app screenshots & Figma prototypes
-|-- docs/                 # Architecture, domain model, security, IHC & engineering journal
-|-- docker-compose.yml    # 5 PostgreSQL 16 DBs + RabbitMQ
+|-- docs/                 # Architecture, domain model, security, messaging, IHC & engineering journal
+|-- docker-compose.yml    # 6 PostgreSQL 16 DBs + RabbitMQ
 `-- README.md
 ```
 
-At this stage, all five backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`), **EduTrack Web** (`frontend/`), and **Boletim+ Mobile** (`mobile/`) are implemented and tested. `notification-service` (Sprint 11) and `api-gateway` (Sprint 12) remain placeholders.
+At this stage, six backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`), **EduTrack Web** (`frontend/`), and **Boletim+ Mobile** (`mobile/`) are implemented and tested. `api-gateway` (Sprint 12) remains a placeholder.
 
 ---
 
@@ -221,14 +217,15 @@ At this stage, all five backend microservices (`identity-service`, `student-serv
 
 The project currently includes:
 
-- Five functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`) with database-per-service PostgreSQL 16 persistence
+- Six functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`) with database-per-service PostgreSQL 16 persistence
+- Asynchronous event-driven messaging with RabbitMQ (`edutrack.events` TopicExchange, `student.created`, `activity.created`, `grade.created`, and `grade.published` — never notifying on `DRAFT` grades), idempotent consumption by `eventId`, exponential retry + Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`), and JWT-authorized notifications API ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
 - Stateless HS256 JWT authentication, BCrypt password hashing, role- and resource-based authorization, cross-service Bearer JWT propagation, actor-attributed grade audit history, and LGPD CPF redaction/masking ([identity-and-access.md](docs/identity-and-access.md))
-- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
-- **EduTrack Web** (`frontend/`, React + Vite) integrated with all five services (Login, CRUDs, Gradebook/Report Cards, 5-service API Status)
+- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`, `notification-service` -> `student-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
+- **EduTrack Web** (`frontend/`, React + Vite) integrated with the domain services (Login, CRUDs, Gradebook/Report Cards, 5-service API Status)
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys + WCAG 2.1 AA contrast & touch targets ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py)) for instant local testing across all roles
-- OpenAPI / Swagger documentation with `bearerAuth` across all five services
-- 123 backend tests, 8 web unit tests, 10 mobile tests, Vite/Expo production builds, and Playwright validation
+- OpenAPI / Swagger documentation across all six backend services
+- 145 backend tests, 8 web unit tests, 10 mobile tests, Vite/Expo production builds, and Playwright validation
 
 ---
 
@@ -821,13 +818,15 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 11 - RabbitMQ and Notifications
 
-- [ ] Events between services
-- [ ] Message publishing and consumption
+- [x] Define grade publication events (`grade.published` only on `PUBLISHED` / `DRAFT -> PUBLISHED`; never on `DRAFT`) plus `student.created`, `activity.created`, `grade.created`
+- [x] Implement message publishing (`student-service`, `activity-service`, `grade-service`) and idempotent consumption (`notification-service`)
 
 ### `notification-service`
 
-- [ ] Event consumption
-- [ ] Notification simulation
+- [x] Event consumption (`edutrack.events` → `edutrack.notifications.queue`, `eventId` uniqueness, `TypePrecedence.INFERRED`)
+- [x] Notification delivery simulation (`[NOTIFICATION_DELIVERY]` structured logs + PostgreSQL `notification_db`)
+- [x] Authorized notifications API (`GET /notifications`, `GET /notifications/unread-count`, `GET /notifications/{id}`, `PATCH /notifications/{id}/read`) with RBAC, student/guardian ownership and immediate revocation enforcement
+- [x] Exponential retry (`max-attempts=3`) and Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`) ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
 
 ## Sprint 12 - API Gateway
 
@@ -976,6 +975,25 @@ Identity service Swagger UI:
 http://localhost:8085/swagger-ui/index.html
 ```
 
+## Run the Notification Service
+
+```bash
+cd notification-service
+./mvnw spring-boot:run
+```
+
+The notification service is available at:
+
+```text
+http://localhost:8086
+```
+
+Notification service Swagger UI:
+
+```text
+http://localhost:8086/swagger-ui/index.html
+```
+
 ## Run the Frontend
 
 ```bash
@@ -1045,6 +1063,7 @@ The local PostgreSQL service ports are listed below:
 | `activity-db` | `5435` |
 | `grade-db` | `5436` |
 | `identity-db` | `5437` |
+| `notification-db` | `5438` |
 
 ---
 
@@ -1079,8 +1098,8 @@ This project is being used to consolidate knowledge of:
 
 # Notes
 
-All five backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, and `grade-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization.
+All six backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization.
 
 Both clients (`http://localhost:5173` for EduTrack Web and `http://localhost:8088` for Boletim+ Expo Web) communicate directly with the local services during development; centralized API Gateway routing and HTTPS/TLS hardening are planned for Sprint 12. Always use synthetic data in local HTTP development environments.
 
-Additional microservices (`notification-service`, `api-gateway`) will be implemented incrementally following the project roadmap.
+The remaining planned microservice (`api-gateway`) will be implemented in Sprint 12 following the project roadmap.
