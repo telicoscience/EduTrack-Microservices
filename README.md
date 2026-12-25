@@ -880,7 +880,23 @@ cp .env.example .env
 
 Update `.env` with your local credentials as needed. Real credentials should never be committed to the repository.
 
-## Start the Local Infrastructure
+## Quick Start — Single Command (`scripts/edutrack.sh`)
+
+Instead of opening separate terminal tabs for each service, you can start, inspect, tail logs, restart, and stop the entire local stack with one script:
+
+```bash
+./scripts/edutrack.sh start             # Docker (6 DBs + RabbitMQ) + 6 microservices + Web + Mobile
+./scripts/edutrack.sh start --seed      # Same as above + runs scripts/seed-demo-data.py automatically
+./scripts/edutrack.sh start --no-mobile # Skip Boletim+ Expo Web (:8088)
+./scripts/edutrack.sh status            # Show UP/DOWN status for all services and databases
+./scripts/edutrack.sh logs grade-service # Tail logs for a specific service (stored in logs/)
+./scripts/edutrack.sh restart student-service
+./scripts/edutrack.sh stop              # Stop local processes cleanly (keeps Docker containers & volumes intact)
+```
+
+Logs are written to `logs/<service>.log` (ignored by Git). Services already listening on their ports are automatically skipped to avoid port-binding conflicts.
+
+## Start the Local Infrastructure (Manual Mode)
 
 ```bash
 docker compose up -d
