@@ -1,7 +1,11 @@
 flowchart LR
-    subgraph Clients["Clients (HTTP + Bearer JWT)"]
-        WEB["EduTrack Web (:5173)<br/>React + Vite"]
+    subgraph Clients["Clients (HTTP/HTTPS + Bearer JWT)"]
+        WEB["EduTrack Web (:5173 / Nginx :8089)<br/>React + Vite"]
         MOB["Boletim+ Mobile (:8088 / Expo Go)<br/>React Native + Expo"]
+    end
+
+    subgraph Edge["Edge Layer (HTTPS-ready)"]
+        GW["api-gateway (:8080)<br/>Spring Cloud Gateway WebMVC<br/>/api/* -> strip /api + Security Headers + Correlation ID"]
     end
 
     subgraph IdentityContext["identity-service (:8085) — identity_db"]
@@ -54,18 +58,14 @@ flowchart LR
         NOTIF["Notification<br/>(UNIQUE eventId, RBAC/audience)"]
     end
 
-    WEB --> UA
-    MOB --> UA
-    WEB --> StudentContext
-    WEB --> ClassroomContext
-    WEB --> ActivityContext
-    WEB --> GradeContext
-    WEB --> NotificationContext
-    MOB --> StudentContext
-    MOB --> ClassroomContext
-    MOB --> ActivityContext
-    MOB --> GradeContext
-    MOB --> NotificationContext
+    WEB --> GW
+    MOB --> GW
+    GW -- "/api/auth/**" --> UA
+    GW -- "/api/students/**, /api/guardians/**" --> StudentContext
+    GW -- "/api/classrooms/**, /api/enrollments/**" --> ClassroomContext
+    GW -- "/api/activities/**" --> ActivityContext
+    GW -- "/api/grades/**, /api/report-cards/**" --> GradeContext
+    GW -- "/api/notifications/**" --> NotificationContext
 
     E -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
     ACT -. "REST + JWT: /classrooms, /subjects, /academic-periods, /teachers/me/assignments" .-> ClassroomContext

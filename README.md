@@ -1,10 +1,10 @@
 # EduTrack Microservices
 
-EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, PostgreSQL, RabbitMQ, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of six domain microservices with JWT authentication, role/resource authorization, grade auditing, LGPD data minimization, and event-driven asynchronous notifications.
+EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, Spring Cloud Gateway, PostgreSQL, RabbitMQ, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of six domain microservices behind a centralized **API Gateway** (`:8080`), with JWT authentication, role/resource authorization, grade auditing, LGPD data minimization, event-driven asynchronous notifications, complete Dockerization, HTTPS-ready edge configuration, and GitHub Actions CI.
 
 ## Product vision
 
-Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement. Local environments run over HTTP using synthetic data only; HTTPS/TLS and centralized gateway hardening are planned for Sprint 12.
+Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement, supporting either direct local ports or unified routing via `api-gateway` (`:8080/api`). Local development uses synthetic data over HTTP, while HTTPS/TLS termination is provided via `deploy/nginx/edutrack-https.conf` (`docker-compose.full.yml --profile https`).
 
 ---
 
@@ -28,7 +28,7 @@ EduTrack combines a web workspace for academic management with Boletim+, a plann
 
 ## EduTrack Web — current implementation
 
-The React + Vite client (`frontend/`, port `5173`) is integrated with all five microservices and supports JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 5-service status monitoring (`/api-status`).
+The React + Vite client (`frontend/`, port `5173`) is integrated with all seven backend services (supporting optional unified `VITE_API_GATEWAY_URL`) and provides JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 7-service status monitoring (`/api-status`).
 
 [Sign in](screenshot/frontend-login.png) · [Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png) · [Gradebook](screenshot/frontend-gradebook.png) · [API Status](screenshot/frontend-api-status.png)
 
@@ -163,9 +163,9 @@ The main goal is to build an incremental application that can be clearly explain
 
 ## Planned
 
-- Spring Cloud Gateway
-- GitHub Actions
-- HTTPS-ready deployment configuration
+- Learning Analytics dashboards (Sprint 13)
+- AI Exploration with privacy & human oversight (Sprint 14)
+- Accessible Teacher Workflows (Sprints 15–23)
 
 ---
 
@@ -185,7 +185,7 @@ The service boundaries and delivery status are shown below (see editable Mermaid
 | `activity-service` | `8083` | Implemented (Sprints 7, 9, 11) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`), teacher scope validation, and `activity.created` RabbitMQ producer (`activity_db`) |
 | `grade-service` | `8084` | Implemented (Sprints 8, 9, 11) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory`, report cards, and `grade.created` / `grade.published` RabbitMQ producer (`grade_db`) |
 | `notification-service` | `8086` | Implemented (Sprint 11) | RabbitMQ consumer (`edutrack.notifications.queue`), `eventId` idempotency, exponential retry + DLQ (`edutrack.notifications.dlq`), and JWT-authorized notifications API (`notification_db`) |
-| `api-gateway` | — | Planned (Sprint 12) | Centralized application gateway and HTTPS-ready edge routing |
+| `api-gateway` | `8080` | Implemented (Sprint 12) | Centralized Spring Cloud Gateway WebMVC (`/api/*` routing, Bearer JWT passthrough, CORS, `X-Correlation-Id`, security headers/HSTS, `503` handling) |
 
 ---
 
@@ -200,16 +200,19 @@ edutrack-microservices/
 |-- grade-service/        # Spring Boot (:8084) — Grading policies, grades, audit & report cards
 |-- frontend/             # EduTrack Web (React + Vite, :5173)
 |-- mobile/               # Boletim+ Mobile (React Native + Expo, :8088 / Expo Go)
-|-- scripts/              # Synthetic demo data seeder (seed-demo-data.py)
+|-- scripts/              # Local stack launcher (edutrack.sh) & synthetic seeder (seed-demo-data.py)
 |-- notification-service/ # Spring Boot (:8086) — RabbitMQ consumer, DLQ & authorized notifications
-|-- api-gateway/          # Placeholder — Sprint 12
+|-- api-gateway/          # Spring Cloud Gateway (:8080) — Unified /api/* edge routing & hardening
+|-- deploy/               # HTTPS-ready Nginx TLS reverse proxy config & deployment guide
+|-- .github/workflows/    # GitHub Actions CI pipeline (7 services + Web + Mobile + Docker)
 |-- screenshot/           # Web screenshots, Boletim+ app screenshots & Figma prototypes
-|-- docs/                 # Architecture, domain model, security, messaging, IHC & engineering journal
-|-- docker-compose.yml    # 6 PostgreSQL 16 DBs + RabbitMQ
+|-- docs/                 # Architecture, domain model, security, messaging, gateway & journal
+|-- docker-compose.yml    # Local dev infrastructure (6 PostgreSQL 16 DBs + RabbitMQ)
+|-- docker-compose.full.yml # Complete Dockerized stack (DBs + RabbitMQ + 7 services + Nginx + HTTPS profile)
 `-- README.md
 ```
 
-At this stage, six backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`), **EduTrack Web** (`frontend/`), and **Boletim+ Mobile** (`mobile/`) are implemented and tested. `api-gateway` (Sprint 12) remains a placeholder.
+At this stage, all **seven** backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`, and `api-gateway`), **EduTrack Web** (`frontend/`), **Boletim+ Mobile** (`mobile/`), complete Dockerization, HTTPS-ready edge configuration, and GitHub Actions CI are implemented and tested.
 
 ---
 
@@ -217,15 +220,17 @@ At this stage, six backend microservices (`identity-service`, `student-service`,
 
 The project currently includes:
 
-- Six functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`) with database-per-service PostgreSQL 16 persistence
+- Seven functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`, `api-gateway`) with database-per-service PostgreSQL 16 persistence
+- Centralized **API Gateway** (`api-gateway`, `:8080`, Spring Cloud Gateway Server WebMVC) exposing unified `/api/*` routing, transparent JWT forwarding, `X-Correlation-Id`, security headers/HSTS, and structured `503` handling ([api-gateway-and-devops.md](docs/api-gateway-and-devops.md))
+- Complete Dockerization (`docker-compose.full.yml` + multi-stage non-root Dockerfiles for all 7 Java services and Nginx `frontend`), HTTPS-ready Nginx TLS reverse proxy ([deploy/README.md](deploy/README.md)), and automated **GitHub Actions CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml))
 - Asynchronous event-driven messaging with RabbitMQ (`edutrack.events` TopicExchange, `student.created`, `activity.created`, `grade.created`, and `grade.published` — never notifying on `DRAFT` grades), idempotent consumption by `eventId`, exponential retry + Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`), and JWT-authorized notifications API ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
 - Stateless HS256 JWT authentication, BCrypt password hashing, role- and resource-based authorization, cross-service Bearer JWT propagation, actor-attributed grade audit history, and LGPD CPF redaction/masking ([identity-and-access.md](docs/identity-and-access.md))
 - Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`, `notification-service` -> `student-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
-- **EduTrack Web** (`frontend/`, React + Vite) integrated with the domain services (Login, CRUDs, Gradebook/Report Cards, 5-service API Status)
-- **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys + WCAG 2.1 AA contrast & touch targets ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
-- Idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py)) for instant local testing across all roles
-- OpenAPI / Swagger documentation across all six backend services
-- 145 backend tests, 8 web unit tests, 10 mobile tests, Vite/Expo production builds, and Playwright validation
+- **EduTrack Web** (`frontend/`, React + Vite) integrated with all seven services (Login, CRUDs, Gradebook/Report Cards, 7-service API Status, optional `VITE_API_GATEWAY_URL`)
+- **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
+- Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
+- OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
+- 149 backend tests, 9 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright validation
 
 ---
 
@@ -830,16 +835,16 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 12 - API Gateway
 
-- [ ] Centralized gateway
-- [ ] Service routing
+- [x] Centralized gateway (`api-gateway` on `:8080`, Spring Cloud Gateway Server WebMVC)
+- [x] Service routing (`/api/*` across all 6 domain microservices, JWT passthrough, CORS, `X-Correlation-Id`, security headers/HSTS, `503` handling) ([api-gateway-and-devops.md](docs/api-gateway-and-devops.md))
 
 ### Quality and DevOps
 
-- [ ] GitHub Actions
-- [ ] Complete Dockerization
-- [ ] HTTPS-ready deployment configuration
-- [ ] Integration tests
-- [ ] Final README
+- [x] GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml) — 7 backend services + Web + Mobile + Docker Compose validation)
+- [x] Complete Dockerization (multi-stage non-root Dockerfiles for all 7 services + Nginx `frontend` + `docker-compose.full.yml`)
+- [x] HTTPS-ready deployment configuration (`server.forward-headers-strategy=framework`, HSTS, `deploy/nginx/edutrack-https.conf`, [deploy/README.md](deploy/README.md))
+- [x] Integration tests (`ApiGatewayIntegrationTest` + 149 total backend tests + 9 web + 11 mobile)
+- [x] Final README and architecture documentation updated
 
 ## Sprint 13 - Learning Analytics
 
@@ -885,7 +890,7 @@ Update `.env` with your local credentials as needed. Real credentials should nev
 Instead of opening separate terminal tabs for each service, you can start, inspect, tail logs, restart, and stop the entire local stack with one script:
 
 ```bash
-./scripts/edutrack.sh start             # Docker (6 DBs + RabbitMQ) + 6 microservices + Web + Mobile
+./scripts/edutrack.sh start             # Docker (6 DBs + RabbitMQ) + 7 microservices (incl. API Gateway) + Web + Mobile
 ./scripts/edutrack.sh start --seed      # Same as above + runs scripts/seed-demo-data.py automatically
 ./scripts/edutrack.sh start --no-mobile # Skip Boletim+ Expo Web (:8088)
 ./scripts/edutrack.sh status            # Show UP/DOWN status for all services and databases
@@ -1085,7 +1090,7 @@ The local PostgreSQL service ports are listed below:
 
 # Client Roadmap
 
-**EduTrack Web** (`frontend/`) supports authenticated student/classroom CRUD, search, Gradebook/Report Cards, and 5-service API status. **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows. Upcoming client work covers notifications (Sprint 11), analytics dashboards (Sprint 13), and accessible teacher workflows (Sprints 15–23). See the [technical roadmap](#technical-roadmap) for sequencing.
+**EduTrack Web** (`frontend/`) supports authenticated student/classroom CRUD, search, Gradebook/Report Cards, 7-service API status (including API Gateway and Notification Service), and optional unified gateway routing (`VITE_API_GATEWAY_URL`). **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows with optional gateway routing (`EXPO_PUBLIC_API_GATEWAY_URL`). Upcoming client work covers Learning Analytics dashboards (Sprint 13), AI exploration (Sprint 14), and accessible teacher workflows (Sprints 15–23). See the [technical roadmap](#technical-roadmap) for sequencing.
 
 ---
 
@@ -1114,8 +1119,6 @@ This project is being used to consolidate knowledge of:
 
 # Notes
 
-All six backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization.
+All six domain microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization behind the centralized **API Gateway** (`api-gateway`, `:8080`).
 
-Both clients (`http://localhost:5173` for EduTrack Web and `http://localhost:8088` for Boletim+ Expo Web) communicate directly with the local services during development; centralized API Gateway routing and HTTPS/TLS hardening are planned for Sprint 12. Always use synthetic data in local HTTP development environments.
-
-The remaining planned microservice (`api-gateway`) will be implemented in Sprint 12 following the project roadmap.
+Both clients (`http://localhost:5173` for EduTrack Web and `http://localhost:8088` for Boletim+ Expo Web) support either direct local service ports or unified routing via `api-gateway` (`http://localhost:8080/api`). For full Dockerized execution and HTTPS/TLS termination, see `docker-compose.full.yml` and [deploy/README.md](deploy/README.md). Always use synthetic data in local HTTP development environments.

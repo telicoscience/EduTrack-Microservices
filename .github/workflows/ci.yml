@@ -1,0 +1,105 @@
+name: EduTrack CI
+
+on:
+  push:
+    branches: [main, "feature/**", "fix/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    name: Backend (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service:
+          - identity-service
+          - student-service
+          - classroom-service
+          - activity-service
+          - grade-service
+          - notification-service
+          - api-gateway
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Maven tests
+        working-directory: ${{ matrix.service }}
+        run: chmod +x mvnw && ./mvnw -B test
+
+  frontend-web:
+    name: EduTrack Web (lint, test, build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint, test and build
+        working-directory: frontend
+        run: npm run lint && npm test && npm run build
+
+  boletim-mobile:
+    name: Boletim+ Mobile (tests)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Run mobile automated tests
+        working-directory: mobile
+        run: npm test
+
+  docker-and-scripts:
+    name: Docker Compose & Scripts Validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate launcher script syntax
+        run: bash -n scripts/edutrack.sh
+
+      - name: Validate Docker Compose manifests
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_synthetic_password
+          RABBITMQ_USER: guest
+          RABBITMQ_PASSWORD: ci_synthetic_password
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.full.yml config --quiet
+          docker compose -f docker-compose.full.yml --profile https config --quiet
