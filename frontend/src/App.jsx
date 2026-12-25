@@ -13,6 +13,7 @@ import ApiStatusPage from "./pages/ApiStatusPage";
 import ClassroomsPage from "./pages/ClassroomsPage";
 import ClassroomFormPage from "./pages/ClassroomFormPage";
 import GradebookPage from "./pages/GradebookPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
 import LoginPage from "./pages/LoginPage";
 
 export default function App() {
@@ -37,6 +38,7 @@ export default function App() {
             <Route path="/classrooms/:id/edit" element={<ClassroomFormPage />} />
 
             <Route path="/gradebook" element={<GradebookPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
             <Route path="/api-status" element={<ApiStatusPage />} />
           </Routes>
         </main>
