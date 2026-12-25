@@ -78,7 +78,8 @@ public class GatewayRoutesConfig {
                 anyPath(
                         "/api/grades", "/api/grades/**",
                         "/api/grading-policies", "/api/grading-policies/**",
-                        "/api/report-cards", "/api/report-cards/**"
+                        "/api/report-cards", "/api/report-cards/**",
+                        "/api/analytics", "/api/analytics/**"
                 )
         );
 

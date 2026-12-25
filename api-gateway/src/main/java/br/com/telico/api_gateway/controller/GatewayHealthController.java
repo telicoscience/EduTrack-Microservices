@@ -51,7 +51,7 @@ public class GatewayHealthController {
                 routeEntry("student-service", List.of("/api/students/**", "/api/guardians/**", "/api/guardian-relationships/**"), serviceTargets.get("student-service")),
                 routeEntry("classroom-service", List.of("/api/classrooms/**", "/api/subjects/**", "/api/academic-periods/**", "/api/teachers/**", "/api/teaching-assignments/**", "/api/enrollments/**"), serviceTargets.get("classroom-service")),
                 routeEntry("activity-service", List.of("/api/activities/**"), serviceTargets.get("activity-service")),
-                routeEntry("grade-service", List.of("/api/grades/**", "/api/grading-policies/**", "/api/report-cards/**"), serviceTargets.get("grade-service")),
+                routeEntry("grade-service", List.of("/api/grades/**", "/api/grading-policies/**", "/api/report-cards/**", "/api/analytics/**"), serviceTargets.get("grade-service")),
                 routeEntry("notification-service", List.of("/api/notifications/**"), serviceTargets.get("notification-service"))
         );
     }

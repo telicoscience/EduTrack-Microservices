@@ -119,7 +119,8 @@ class ApiGatewayIntegrationTest {
                 "/api/classrooms", "/classrooms",
                 "/api/activities/5", "/activities/5",
                 "/api/grades", "/grades",
-                "/api/report-cards/student/10", "/report-cards/student/10"
+                "/api/report-cards/student/10", "/report-cards/student/10",
+                "/api/analytics/overview", "/analytics/overview"
         );
 
         for (Map.Entry<String, String> entry : expectedRoutes.entrySet()) {
