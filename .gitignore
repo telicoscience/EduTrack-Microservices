@@ -40,3 +40,6 @@ __pycache__/
 matriculados-*.txt
 avaliados-*.txt
 estudante-lab.json
+
+# TLS certificates for local HTTPS testing
+deploy/certs/
