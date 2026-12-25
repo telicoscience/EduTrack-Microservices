@@ -5,7 +5,7 @@ import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities } from "../src/api/ActivitiesApi.js";
 import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
 import { login, logout } from "../src/api/AuthApi.js";
-import { clearAuthSession } from "../src/api/client.js";
+import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -98,4 +98,19 @@ test("login attaches Bearer token on subsequent API calls and handles 401/403", 
   fetch.mock.mockImplementation(async () => Response.json([]));
   await getActivities();
   assert.equal(fetch.mock.calls[4].arguments[1].headers, undefined);
+});
+
+
+test("resolveServiceUrls supports unified API Gateway URL and direct-port fallback", () => {
+  const direct = resolveServiceUrls({});
+  assert.equal(direct.gatewayUrl, "http://localhost:8080");
+  assert.equal(direct.studentUrl, "http://localhost:8081");
+  assert.equal(direct.notificationUrl, "http://localhost:8086");
+
+  const viaGateway = resolveServiceUrls({ VITE_API_GATEWAY_URL: "https://edutrack.example/api/" });
+  assert.equal(viaGateway.gatewayUrl, "https://edutrack.example");
+  assert.equal(viaGateway.identityUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.studentUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.gradeUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.notificationUrl, "https://edutrack.example/api");
 });

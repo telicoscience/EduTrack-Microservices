@@ -28,6 +28,7 @@ BACKEND_SERVICES=(
   "activity-service:8083:/v3/api-docs"
   "grade-service:8084:/v3/api-docs"
   "notification-service:8086:/v3/api-docs"
+  "api-gateway:8080:/gateway/health"
 )
 
 INFRA_PORTS=(
@@ -252,7 +253,7 @@ cmd_start() {
     start_infra
   fi
 
-  echo -e "\n${CYAN}[2/4] Iniciando os 6 microsserviços Spring Boot em paralelo...${NC}"
+  echo -e "\n${CYAN}[2/4] Iniciando os 7 microsserviços Spring Boot em paralelo...${NC}"
   for entry in "${BACKEND_SERVICES[@]}"; do
     IFS=':' read -r name port _ <<< "$entry"
     start_backend_service "$name" "$port"
@@ -294,6 +295,7 @@ cmd_start() {
   echo -e "\n${BOLD}================ EduTrack — URLs locais ================${NC}"
   [[ "$with_web" == true ]]    && echo -e "  EduTrack Web:          ${GREEN}http://localhost:5173${NC}"
   [[ "$with_mobile" == true ]] && echo -e "  Boletim+ Mobile (Web): ${GREEN}http://localhost:8088${NC}"
+  echo -e "  API Gateway (unified): ${GREEN}http://localhost:8080/api${NC} (health: /gateway/health)"
   echo -e "  RabbitMQ Management:   ${GREEN}http://localhost:15672${NC}"
   echo -e "  identity-service:      http://localhost:8085/swagger-ui/index.html"
   echo -e "  student-service:       http://localhost:8081/swagger-ui/index.html"
@@ -449,7 +451,7 @@ cmd_help() {
 EduTrack Microservices — Orquestrador local de desenvolvimento
 
 Uso:
-  ./scripts/edutrack.sh start [opções]     Sobe Docker + 6 microsserviços + Web + Mobile
+  ./scripts/edutrack.sh start [opções]     Sobe Docker + 7 microsserviços (incl. API Gateway) + Web + Mobile
   ./scripts/edutrack.sh stop [opções]      Para os processos iniciados pelo script
   ./scripts/edutrack.sh restart [serviço]  Reinicia tudo ou apenas um serviço específico
   ./scripts/edutrack.sh status             Exibe o status de todos os serviços e bancos

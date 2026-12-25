@@ -1,10 +1,34 @@
 const env = import.meta.env ?? {};
 
-export const studentUrl = (env.VITE_STUDENT_API_URL || "http://localhost:8081").replace(/\/+$/, "");
-export const classroomUrl = (env.VITE_CLASSROOM_API_URL || "http://localhost:8082").replace(/\/+$/, "");
-export const activityUrl = (env.VITE_ACTIVITY_API_URL || "http://localhost:8083").replace(/\/+$/, "");
-export const gradeUrl = (env.VITE_GRADE_API_URL || "http://localhost:8084").replace(/\/+$/, "");
-export const identityUrl = (env.VITE_IDENTITY_API_URL || "http://localhost:8085").replace(/\/+$/, "");
+function stripTrailingSlashes(url) {
+  return url.replace(/\/+$/, "");
+}
+
+export function resolveServiceUrls(sourceEnv = env) {
+  const gatewayApi = sourceEnv.VITE_API_GATEWAY_URL ? stripTrailingSlashes(sourceEnv.VITE_API_GATEWAY_URL) : "";
+  const gatewayOrigin = gatewayApi ? gatewayApi.replace(/\/api$/i, "") : "http://localhost:8080";
+  const pick = (key, fallbackDirect) =>
+    stripTrailingSlashes(sourceEnv[key] || gatewayApi || fallbackDirect);
+
+  return {
+    gatewayUrl: gatewayOrigin,
+    studentUrl: pick("VITE_STUDENT_API_URL", "http://localhost:8081"),
+    classroomUrl: pick("VITE_CLASSROOM_API_URL", "http://localhost:8082"),
+    activityUrl: pick("VITE_ACTIVITY_API_URL", "http://localhost:8083"),
+    gradeUrl: pick("VITE_GRADE_API_URL", "http://localhost:8084"),
+    identityUrl: pick("VITE_IDENTITY_API_URL", "http://localhost:8085"),
+    notificationUrl: pick("VITE_NOTIFICATION_API_URL", "http://localhost:8086"),
+  };
+}
+
+const urls = resolveServiceUrls(env);
+export const gatewayUrl = urls.gatewayUrl;
+export const studentUrl = urls.studentUrl;
+export const classroomUrl = urls.classroomUrl;
+export const activityUrl = urls.activityUrl;
+export const gradeUrl = urls.gradeUrl;
+export const identityUrl = urls.identityUrl;
+export const notificationUrl = urls.notificationUrl;
 
 const TOKEN_KEY = "edutrack_access_token";
 const USER_KEY = "edutrack_auth_user";

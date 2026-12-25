@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getServiceUrls, setApiHost } from "../src/api/config.js";
+import { getServiceUrls, setApiHost, setGatewayUrl } from "../src/api/config.js";
 import {
   clearAuthSession,
   getMyActiveDependents,
@@ -103,4 +103,16 @@ test("maps 401, 403, 409, 503 and network errors into clear ApiError statuses", 
     getMyStudentProfile(),
     (err) => err.code === "NETWORK_ERROR" && /Não foi possível conectar/.test(err.message)
   );
+});
+
+
+test("setGatewayUrl routes all mobile service URLs through unified API Gateway", () => {
+  setGatewayUrl("https://edutrack.example/api/");
+  const urls = getServiceUrls();
+  assert.equal(urls.gatewayUrl, "https://edutrack.example");
+  assert.equal(urls.identityUrl, "https://edutrack.example/api");
+  assert.equal(urls.studentUrl, "https://edutrack.example/api");
+  assert.equal(urls.gradeUrl, "https://edutrack.example/api");
+  assert.equal(urls.notificationUrl, "https://edutrack.example/api");
+  setGatewayUrl("");
 });
