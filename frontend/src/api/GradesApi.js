@@ -2,6 +2,8 @@ import { request, gradeUrl } from "./client.js";
 
 export const getGrades = (signal) => request(`${gradeUrl}/grades`, { signal });
 
+export const getGradeById = (id, signal) => request(`${gradeUrl}/grades/${id}`, { signal });
+
 export const getGradesFiltered = (filters = {}, signal) => {
   const params = new URLSearchParams();
   Object.entries(filters).forEach(([key, value]) => {

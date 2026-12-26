@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import {
@@ -11,8 +11,10 @@ import {
 import { getClassrooms } from "../api/ClassroomsApi";
 import { getStudents } from "../api/StudentsApi";
 import { createActivity, getActivitiesFiltered } from "../api/ActivitiesApi";
-import { getGradesFiltered, recordGrade, updateGrade } from "../api/GradesApi";
+import { getGradesFiltered } from "../api/GradesApi";
 import { getAnalyticsOverview } from "../api/AnalyticsApi";
+import ClassGradeGrid from "../components/ClassGradeGrid";
+import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
   createInitialWorkspaceState,
@@ -45,15 +47,7 @@ export default function TeacherWorkspacePage() {
     createInitialWorkspaceState(routeAssignmentId, initialModule)
   );
 
-  // Local form drafts (guarded by state.isDirty before class switches)
-  const [quickStudentId, setQuickStudentId] = useState("");
-  const [quickActivityId, setQuickActivityId] = useState("");
-  const [quickScore, setQuickScore] = useState("");
-  const [quickStatus, setQuickStatus] = useState("DRAFT");
-  const [quickReason, setQuickReason] = useState("");
-  const [quickSaving, setQuickSaving] = useState(false);
-  const [quickFeedback, setQuickFeedback] = useState({ message: "", error: "" });
-
+  // Local activity creation draft (guarded by state.isDirty before class switches)
   const [activityTitle, setActivityTitle] = useState("");
   const [activityType, setActivityType] = useState("EXAM");
   const [activityMaxScore, setActivityMaxScore] = useState("10");
@@ -65,18 +59,24 @@ export default function TeacherWorkspacePage() {
   const stayButtonRef = useRef(null);
 
   const resetLocalDrafts = () => {
-    setQuickStudentId("");
-    setQuickActivityId("");
-    setQuickScore("");
-    setQuickStatus("DRAFT");
-    setQuickReason("");
-    setQuickFeedback({ message: "", error: "" });
     setActivityTitle("");
     setActivityType("EXAM");
     setActivityMaxScore("10");
     setActivityDueDate("");
     setActivityFeedback({ message: "", error: "" });
   };
+
+  const handleGridDirtyChange = useCallback((dirty) => {
+    dispatch({ type: "SET_DIRTY", dirty });
+  }, []);
+
+  const handleGradeSynced = useCallback((savedGrade) => {
+    dispatch({
+      type: "UPSERT_GRADE",
+      assignmentId: state.activeAssignmentId,
+      grade: savedGrade,
+    });
+  }, [state.activeAssignmentId]);
 
   // Track browser beforeunload when unsaved edits exist
   useEffect(() => {
@@ -247,6 +247,11 @@ export default function TeacherWorkspacePage() {
 
   function handleConfirmDiscardAndSwitch() {
     const nextId = state.pendingSwitchAssignmentId;
+    try {
+      clearAssignmentDrafts(window.localStorage, user?.id, state.activeAssignmentId);
+    } catch {
+      // ignore storage errors
+    }
     resetLocalDrafts();
     dispatch({ type: "CONFIRM_DISCARD_AND_SWITCH" });
     if (nextId) {
@@ -272,52 +277,6 @@ export default function TeacherWorkspacePage() {
     const nextModule = WORKSPACE_MODULES[nextIndex].id;
     handleSelectModule(nextModule);
     document.getElementById(`workspace-tab-${nextModule}`)?.focus();
-  }
-
-  async function handleQuickGradeSubmit(event) {
-    event.preventDefault();
-    if (!activeAssignment || !quickStudentId || !quickActivityId) {
-      setQuickFeedback({ message: "", error: "Select both an enrolled student and an activity." });
-      return;
-    }
-    const trimmed = quickScore.trim();
-    const numericScore = trimmed === "" ? null : Number(trimmed);
-    if (trimmed !== "" && Number.isNaN(numericScore)) {
-      setQuickFeedback({ message: "", error: "Enter a valid number or leave blank for pending." });
-      return;
-    }
-
-    setQuickSaving(true);
-    setQuickFeedback({ message: "", error: "" });
-    try {
-      const existing = (state.grades || []).find(
-        (g) => String(g.studentId) === String(quickStudentId) && String(g.activityId) === String(quickActivityId)
-      );
-      if (existing) {
-        await updateGrade(existing.id, {
-          score: numericScore,
-          status: quickStatus,
-          reason: quickReason.trim() || "Updated via Teacher Workspace",
-          expectedVersion: existing.version,
-        });
-      } else {
-        await recordGrade({
-          studentId: Number(quickStudentId),
-          activityId: Number(quickActivityId),
-          score: numericScore,
-          status: quickStatus,
-          reason: quickReason.trim() || "Recorded via Teacher Workspace",
-        });
-      }
-      resetLocalDrafts();
-      dispatch({ type: "SET_DIRTY", dirty: false });
-      dispatch({ type: "START_REFRESH" });
-      setQuickFeedback({ message: "Grade saved to server.", error: "" });
-    } catch (err) {
-      setQuickFeedback({ message: "", error: err.message || "Could not save grade." });
-    } finally {
-      setQuickSaving(false);
-    }
   }
 
   async function handleCreateActivity(event) {
@@ -517,126 +476,18 @@ export default function TeacherWorkspacePage() {
                     </Link>
                   </div>
 
-                  <form className="card" style={{ marginBottom: 20 }} onSubmit={handleQuickGradeSubmit}>
-                    <h3>Quick Grade Entry ({activeContext.subjectLabel})</h3>
-                    <div className="form-grid">
-                      <label>
-                        Enrolled student
-                        <select
-                          aria-label="Workspace student"
-                          value={quickStudentId}
-                          onChange={(e) => {
-                            setQuickStudentId(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        >
-                          <option value="">Select student…</option>
-                          {(state.roster || []).map((enr) => {
-                            const st = lookups.students[enr.studentId];
-                            return (
-                              <option key={enr.studentId} value={String(enr.studentId)}>
-                                {st ? `${st.name} (${st.registration || "#" + st.id})` : `Student #${enr.studentId}`}
-                              </option>
-                            );
-                          })}
-                        </select>
-                      </label>
-                      <label>
-                        Activity
-                        <select
-                          aria-label="Workspace activity"
-                          value={quickActivityId}
-                          onChange={(e) => {
-                            setQuickActivityId(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        >
-                          <option value="">Select activity…</option>
-                          {(state.activities || []).map((act) => (
-                            <option key={act.id} value={String(act.id)}>
-                              {act.title} (max {act.maxScore})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label>
-                        Score (blank = pending, 0 = explicit zero)
-                        <input
-                          name="quickScore"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={quickScore}
-                          onChange={(e) => {
-                            setQuickScore(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        />
-                      </label>
-                      <label>
-                        Publication status
-                        <select
-                          value={quickStatus}
-                          onChange={(e) => {
-                            setQuickStatus(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        >
-                          <option value="DRAFT">DRAFT (private)</option>
-                          <option value="PUBLISHED">PUBLISHED (visible to student &amp; guardian)</option>
-                        </select>
-                      </label>
-                    </div>
-                    {quickFeedback.error && <p className="error" role="alert">{quickFeedback.error}</p>}
-                    {quickFeedback.message && <p className="success" role="status">{quickFeedback.message}</p>}
-                    <div className="actions">
-                      <button type="submit" className="button" disabled={quickSaving}>
-                        {quickSaving ? "Saving…" : "Save Grade"}
-                      </button>
-                      {state.isDirty && (
-                        <button
-                          type="button"
-                          className="button secondary"
-                          onClick={() => {
-                            resetLocalDrafts();
-                            dispatch({ type: "SET_DIRTY", dirty: false });
-                          }}
-                        >
-                          Clear draft
-                        </button>
-                      )}
-                    </div>
-                  </form>
-
-                  {(state.grades || []).length === 0 ? (
-                    <p>No grades recorded yet for this class assignment.</p>
-                  ) : (
-                    <div className="table-container">
-                      <table className="students-table">
-                        <thead>
-                          <tr>
-                            <th>Student</th>
-                            <th>Activity</th>
-                            <th>Score</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(state.grades || []).map((g) => {
-                            const st = lookups.students[g.studentId];
-                            return (
-                              <tr key={g.id}>
-                                <td>{st ? st.name : `Student #${g.studentId}`}</td>
-                                <td>{g.activityTitle}</td>
-                                <td>{formatScore(g.score)} / {formatScore(g.activityMaxScore)}</td>
-                                <td><span className="badge">{g.status}</span></td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                  <ClassGradeGrid
+                    userId={user.id}
+                    assignmentId={activeAssignment.id}
+                    activeContext={activeContext}
+                    roster={state.roster}
+                    activities={state.activities}
+                    grades={state.grades}
+                    studentsLookup={lookups.students}
+                    passingScore={state.analytics?.passingThreshold ?? 6}
+                    onDirtyChange={handleGridDirtyChange}
+                    onGradeSynced={handleGradeSynced}
+                  />
                 </>
               )}
 
