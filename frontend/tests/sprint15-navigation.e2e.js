@@ -67,7 +67,7 @@ test("sprint 15 accessible web navigation, keyboard flow and sign-in", { skip: !
   assert.equal(await page.title(), "My Classes — EduTrack");
 
   const teacherNavLinks = await page.locator("nav a").allTextContents();
-  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Workspace", "Gradebook", "Analytics"]);
+  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Workspace", "Calendar", "Gradebook", "Analytics"]);
 
   // Genuine keyboard navigation (Tab until Gradebook, verify visible focus outline, then Enter)
   const gradebookLink = page.getByRole("navigation").getByRole("link", { name: "Gradebook", exact: true });

@@ -22,6 +22,7 @@ import TeachersPage from "./pages/TeachersPage";
 import CreateTeacherPage from "./pages/CreateTeacherPage";
 import GradebookPage from "./pages/GradebookPage";
 import TeacherWorkspacePage from "./pages/TeacherWorkspacePage";
+import CalendarPage from "./pages/CalendarPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import LoginPage from "./pages/LoginPage";
 
@@ -64,6 +65,7 @@ function AppShell() {
 
           <Route path="/workspace" element={<TeacherWorkspacePage />} />
           <Route path="/workspace/:assignmentId" element={<TeacherWorkspacePage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/gradebook" element={<GradebookPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/api-status" element={<ApiStatusPage />} />

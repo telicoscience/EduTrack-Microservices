@@ -382,7 +382,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `GET /actuator/health` (public — container health probe)
 - `/api/auth/**` → `identity-service` (`:8085`)
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
-- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**` → `classroom-service` (`:8082`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
 - `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
@@ -403,4 +403,18 @@ TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
 # Call any domain service through the single gateway port (:8080)
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/students
 curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/notifications
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/calendar-events
 ```
+
+---
+
+## 8) School Calendar & Batch Make-Up Classes (`classroom-service` `:8082` / `api-gateway` `:8080/api/calendar-events`) — Implemented (Sprint 18)
+
+- `GET /calendar-events` (`?academicPeriodId=&classroomId=&schoolCode=&fromDate=&toDate=&includeInactive=false`) — Authenticated (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`); filtering by `classroomId` includes inherited school-wide events for that classroom's school.
+- `GET /calendar-events/{id}` — Authenticated.
+- `POST /calendar-events` — `MANAGER` only. Creates a single school-wide or classroom-specific event (`INSTRUCTIONAL_DAY`, `MAKE_UP_SATURDAY`, `HOLIDAY`, `RECESS`, `PEDAGOGICAL_MEETING`, `EXAM_WINDOW`).
+- `POST /calendar-events/batch-makeup/preview` — `MANAGER` only. Read-only dry run returning `eligibleTargets`, `conflicts` (duplicates, school/year mismatch, or active school-wide `HOLIDAY`/`RECESS`), and `canApply`.
+- `POST /calendar-events/batch-makeup` — `MANAGER` only. Atomically creates make-up / instructional Saturday events for selected classrooms (`skipConflicts=false` blocks partial writes with `409`; `skipConflicts=true` applies only eligible targets).
+- `DELETE /calendar-events/{id}` — `MANAGER` only. Soft-cancels (`active=false`) while preserving historical record.
+
+All calendar responses explicitly expose `countsAsAttendance: false` and `countsAsLessonJournal: false`.

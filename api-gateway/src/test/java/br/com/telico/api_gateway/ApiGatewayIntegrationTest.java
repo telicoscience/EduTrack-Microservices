@@ -117,6 +117,7 @@ class ApiGatewayIntegrationTest {
                 "/api/students/10", "/students/10",
                 "/api/guardians/me/students", "/guardians/me/students",
                 "/api/classrooms", "/classrooms",
+                "/api/calendar-events", "/calendar-events",
                 "/api/activities/5", "/activities/5",
                 "/api/grades", "/grades",
                 "/api/report-cards/student/10", "/report-cards/student/10",

@@ -691,3 +691,20 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
 - **Decisão arquitetural ([ADR 0002](adr/0002-ai-exploration-decision.md))**: **DEFER** (adiamento explícito de código de IA até após a Sprint 23). Os indicadores descritivos de notas já são 100% determinísticos e auditáveis (Sprint 13), enquanto fluxos operacionais críticos (calendário letivo, frequência diária, diário de aulas, planos BNCC e fechamento de bimestre — Sprints 18–23) ainda não existem. Além disso, dados de menores exigem proteção estrita sob a LGPD (Art. 14), proibindo envio de PII a provedores externos de inferência e exigindo supervisão humana obrigatória.
 - **Entregáveis**: `docs/adr/0002-ai-exploration-decision.md`, `docs/sprint-14-ai-exploration.md` e atualização do roadmap no `README.md`. Nenhum código de IA foi introduzido.
 - **Conhecimentos para entrevistas técnicas**: governança de IA responsável em EdTech, LGPD para menores, princípio "determinístico antes de probabilístico", e uso de ADRs para registrar decisões conscientes de *não construir* (*explicit non-goals*).
+
+---
+
+## 2026-12-26 — Sprint 18: Calendário Escolar e Reposições / Sábados Letivos em Lote (Issue #15)
+
+- **Problema resolvido**: Implementar gestão de calendário escolar (feriados, recessos, dias letivos especiais, reuniões pedagógicas, janelas de avaliação e sábados letivos em lote) com pré-visualização de destinos e conflitos antes de confirmar (Fluxo `F07`), herança de eventos da escola por turma e fronteira explícita de leitura para docentes/alunos/responsáveis.
+- **Decisões arquiteturais**:
+  - **Limites de serviço preservados**: `SchoolCalendarEvent` vive no `classroom-service` (`classroom_db`), ao lado de `AcademicPeriod` e `Classroom`, evitando um novo microsserviço desnecessário e garantindo integridade referencial local.
+  - **Unicidade ativa + cancelamento lógico**: coluna `active_scope_key` única (`periodId:scope:date:type`) anulada no `DELETE /calendar-events/{id}` (`active = false`), preservando histórico e permitindo reagendar após cancelamento.
+  - **Preview + escrita atômica (`POST /calendar-events/batch-makeup/preview` e `/batch-makeup`)**: detecta duplicidades, incompatibilidade de ano/escola e conflito com `HOLIDAY`/`RECESS` da escola antes de gravar; com `skipConflicts=false` bloqueia qualquer escrita parcial (`409 Conflict`).
+  - **Separação semântica**: toda resposta declara explicitamente `countsAsAttendance: false` e `countsAsLessonJournal: false` — calendário não implica presença nem conteúdo ministrado.
+  - **Gateway e Web**: rota `/api/calendar-events/**` adicionada no `api-gateway` e página acessível `/calendar` no `EduTrack Web` (gestor com abas Lote/Individual + pré-visualização; professor somente leitura).
+- **Testes executados**:
+  - `classroom-service`: **63/63 aprovados** (+6 novos testes unitários e de integração cobrindo regras de data/sábado/período fechado, conflito com feriado da escola, lote atômico, herança de escola, soft-cancel e RBAC `401`/`403`).
+  - `api-gateway`: **4/4 aprovados** (incluindo `/api/calendar-events`).
+  - `frontend`: ESLint limpo, **26/26 testes unitários**, build Vite limpo e **4/4 testes Playwright E2E em Chromium real** (`sprint15`–`sprint18`, 0 `pageerror`, 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`).
+- **Conhecimentos para entrevistas técnicas**: dry-run/preview APIs para operações em lote seguras, atomicidade transacional contra gravações parciais, herança hierárquica (escola -> turma) em consultas REST e cancelamento lógico com chave única parcial lógica.

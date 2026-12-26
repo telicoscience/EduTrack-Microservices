@@ -17,10 +17,11 @@ test("role navigation separates manager operations from teacher, student and gua
   assert.ok(managerLabels.includes("Teachers"));
   assert.ok(managerLabels.includes("Subjects"));
   assert.ok(managerLabels.includes("Academic Periods"));
+  assert.ok(managerLabels.includes("Calendar"));
   assert.ok(managerLabels.includes("API Status"));
 
   const teacherLabels = getNavigationItems("TEACHER").map((i) => i.label);
-  assert.deepEqual(teacherLabels, ["My Classes", "Workspace", "Gradebook", "Analytics"]);
+  assert.deepEqual(teacherLabels, ["My Classes", "Workspace", "Calendar", "Gradebook", "Analytics"]);
 
   const studentLabels = getNavigationItems("STUDENT").map((i) => i.label);
   assert.deepEqual(studentLabels, ["My Progress", "Gradebook", "Analytics"]);
@@ -37,6 +38,7 @@ test("route titles reflect the active route and role home", () => {
   assert.equal(getRouteTitle("/", "GUARDIAN"), "My Dependents");
   assert.equal(getRouteTitle("/login", null), "Sign In");
   assert.equal(getRouteTitle("/gradebook", "TEACHER"), "Gradebook & Report Cards");
+  assert.equal(getRouteTitle("/calendar", "MANAGER"), "School Calendar & Make-Up Classes");
   assert.equal(getRouteTitle("/classrooms/42", "MANAGER"), "Classroom Details");
   assert.equal(getRouteTitle("/students/7/edit", "MANAGER"), "Edit Student");
 });
