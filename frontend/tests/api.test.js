@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities } from "../src/api/ActivitiesApi.js";
@@ -127,4 +128,24 @@ test("analytics API encodes overview, data-quality and student trends filters", 
   assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8084/analytics/overview?classroomId=2&publishedOnly=true");
   assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8084/analytics/data-quality?academicPeriodId=1");
   assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8084/analytics/students/10/trends?subjectId=3&publishedOnly=true");
+});
+
+test("roster and enrollment target the selected academic period", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  await getRoster(4, "7");
+  await enroll(4, "15", "7");
+  assert.match(fetch.mock.calls[0].arguments[0], /\/classrooms\/4\/enrollments\?academicPeriodId=7&status=ACTIVE$/);
+  const [url, options] = fetch.mock.calls[1].arguments;
+  assert.match(url, /\/enrollments$/);
+  assert.equal(options.method, "POST");
+  assert.deepEqual(JSON.parse(options.body), { classroomId: 4, studentId: 15, academicPeriodId: 7 });
+});
+
+test("withdrawal preserves history by cancelling an enrollment", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await withdraw(19);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.match(url, /\/enrollments\/19\/status$/);
+  assert.equal(options.method, "PATCH");
+  assert.deepEqual(JSON.parse(options.body), { status: "CANCELLED" });
 });

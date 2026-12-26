@@ -12,6 +12,7 @@ import StudentFormPage from "./pages/StudentFormPage";
 import SearchStudentsPage from "./pages/SearchStudentsPage";
 import ApiStatusPage from "./pages/ApiStatusPage";
 import ClassroomsPage from "./pages/ClassroomsPage";
+import ClassroomDetailsPage from "./pages/ClassroomDetailsPage";
 import ClassroomFormPage from "./pages/ClassroomFormPage";
 import GradebookPage from "./pages/GradebookPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
@@ -36,6 +37,7 @@ export default function App() {
 
             <Route path="/classrooms" element={<ClassroomsPage />} />
             <Route path="/classrooms/new" element={<RequireManager feature="Create Classroom"><ClassroomFormPage /></RequireManager>} />
+            <Route path="/classrooms/:id" element={<RequireManager feature="Classroom Details"><ClassroomDetailsPage /></RequireManager>} />
             <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
 
             <Route path="/gradebook" element={<GradebookPage />} />
