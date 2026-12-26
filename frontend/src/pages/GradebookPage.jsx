@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { getStudents } from "../api/StudentsApi";
 import { getActivities } from "../api/ActivitiesApi";
 import {
@@ -14,6 +15,13 @@ function formatScore(value) {
 }
 
 export default function GradebookPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const contextClassroomId = searchParams.get("classroomId");
+  const contextSubjectId = searchParams.get("subjectId");
+  const contextPeriodId = searchParams.get("academicPeriodId");
+  const contextAssignmentId = searchParams.get("assignmentId");
+  const hasWorkspaceContext = Boolean(contextClassroomId || contextSubjectId || contextPeriodId);
+
   const { data: students, loading: loadingStudents, error: studentsError } = useResource(getStudents);
   const { data: activities, loading: loadingActivities, error: activitiesError } = useResource(getActivities);
 
@@ -144,6 +152,29 @@ export default function GradebookPage() {
         <p className="error" role="alert">{studentsError || activitiesError}</p>
       )}
 
+      {hasWorkspaceContext && (
+        <div className="card" style={{ marginBottom: 18 }}>
+          <div className="page-header" style={{ marginBottom: 0 }}>
+            <p style={{ margin: 0 }}>
+              Scoped from Teacher Workspace:{" "}
+              {contextClassroomId && <>Classroom <strong>#{contextClassroomId}</strong> · </>}
+              {contextSubjectId && <>Subject <strong>#{contextSubjectId}</strong> · </>}
+              {contextPeriodId && <>Period <strong>#{contextPeriodId}</strong></>}
+            </p>
+            <div className="actions">
+              {contextAssignmentId && (
+                <Link className="button secondary" to={`/workspace/${contextAssignmentId}?module=grades`}>
+                  ← Back to Workspace
+                </Link>
+              )}
+              <button type="button" className="button secondary" onClick={() => setSearchParams({})}>
+                Show all activities
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="card">
         <div className="form-grid">
           <label>
@@ -192,7 +223,12 @@ export default function GradebookPage() {
               required
             >
               <option value="">Select an activity…</option>
-              {activities?.filter(a => a.status !== "CANCELLED").map(act => (
+              {activities
+                ?.filter(a => a.status !== "CANCELLED")
+                .filter(a => !contextClassroomId || String(a.classroomId) === String(contextClassroomId))
+                .filter(a => !contextSubjectId || String(a.subjectId) === String(contextSubjectId))
+                .filter(a => !contextPeriodId || String(a.academicPeriodId) === String(contextPeriodId))
+                .map(act => (
                 <option key={act.id} value={act.id}>
                   #{act.id} — {act.title} ({act.type}, max {act.maxScore}, w={act.weight})
                 </option>

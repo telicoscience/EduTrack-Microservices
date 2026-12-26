@@ -20,7 +20,7 @@ test("role navigation separates manager operations from teacher, student and gua
   assert.ok(managerLabels.includes("API Status"));
 
   const teacherLabels = getNavigationItems("TEACHER").map((i) => i.label);
-  assert.deepEqual(teacherLabels, ["My Classes", "Gradebook", "Analytics"]);
+  assert.deepEqual(teacherLabels, ["My Classes", "Workspace", "Gradebook", "Analytics"]);
 
   const studentLabels = getNavigationItems("STUDENT").map((i) => i.label);
   assert.deepEqual(studentLabels, ["My Progress", "Gradebook", "Analytics"]);

@@ -48,3 +48,4 @@ export async function getActiveTeachers(signal) {
 export const listSubjects = signal => request(`${classroomUrl}/subjects`, { signal });
 export const listPeriods = signal => request(`${classroomUrl}/academic-periods`, { signal });
 export const getMyTeachingAssignments = signal => request(`${classroomUrl}/teachers/me/assignments`, { signal });
+export const getAllActiveAssignments = signal => request(`${classroomUrl}/teaching-assignments?status=ACTIVE`, { signal });

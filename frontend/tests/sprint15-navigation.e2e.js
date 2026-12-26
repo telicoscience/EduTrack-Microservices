@@ -67,7 +67,7 @@ test("sprint 15 accessible web navigation, keyboard flow and sign-in", { skip: !
   assert.equal(await page.title(), "My Classes — EduTrack");
 
   const teacherNavLinks = await page.locator("nav a").allTextContents();
-  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Gradebook", "Analytics"]);
+  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Workspace", "Gradebook", "Analytics"]);
 
   // Genuine keyboard navigation (Tab until Gradebook, verify visible focus outline, then Enter)
   const gradebookLink = page.getByRole("navigation").getByRole("link", { name: "Gradebook", exact: true });
@@ -80,6 +80,7 @@ test("sprint 15 accessible web navigation, keyboard flow and sign-in", { skip: !
   assert.ok(await gradebookLink.evaluate((el) => el === document.activeElement && getComputedStyle(el).outlineStyle !== "none"));
   await page.keyboard.press("Enter");
   await page.waitForURL(base + "/gradebook");
+  await page.getByRole("heading", { name: "Gradebook & Report Cards", level: 1 }).waitFor();
   assert.equal(await page.title(), "Gradebook & Report Cards — EduTrack");
 
   // Responsive viewport checks: 320px, 360px, 1015x954 (notebook) and 1366x768 with zero horizontal overflow

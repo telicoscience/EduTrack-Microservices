@@ -140,8 +140,9 @@ function TeacherHome({ user }) {
                   <span className="badge">{item.status}</span>
                 </p>
                 <div className="actions">
-                  <Link className="button" to="/gradebook">Record Grades</Link>
-                  <Link className="button secondary" to="/analytics">View Analytics</Link>
+                  <Link className="button" to={`/workspace/${item.id}?module=grades`}>Open Workspace</Link>
+                  <Link className="button secondary" to={`/workspace/${item.id}?module=roster`}>Roster</Link>
+                  <Link className="button secondary" to="/gradebook">Gradebook</Link>
                 </div>
               </article>
             );

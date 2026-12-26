@@ -33,6 +33,7 @@ export function getNavigationItems(role) {
     case "TEACHER":
       return [
         { to: "/", label: "My Classes", end: true },
+        { to: "/workspace", label: "Workspace" },
         { to: "/gradebook", label: "Gradebook" },
         { to: "/analytics", label: "Analytics" },
       ];
@@ -75,6 +76,7 @@ export function getRouteTitle(pathname, role) {
   if (pathname === "/teachers/new") return "Add Teacher";
   if (pathname === "/subjects") return "Subjects";
   if (pathname === "/academic-periods") return "Academic Periods";
+  if (pathname === "/workspace" || /^\/workspace\/\d+$/.test(pathname)) return "Teacher Workspace";
   if (pathname === "/gradebook") return "Gradebook & Report Cards";
   if (pathname === "/analytics") return "Learning Analytics";
   if (pathname === "/api-status") return "API Status";
