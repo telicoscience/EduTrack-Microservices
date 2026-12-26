@@ -1,10 +1,11 @@
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { getNavigationItems } from "../navigation/roleNavigation";
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
-  const isManager = user?.role === "MANAGER";
+  const items = getNavigationItems(user?.role);
 
   function handleSignOut() {
     signOut();
@@ -12,29 +13,34 @@ export default function Navbar() {
   }
 
   return (
-    <nav aria-label="Main">
-      <div className="nav-inner">
-        <Link to="/" className="brand">EduTrack</Link>
-        <NavLink to="/">Dashboard</NavLink>
-        <NavLink to="/students" end>Students</NavLink>
-        <NavLink to="/classrooms">Classrooms</NavLink>
-        {isManager && <NavLink to="/teachers">Teachers</NavLink>}
-        {isManager && <NavLink to="/subjects">Subjects</NavLink>}
-        {isManager && <NavLink to="/academic-periods">Academic Periods</NavLink>}
-        <NavLink to="/gradebook">Gradebook</NavLink>
-        <NavLink to="/analytics">Analytics</NavLink>
-        {isManager && <NavLink to="/students/new">Create Student</NavLink>}
-        {isManager && <NavLink to="/students/search">Search</NavLink>}
-        <NavLink to="/api-status">API Status</NavLink>
-        {user ? (
-          <span className="nav-user">
-            <span className="badge">{user.role}</span>{" "}
-            <button type="button" className="nav-signout" onClick={handleSignOut}>Sign out</button>
-          </span>
-        ) : (
-          <NavLink to="/login">Sign in</NavLink>
-        )}
-      </div>
-    </nav>
+    <header className="site-header">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+      <nav aria-label="Main navigation">
+        <div className="nav-inner">
+          <Link to="/" className="brand">EduTrack</Link>
+          <div className="nav-links">
+            {items.map((item) => (
+              <NavLink key={item.to} to={item.to} end={item.end}>
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+          {user ? (
+            <div className="nav-user">
+              <span className="nav-identity" title={user.email}>
+                <span className="badge nav-role-badge">{user.role}</span>
+              </span>
+              <button type="button" className="nav-signout" onClick={handleSignOut}>
+                Sign out
+              </button>
+            </div>
+          ) : (
+            <NavLink to="/login" className="nav-signin">Sign in</NavLink>
+          )}
+        </div>
+      </nav>
+    </header>
   );
 }

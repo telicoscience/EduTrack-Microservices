@@ -624,3 +624,26 @@ A validação no Chromium confirmou a atribuição após recarregar, as duas res
 O gestor distingue homônimos pelo código funcional. O navegador envia o ID do professor selecionado ao contrato existente. Disciplinas e períodos ganharam páginas próprias. Ao abrir um período pela turma, a escola e o ano ficam preenchidos e protegidos contra alteração acidental.
 
 O [roteiro de validação](academic-setup.md) inclui os resultados de duas atribuições com homônimos e os casos de erro. A galeria do README usa capturas de navegador com dados sintéticos e aponta para os quadros editáveis do [EduTrack Web no Figma](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr).
+
+---
+
+# 2026-12-26 — Sprint 15 — Accessible Web Navigation and Sign-In (#12)
+
+## Problema resolvido
+Separar a navegação principal do EduTrack Web por papel (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN` e visitante deslogado), implementar marcos semânticos WCAG 2.2 AA com *skip link* e foco visível por teclado, tornar o login acessível com validação ligada aos campos e toggle de senha, e entregar telas iniciais orientadas à tarefa (como **My Classes** para o professor) sem exigir privilégios administrativos.
+
+## Conceitos técnicos empregados
+- **Navegação orientada ao papel (`frontend/src/navigation/roleNavigation.js`)**: função pura desacoplada do React permitindo cobertura unitária completa de menus por papel, títulos por rota (`document.title`) e proteção de redirecionamento (`getSafeReturnPath`).
+- **Acessibilidade WCAG 2.2 AA**: `<header>`, `.skip-link` (`Tab` + `Enter` → `<main id="main-content" tabIndex={-1}>`), `<nav aria-label="Main navigation">` com `:focus-visible` de alto contraste (`#56d6c6`), `<footer>` para links operacionais (`API Status`), `aria-live="polite"` para anúncios de rota e alvos de toque `>= 36px` / `>= 44px`.
+- **Login acessível (`LoginPage.jsx`)**: `aria-invalid`, `aria-describedby` conectando erros aos inputs, foco automático no primeiro campo inválido, botão `Show`/`Hide` (`aria-pressed`, `aria-controls`), preservação do e-mail em falha de autenticação e retorno ao destino solicitado via `location.state.from`.
+- **Tela inicial por papel (`Dashboard.jsx`)**: `SignedOutHome` sem ruído `401`, `ManagerHome`, `TeacherHome` (**My Classes** via `GET /teachers/me/assignments` com retry), `StudentHome` (**My Progress**) e `GuardianHome` (**My Dependents**).
+
+## Testes executados e resultados
+- `frontend`: `npm run lint` (0 erros), `npm test` (**17/17 aprovados** — `api.test.js` 14 + `navigation.test.js` 3), `npm run build` (`295.69 kB`).
+- `mobile`: `npm test` (**11/11 aprovados**).
+- **Playwright E2E (`frontend/tests/sprint15-navigation.e2e.js`)** em Chromium real: **1/1 aprovado** (0 `pageerror`), validando skip link, validação acessível + toggle de senha, navegação 100% por teclado de `TEACHER` até `/gradebook`, separação de menus dos 4 perfis, retorno ao destino pós-login e **0 overflow horizontal** em `320×768`, `360×768`, `1015×954` e `1366×768`.
+
+## Rastreabilidade de commits (`feature/sprint-15-accessible-navigation-signin`)
+- `d9ec460` — `feat(web): implement role-based accessible navigation, skip link and landmarks`
+- `6fa0af3` — `feat(web): upgrade accessible Sign-In and role-specific home workspaces`
+- `48a1d94` — `test(web): add Sprint 15 navigation unit tests and Playwright keyboard E2E`
