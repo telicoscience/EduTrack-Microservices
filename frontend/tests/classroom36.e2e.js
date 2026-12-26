@@ -32,7 +32,8 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
     if (role === "MANAGER") await capture("login");
     await button("Fill " + role).click();
     await page.locator("form button[type=submit]").click();
-    await button("Sign out").waitFor();
+    await page.waitForURL(base + "/");
+    await page.getByRole("navigation").getByRole("button", { name: "Sign out" }).waitFor();
     return page.evaluate(() => localStorage.getItem("edutrack_access_token"));
   }
   async function api(token, port, path, data, status = data ? 201 : 200) {
