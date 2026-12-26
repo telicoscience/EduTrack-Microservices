@@ -665,3 +665,20 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
 - `frontend`: `npm run lint` (0 erros), `npm test` (**20/20 aprovados**: `api.test.js` 14 + `navigation.test.js` 3 + `workspace.test.js` 3), `npm run build` (`318.40 kB`).
 - `mobile`: `npm test` (**11/11 aprovados**).
 - **Playwright E2E em Chromium real**: **2/2 aprovados** (`sprint15-navigation.e2e.js` + `sprint16-workspace.e2e.js`, 0 `pageerror`), validando resposta atrasada ignorada entre `NORTH 8th Grade A` e `SOUTH 8th Grade A`, persistência da aba `Roster`, diálogo `Escape`/`Discard` e 0 overflow em `360px`, `1015×954` e `1366×768`.
+
+---
+
+## 2026-12-26 — Sprint 17: Recuperação de Rascunhos, Lançamento por Teclado, Conflito `409` e Publicação Deliberada (Issue #14)
+
+- **Problema resolvido**: Evoluir a aba `Grades` do **Teacher Workspace** de um formulário individual para uma grade completa da turma orientada a teclado (`Enter`, `ArrowDown`, `ArrowUp`), com rascunhos locais isolados por usuário/atribuição/avaliação, recuperação após queda ou reload, reconciliação de conflito de versão (`409` entre Web e Boletim+ Mobile) sem perda da digitação e fluxo explícito de publicação com diálogo de confirmação.
+- **Decisões arquiteturais**:
+  - **Isolamento de rascunhos (`frontend/src/domain/gradeDraftStore.js`)**: chave `edutrack_grade_draft:${userId}:${assignmentId}:${activityId}` em `localStorage`, limpa automaticamente no logout (`clearAuthSession`) e ao descartar alterações na troca de turma (`clearAssignmentDrafts`).
+  - **Estados explícitos sem desmontar a grade (`UPSERT_GRADE`)**: cada nota confirmada pelo servidor atualiza `state.grades` no reducer em memória, mantendo intactos banners de erro ou caixas de reconciliação `409` de outros alunos da mesma turma.
+  - **React 19 ESLint limpo**: uso de subcomponente `<ClassGradeGridBody key={`${userId}:${assignmentId}:${effectiveActivityId}`} />` com inicialização preguiçosa em `useState(() => ...)`, eliminando `setState` síncrono dentro de `useEffect`.
+  - **Reconciliação otimista (`409 Conflict`)**: `client.js` anexa `err.status = response.status`; ao receber `409`, a grade busca a versão atual via `GET /grades/{id}`, preserva o valor digitado pelo professor e oferece `Keep server value` ou `Save my value (vN)`.
+- **Testes executados**:
+  - `npm run lint`: 0 erros, 0 alertas.
+  - `npm test`: **25/25 aprovados** (5 novos testes em `frontend/tests/gradeDraft.test.js`).
+  - `npm run build`: build Vite limpo.
+  - **Playwright E2E em Chromium real**: **3/3 aprovados** (`sprint15-navigation.e2e.js`, `sprint16-workspace.e2e.js`, `sprint17-grading.e2e.js`, 0 `pageerror`).
+- **Conhecimentos para entrevistas técnicas**: optimistic locking end-to-end (`@Version` + `409` + reconciliação de UI), distinção entre dado provisório local e dado confirmado no servidor, prevenção de vazamento de PII em `localStorage` no logout e acessibilidade de grades de entrada por teclado.
