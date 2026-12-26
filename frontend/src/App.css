@@ -391,3 +391,24 @@ input[aria-invalid="true"] { border-color: #ac2032; background: #fff7f7; }
   border-radius: 8px;
   background: #fef2f2;
 }
+.calendar-checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+.calendar-checkbox-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #ffffff;
+  font-weight: 500;
+}
+.calendar-checkbox-item input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}

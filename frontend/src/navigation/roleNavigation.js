@@ -25,6 +25,7 @@ export function getNavigationItems(role) {
         { to: "/teachers", label: "Teachers" },
         { to: "/subjects", label: "Subjects" },
         { to: "/academic-periods", label: "Academic Periods" },
+        { to: "/calendar", label: "Calendar" },
         { to: "/gradebook", label: "Gradebook" },
         { to: "/analytics", label: "Analytics" },
         { to: "/students/search", label: "Search" },
@@ -34,6 +35,7 @@ export function getNavigationItems(role) {
       return [
         { to: "/", label: "My Classes", end: true },
         { to: "/workspace", label: "Workspace" },
+        { to: "/calendar", label: "Calendar" },
         { to: "/gradebook", label: "Gradebook" },
         { to: "/analytics", label: "Analytics" },
       ];
@@ -77,6 +79,7 @@ export function getRouteTitle(pathname, role) {
   if (pathname === "/subjects") return "Subjects";
   if (pathname === "/academic-periods") return "Academic Periods";
   if (pathname === "/workspace" || /^\/workspace\/\d+$/.test(pathname)) return "Teacher Workspace";
+  if (pathname === "/calendar") return "School Calendar & Make-Up Classes";
   if (pathname === "/gradebook") return "Gradebook & Report Cards";
   if (pathname === "/analytics") return "Learning Analytics";
   if (pathname === "/api-status") return "API Status";
