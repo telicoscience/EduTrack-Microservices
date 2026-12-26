@@ -1,8 +1,9 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 
 export default function RequireManager({ feature, children }) {
   const { user } = useAuth();
+  const location = useLocation();
 
   if (!user) {
     return (
@@ -12,7 +13,9 @@ export default function RequireManager({ feature, children }) {
           Sign in as a school manager (MANAGER) to access this feature.
         </p>
         <p style={{ marginTop: 16 }}>
-          <Link className="button" to="/login">Sign in</Link>
+          <Link className="button" to="/login" state={{ from: location.pathname }}>
+            Sign in
+          </Link>
         </p>
       </section>
     );
@@ -26,7 +29,7 @@ export default function RequireManager({ feature, children }) {
           {feature} is restricted to school managers (MANAGER). Your current role is {user.role}.
         </p>
         <p style={{ marginTop: 16 }}>
-          <Link className="button secondary" to="/">Back to Dashboard</Link>
+          <Link className="button secondary" to="/">Back to Home</Link>
         </p>
       </section>
     );
