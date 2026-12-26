@@ -1,5 +1,7 @@
 # Arquitetura - EduTrack Microservices
 
+A [ADR 0001](adr/0001-web-mobile-strategy.md) define como o EduTrack Web e o Boletim+ compartilham registros acadêmicos, permissões e controle de versões. A [matriz de responsabilidades](platform-capabilities.md) separa as funcionalidades atuais das planejadas.
+
 ## Visão geral
 
 Arquitetura de microsserviços orientada a domínio, com persistência separada por serviço e integração síncrona (HTTP) + assíncrona (RabbitMQ).

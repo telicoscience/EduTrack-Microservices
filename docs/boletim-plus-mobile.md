@@ -1,5 +1,7 @@
 # Boletim+ Mobile — IHC Prototype Validation, Architecture and Accessibility Guide (Sprint 10)
 
+See the [platform responsibilities](platform-capabilities.md) and [web/mobile grading walkthrough](user-journeys.md) for the current product direction. Existing mobile grading remains available as the web workspace evolves.
+
 > [!NOTE]
 > **Boletim+ Mobile** (`mobile/`) is the React Native + Expo companion app for **EduTrack Microservices**. It shares the exact same Spring Boot microservices, JWT authentication (`identity-service`), and server-side role/resource authorization implemented in Sprints 1–9.
 

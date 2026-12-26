@@ -10,7 +10,11 @@ The inspection covered one teacher profile. It stopped before final closure and 
 
 ## Scope and sequence
 
-Sprints 5–14 retain their current scope. Use the existing enrollment and teaching assignment model, grading policy, identity service, notification delivery and analytics. The new issues cover how teachers operate those features and the missing calendar, attendance, lesson, planning, closure and reporting workflows.
+Follow the [delivery order](platform-capabilities.md#delivery-order) and [cross-device journeys](user-journeys.md). Validate classroom setup (#36), complete #34, #33 and #35, then repeat #36. Prioritize S15–17. S14 remains AI exploration, deferred for a decision after S17. Keep the original identifiers for traceability.
+
+S15 separates manager and teacher navigation. S16 makes assigned classes the teacher home. S17 verifies web-only grading and cross-device consistency. Retain the individual report for drill-down.
+
+Use the existing enrollment and teaching assignment model, grading policy, identity service, notification delivery and analytics. The new issues cover how teachers operate those features and the missing calendar, attendance, lesson, planning, closure and reporting workflows.
 
 | Sprint | Backlog scope | Design proposals | Walkthroughs and flows | Primary finding IDs |
 | --- | --- | --- | --- | --- |
