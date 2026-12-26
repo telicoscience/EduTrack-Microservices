@@ -21,14 +21,14 @@ Current target architecture for the EduTrack ecosystem.
 # Application Preview
 
 <p align="center">
-  <img src="./screenshot/frontend-dashboard.png" width="950">
+  <img alt="EduTrack Web manager dashboard" src="./screenshot/frontend-dashboard.png" width="950">
 </p>
 
 ---
 
 # Product and User Interfaces
 
-EduTrack combines a web workspace for academic management with Boletim+, a planned mobile companion for school grade monitoring. Both clients are intended to share the same backend and academic records.
+EduTrack Web and Boletim+ Mobile share the same academic services. Managers set up classes on the web. Teachers can record grades on either client.
 
 ## EduTrack Web — current implementation
 
@@ -36,13 +36,37 @@ Managers can open **Teachers → Add Teacher** (`/teachers/new`) and verify the 
 
 The React + Vite client (`frontend/`, port `5173`) is integrated with all seven backend services (supporting optional unified `VITE_API_GATEWAY_URL`) and provides JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 7-service status monitoring (`/api-status`).
 
-[Sign in](screenshot/frontend-login.png) · [Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png) · [Gradebook](screenshot/frontend-gradebook.png) · [API Status](screenshot/frontend-api-status.png)
+Managers can create shared **Subjects** and **Academic Periods** directly from the navigation. Open **Classrooms → View Details** to enroll students and select an active teacher by name and employee code. Periods opened from a classroom retain its year and school.
 
-<p align="center">
-  <img src="screenshot/frontend-login.png" alt="EduTrack Web Sign In" width="300">
-  <img src="screenshot/frontend-gradebook.png" alt="EduTrack Web Gradebook and Report Cards" width="300">
-  <img src="screenshot/frontend-api-status.png" alt="EduTrack Web 5-Service API Status" width="300">
-</p>
+### Academic setup
+
+[![Classroom roster and teacher selection](screenshot/frontend-classroom-details.png)](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-220)
+
+| Subject directory | Academic periods |
+| --- | --- |
+| [![Subject registration](screenshot/frontend-subjects.png)](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-509) | [![Period registration and status](screenshot/frontend-periods.png)](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-594) |
+
+### Web gallery
+
+[Open all 13 editable screens in Figma](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr) · [Regenerate the browser captures](docs/academic-setup.md#refresh-the-gallery)
+
+The PNGs show the running web application with synthetic data. Figma contains editable design counterparts. The isolated status example intentionally runs five services without the gateway or notification service.
+
+| Screen | Running application | Figma |
+| --- | --- | --- |
+| Sign in | [Browser capture](screenshot/frontend-login.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-3) |
+| Dashboard | [Browser capture](screenshot/frontend-dashboard.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-62) |
+| Classrooms | [Browser capture](screenshot/frontend-classrooms.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-136) |
+| Classroom details | [Browser capture](screenshot/frontend-classroom-details.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-220) |
+| Teacher directory | [Browser capture](screenshot/frontend-teachers.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-339) |
+| Teacher registration (360 px) | [Browser capture](screenshot/frontend-teacher-form.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-445) |
+| Subjects | [Browser capture](screenshot/frontend-subjects.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-509) |
+| Academic periods | [Browser capture](screenshot/frontend-periods.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-594) |
+| Students | [Browser capture](screenshot/frontend-students.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-759) |
+| Edit student | [Browser capture](screenshot/frontend-student-edit.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-852) |
+| Teacher gradebook | [Browser capture](screenshot/frontend-gradebook.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-935) |
+| Classroom (360 px) | [Browser capture](screenshot/frontend-classroom-narrow.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1116) |
+| Service status | [Browser capture](screenshot/frontend-api-status.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1235) |
 
 See [product vision, personas and interaction journeys](docs/product-discovery.md) and [frontend/README.md](frontend/README.md) for routes and walkthroughs.
 

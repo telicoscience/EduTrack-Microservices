@@ -38,3 +38,12 @@ export const createTeacher = ({ name, employeeCode, email, specialization }) =>
       specialization: specialization?.trim() || null,
     },
   });
+
+export async function getActiveTeachers(signal) {
+  const teachers = await request(`${classroomUrl}/teachers?activeOnly=true`, { signal });
+  return teachers.filter(t => t.active).sort((a, b) =>
+    a.name.localeCompare(b.name) || a.employeeCode.localeCompare(b.employeeCode));
+}
+
+export const listSubjects = signal => request(`${classroomUrl}/subjects`, { signal });
+export const listPeriods = signal => request(`${classroomUrl}/academic-periods`, { signal });

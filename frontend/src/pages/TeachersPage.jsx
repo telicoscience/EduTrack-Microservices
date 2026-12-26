@@ -12,7 +12,7 @@ export default function TeachersPage() {
       <div className="page-header">
         <div>
           <h1>Teachers</h1>
-          <p>Use the teacher ID in Classroom Details to assign an active teacher.</p>
+          <p>Assign active teachers by name and employee code in Classroom Details.</p>
         </div>
         <div className="actions">
           <button className="button secondary" disabled={loading} onClick={refresh}>Refresh</button>

@@ -1,6 +1,6 @@
 # Classroom validation · issue #36
 
-**2026-12-26 · Baseline passed · Post-change validation pending**
+**2026-12-26 · Baseline passed** · [Updated scenario and results](academic-setup.md) · [Final retest status on #36](https://github.com/telicoscience/EduTrack-Microservices/issues/36)
 
 Application revision [8e92d09](https://github.com/telicoscience/EduTrack-Microservices/commit/8e92d0922a822adffce342502983bdd8da0e5597) after #32 and #38. [Playwright scenario](../frontend/tests/classroom36.e2e.js) · [Isolated launcher](../scripts/qa-classroom.sh) · [Issue #36](https://github.com/telicoscience/EduTrack-Microservices/issues/36).
 
@@ -47,6 +47,6 @@ Set `CHROMIUM_PATH` for a compatible installed browser. Set `QA36_SCREENSHOTS=ye
 - In this workspace the Java sources were compiled with Eclipse ECJ 3.41.0 for Java 21 and Maven Central dependencies. The launcher was syntax checked and its runtime portion exercised with those prebuilt classes. The Maven wrapper preparation step above was not run locally. The separate repository CI does not run this browser scenario.
 - No PostgreSQL, mobile hardware, gateway, RabbitMQ, cross-browser or screen-reader coverage is claimed. This is a targeted role check, not a comprehensive authorization audit.
 
-## Required retest
+## Original retest plan
 
 After #34, #33 and #35, replace the teacher fixture and numeric selector with manager registration and namesake selection. Move subject and period steps to the dedicated pages. Preserve the authorization, capacity, cancellation, error and grade assertions. Record the new SHA, repeat both viewports, attach fresh evidence and link reproducible defects in #36 before closure.

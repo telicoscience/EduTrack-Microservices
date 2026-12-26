@@ -5,9 +5,9 @@
 1. Sign in as a manager and open **Teachers → Add Teacher**.
 2. Enter full name (150 characters maximum), employee code (32), email (160) and optional specialization (120). The first three fields are required.
 3. Select **Save Teacher**. The directory confirms registration and shows the teacher ID. Refresh to verify persistence. If a code or email is already used, correct that field and retry. Cancel returns to the directory.
-4. In **Classrooms → View Details**, select the subject and period and enter the new teacher ID to assign the teacher. The name picker is tracked separately in #33.
+4. In **Classrooms → View Details**, select the subject, period and active teacher by name. Use the employee code to distinguish namesakes. [Current screens and checks](academic-setup.md)
 
-[Form at 360 px](evidence/34/form.png) · [Directory at 1366 px](evidence/34/directory.png)
+Historical #34 evidence · [Form at 360 px](evidence/34/form.png) · [Directory at 1366 px](evidence/34/directory.png)
 
 ## Boundaries
 

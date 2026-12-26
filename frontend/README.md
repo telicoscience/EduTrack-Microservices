@@ -35,7 +35,10 @@ VITE_GRADE_API_URL=http://localhost:8084
 | `/`, `/api-status` | View dashboard counts and check health/status across all 5 microservices |
 | `/students`, `/students/search`, `/students/:id` | List, delete, search and inspect students (role-scoped + LGPD CPF projection) |
 | `/students/new`, `/students/:id/edit` | Create or edit a student (`MANAGER` only) |
-| `/classrooms` | List, edit or delete classrooms |
+| `/classrooms` | List classrooms. Manager actions include details, edit and deletion |
+| `/classrooms/:id` | Enrollment and teacher assignments by name and code (manager) |
+| `/teachers`, `/teachers/new` | Teacher directory and registration (manager) |
+| `/subjects`, `/academic-periods` | List and create records, optionally with classroomId context (manager) |
 | `/classrooms/new`, `/classrooms/:id/edit` | Create or edit a classroom (`MANAGER` only) |
 | `/gradebook` | Record grades, view report cards and inspect actor-attributed grade audit history |
 

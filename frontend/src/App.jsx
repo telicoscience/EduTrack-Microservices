@@ -14,6 +14,7 @@ import ApiStatusPage from "./pages/ApiStatusPage";
 import ClassroomsPage from "./pages/ClassroomsPage";
 import ClassroomDetailsPage from "./pages/ClassroomDetailsPage";
 import ClassroomFormPage from "./pages/ClassroomFormPage";
+import AcademicCatalogPage from "./pages/AcademicCatalogPage";
 import TeachersPage from "./pages/TeachersPage";
 import CreateTeacherPage from "./pages/CreateTeacherPage";
 import GradebookPage from "./pages/GradebookPage";
@@ -42,6 +43,8 @@ export default function App() {
             <Route path="/classrooms/:id" element={<RequireManager feature="Classroom Details"><ClassroomDetailsPage /></RequireManager>} />
             <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
 
+            <Route path="/subjects" element={<RequireManager feature="Subjects"><AcademicCatalogPage key="subjects" /></RequireManager>} />
+            <Route path="/academic-periods" element={<RequireManager feature="Academic Periods"><AcademicCatalogPage key="periods" periods /></RequireManager>} />
             <Route path="/teachers" element={<RequireManager feature="Teachers"><TeachersPage /></RequireManager>} />
             <Route path="/teachers/new" element={<RequireManager feature="Add Teacher"><CreateTeacherPage /></RequireManager>} />
 

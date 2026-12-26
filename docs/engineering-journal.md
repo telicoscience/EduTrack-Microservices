@@ -618,3 +618,9 @@ A execução usou cinco serviços Spring Boot e bancos H2 descartáveis. O [rela
 O gestor passou a cadastrar professores em Teachers → Add Teacher. O diretório mostra o código funcional e o ID necessário à atribuição atual. A seleção por nome permanece na #33. O formulário envia somente campos acadêmicos e preserva os valores quando a API recusa uma duplicidade.
 
 A validação no Chromium confirmou a atribuição após recarregar, as duas respostas 409 e o bloqueio dos demais perfis. O [roteiro e as capturas](teacher-registration.md) documentam o teste com cinco serviços e H2. A #36 continua aberta para a revisão após #33 e #35.
+
+## 2026-12-26 — Atribuições por nome e cadastros independentes (#33 e #35)
+
+O gestor distingue homônimos pelo código funcional. O navegador envia o ID do professor selecionado ao contrato existente. Disciplinas e períodos ganharam páginas próprias. Ao abrir um período pela turma, a escola e o ano ficam preenchidos e protegidos contra alteração acidental.
+
+O [roteiro de validação](academic-setup.md) inclui os resultados de duas atribuições com homônimos e os casos de erro. A galeria do README usa capturas de navegador com dados sintéticos e aponta para os quadros editáveis do [EduTrack Web no Figma](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr).

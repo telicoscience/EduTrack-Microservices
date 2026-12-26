@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTeacher, getTeachers, enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
+import { createTeacher, getTeachers, getActiveTeachers, enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities } from "../src/api/ActivitiesApi.js";
@@ -162,4 +162,14 @@ test("teacher registration submits only academic fields and reads the directory"
   });
   await getTeachers();
   assert.equal(fetch.mock.calls[1].arguments[0], url);
+});
+
+test("teacher choices exclude inactive records and order namesakes by code", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([
+    { name: "Lee", employeeCode: "B", active: true },
+    { name: "Lee", employeeCode: "A", active: true },
+    { name: "Lee", employeeCode: "C", active: false },
+  ]));
+  assert.deepEqual((await getActiveTeachers()).map(item => item.employeeCode), ["A", "B"]);
+  assert.match(fetch.mock.calls[0].arguments[0], /teachers\?activeOnly=true$/);
 });
