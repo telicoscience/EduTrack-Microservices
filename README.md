@@ -4,6 +4,10 @@ EduTrack is an educational management and academic progress platform built with 
 
 ## Product vision
 
+**EduTrack Web** is the full workspace for managers and teachers. **Boletim+** supports quick classroom tasks and personal progress. The next web milestone is to let teachers start from an assigned class and complete grading on the web. Today the web gradebook starts with an individual student.
+
+[Product direction](docs/product-vision.md) · [Role matrix and delivery order](docs/platform-capabilities.md) · [Acceptance journeys](docs/user-journeys.md) · [ADR 0001](docs/adr/0001-web-mobile-strategy.md)
+
 Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement, supporting either direct local ports or unified routing via `api-gateway` (`:8080/api`). Local development uses synthetic data over HTTP, while HTTPS/TLS termination is provided via `deploy/nginx/edutrack-https.conf` (`docker-compose.full.yml --profile https`).
 
 ---
@@ -163,8 +167,8 @@ The main goal is to build an incremental application that can be clearly explain
 
 ## Planned
 
-- AI Exploration with privacy & human oversight (Sprint 14)
-- Accessible Teacher Workflows (Sprints 15–23)
+- Academic setup and teacher workflows (S15–17), followed by school operations (S18–23)
+- AI exploration (S14) deferred for review after S17
 
 ---
 
@@ -851,9 +855,13 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 - [x] Descriptive performance indicators and progress trends (`grade-service` `/analytics/overview`, `/analytics/students/{studentId}/trends` — mean, median, min/max, policy bands, period deltas `IMPROVING`/`STABLE`/`DECLINING`/`BASELINE`, strict null vs `0.00` separation)
 - [x] Authorized dashboards and data quality checks (`/analytics/data-quality`, RBAC/ownership isolation for `MANAGER`/`TEACHER`/`STUDENT`/`GUARDIAN`, EduTrack Web `/analytics` dashboard and `/api/analytics/**` gateway route) ([learning-analytics.md](docs/learning-analytics.md))
 
+## Delivery priorities after Sprint 13
+
+Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-Microservices/issues/36), then teacher registration (#34), selection by name (#33) and independent subjects and periods (#35). Repeat #36 after the changes. Deliver S15 → S16 → S17 before reviewing AI. Sprint numbers remain stable. See [delivery order and evidence](docs/platform-capabilities.md#delivery-order).
+
 ## Sprint 14 - AI Exploration
 
-- [ ] Evaluate educational use cases, privacy and human oversight before implementation
+- [ ] [Deferred until the S17 review](https://github.com/telicoscience/EduTrack-Microservices/issues/11). Record whether to explore or defer based on educational need, privacy, human oversight and evaluation criteria. Continue with S18 if deferred.
 
 ## Sprints 15–23 - Teacher workflows and accessibility
 

@@ -1,6 +1,8 @@
 # EduTrack and Boletim+ product discovery
 
-## Product vision
+This document preserves the Sprint 5 discovery context. See the [accepted product vision](product-vision.md) and [current acceptance journeys](user-journeys.md) for delivery decisions.
+
+## Original product hypothesis
 
 A teacher records an assessment once. The student can see the published result, a guardian can follow the right dependent and a school manager can check whether the class has received its results. EduTrack Web supports school administration and bulk entry. Boletim+ is the planned mobile companion for quick updates and personal progress.
 
@@ -17,7 +19,7 @@ These are design hypotheses for usability sessions. The [Boletim+ prototype](htt
 | Guardian | Check two dependents who attend the same school. | Select a linked dependent, inspect the report, switch dependents and reopen a subject. | Does the guardian notice the active name, and does switching clear the previous report? |
 | School manager | Find missing grade submissions before a deadline. | Filter authorized classes by period and subject, review publication counts and open a pending assignment. | Can the manager distinguish a missing submission from a low score without opening individual records? |
 
-## Walkthrough available now
+## Sprint 5 walkthrough
 
 1. Open **Classrooms**, add a demo class, then change its capacity. Refresh to verify the value.
 2. Open **Students**, register a fictional student and leave the average blank. Search for part of the name, open the details and edit the average to zero.
@@ -28,4 +30,4 @@ These are design hypotheses for usability sessions. The [Boletim+ prototype](htt
 
 Use fictional records and include duplicate names, slow connections and an interrupted save. Ask each participant to complete a role-specific task without hints. Record completion, misdirected actions, recovery steps and the participant's interpretation of the final screen. Repeat with keyboard navigation and a narrow viewport. No user study results are claimed here.
 
-Before using real records, enforce access on the server for the assigned teacher, the student, linked guardians and managers within their school. Keep grade edits auditable. The prototype simulates login and offline sync. Neither is active in the web client.
+Before using real records, enforce access on the server for the assigned teacher, the student, linked guardians and managers within their school. Keep grade edits auditable. The prototype simulates login and offline sync. The prototype is historical. See [identity and access](identity-and-access.md) for implemented authentication. Offline synchronization is not guaranteed.
