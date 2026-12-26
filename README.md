@@ -887,7 +887,7 @@ Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-
 
 ## Sprint 14 - AI Exploration
 
-- [ ] [Deferred until the S17 review](https://github.com/telicoscience/EduTrack-Microservices/issues/11). Record whether to explore or defer based on educational need, privacy, human oversight and evaluation criteria. Continue with S18 if deferred.
+- [x] [Post-S17 AI Exploration Review — Deferred](https://github.com/telicoscience/EduTrack-Microservices/issues/11) ([ADR 0002](docs/adr/0002-ai-exploration-decision.md) · [evaluation report](docs/sprint-14-ai-exploration.md)). Recorded explicit **DEFER** decision grounded in educational need, LGPD minors privacy, human oversight and evaluation criteria; continuing directly with Sprint 18.
 
 ## Sprints 15–23 - Teacher workflows and accessibility
 

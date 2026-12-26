@@ -682,3 +682,12 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - `npm run build`: build Vite limpo.
   - **Playwright E2E em Chromium real**: **3/3 aprovados** (`sprint15-navigation.e2e.js`, `sprint16-workspace.e2e.js`, `sprint17-grading.e2e.js`, 0 `pageerror`).
 - **Conhecimentos para entrevistas técnicas**: optimistic locking end-to-end (`@Version` + `409` + reconciliação de UI), distinção entre dado provisório local e dado confirmado no servidor, prevenção de vazamento de PII em `localStorage` no logout e acessibilidade de grades de entrada por teclado.
+
+---
+
+## 2026-12-26 — Sprint 14 Review: Exploração de IA e Decisão de Adiamento (Issue #11 / ADR 0002)
+
+- **Problema resolvido**: Executar o gate de governança pós-Sprint 17 previsto em `docs/platform-capabilities.md` para decidir, com critérios objetivos, se funcionalidades de IA deveriam entrar em implementação agora ou permanecer adiadas.
+- **Decisão arquitetural ([ADR 0002](adr/0002-ai-exploration-decision.md))**: **DEFER** (adiamento explícito de código de IA até após a Sprint 23). Os indicadores descritivos de notas já são 100% determinísticos e auditáveis (Sprint 13), enquanto fluxos operacionais críticos (calendário letivo, frequência diária, diário de aulas, planos BNCC e fechamento de bimestre — Sprints 18–23) ainda não existem. Além disso, dados de menores exigem proteção estrita sob a LGPD (Art. 14), proibindo envio de PII a provedores externos de inferência e exigindo supervisão humana obrigatória.
+- **Entregáveis**: `docs/adr/0002-ai-exploration-decision.md`, `docs/sprint-14-ai-exploration.md` e atualização do roadmap no `README.md`. Nenhum código de IA foi introduzido.
+- **Conhecimentos para entrevistas técnicas**: governança de IA responsável em EdTech, LGPD para menores, princípio "determinístico antes de probabilístico", e uso de ADRs para registrar decisões conscientes de *não construir* (*explicit non-goals*).
