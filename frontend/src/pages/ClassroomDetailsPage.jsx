@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { getClassroomById } from "../api/ClassroomsApi";
 import { getStudents } from "../api/StudentsApi";
 import {
-  assign, createPeriod, createSubject, enroll, getAssignments, getPeriods, getRoster, getSubjects, withdraw,
+  assign, createPeriod, createSubject, enroll, getActiveTeachers, getAssignments, getPeriods, getRoster, getSubjects, withdraw,
 } from "../api/AcademicApi";
 import useResource from "../hooks/useResource";
 
@@ -108,6 +108,7 @@ function Roster({ classroom, periodId }) {
 
 function TeachingAssignments({ classroom }) {
   const { id, schoolYear } = classroom;
+  const teachers = useResource(getActiveTeachers);
   const subjects = useResource(getSubjects);
   const periods = useResource(getPeriods, schoolYear);
   const [periodId, setPeriodId] = useState("");
@@ -115,8 +116,7 @@ function TeachingAssignments({ classroom }) {
     (!p.schoolCode || !classroom.schoolCode || p.schoolCode === classroom.schoolCode));
   const assignments = useResource(getAssignments, id);
   const error = subjects.error || periods.error || assignments.error;
-  const subjectName = key => subjects.data?.find(s => s.id === key)?.name;
-  const periodName = key => periods.data?.find(p => p.id === key)?.name;
+
 
   return (
     <section className="academic-block">
@@ -129,8 +129,18 @@ function TeachingAssignments({ classroom }) {
       {periodId && <Roster key={periodId} classroom={classroom} periodId={periodId} />}
       <h2>Teaching assignments</h2>
       {error && <p className="error" role="alert">{error}</p>}
+      {teachers.loading && <p role="status">Loading teachers…</p>}
+      {teachers.error && (
+        <div className="load-error">
+          <p role="alert">{teachers.error}</p>
+          <button className="button secondary" onClick={teachers.refresh}>Retry teachers</button>
+        </div>
+      )}
+      {teachers.data?.length === 0 && (
+        <p>No active teachers. <Link to="/teachers/new">Add Teacher</Link></p>
+      )}
       <AcademicForm action="Assign teacher" refresh={assignments.refresh}
-        disabled={!subjects.data?.length || !openPeriods.length}
+        disabled={!teachers.data?.length || !subjects.data?.length || !openPeriods.length}
         save={values => assign(id, {
           teacherId: Number(values.teacherId), subjectId: Number(values.subjectId), academicPeriodId: Number(values.periodId),
         })}>
@@ -146,14 +156,21 @@ function TeachingAssignments({ classroom }) {
             {openPeriods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label>Teacher ID<input name="teacherId" type="number" min="1" max="9007199254740991" required /></label>
+        <label>Teacher
+          <select name="teacherId" defaultValue="" required>
+            <option value="">Select teacher</option>
+            {teachers.data?.map(t => (
+              <option key={t.id} value={t.id}>{t.name} · {t.employeeCode}</option>
+            ))}
+          </select>
+        </label>
       </AcademicForm>
       {assignments.data?.length === 0 && <p>No teachers assigned.</p>}
       {assignments.data?.map(row => (
         <div className="academic-row" key={row.id}>
-          <strong>{subjectName(row.subjectId) ?? "…"}</strong>
-          <span>{periodName(row.academicPeriodId) ?? "…"}</span>
-          <span>Teacher #{row.teacherId}</span>
+          <strong>{row.subjectName}</strong>
+          <span>{row.academicPeriodName}</span>
+          <span>{row.teacherName} · {row.teacherEmployeeCode}</span>
         </div>
       ))}
       <details>

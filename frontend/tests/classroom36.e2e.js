@@ -61,6 +61,8 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   const details = page.getByRole("link", { name: "View Details" });
   await details.click();
   await visible("No teachers assigned.");
+  await page.getByText("No active teachers.", { exact: false }).waitFor();
+  assert.ok(await button("Assign teacher").isDisabled());
   await page.locator(".back-link").focus();
   await page.keyboard.press("Tab");
   const period = page.getByLabel("Enrollment period");
@@ -95,14 +97,34 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   const { user } = await api(null, 8085, "/auth/login",
     { email: "teacher@edutrack.local", password: "Teacher123!" }, 200);
   const { id: teacherId } = await api(manager, 8082, "/teachers", {
-    employeeCode: "QA36-T", name: "Test Teacher", email: user.email, identityUserId: String(user.id),
+    employeeCode: "QA36-T", name: "Synthetic Lee", email: user.email, identityUserId: String(user.id),
   });
+  await api(manager, 8082, "/teachers", {
+    employeeCode: "QA33-OFF", name: "Inactive", email: "off@example.org", active: false,
+  });
+  const directory = "http://localhost:8082/teachers?activeOnly=true";
+  let resume;
+  const hold = new Promise(resolve => { resume = resolve; });
+  await page.route(directory, async route => {
+    await hold;
+    await route.abort();
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await visible("Loading teachers…");
+  assert.ok(await button("Assign teacher").isDisabled());
+  resume();
+  await button("Retry teachers").waitFor();
+  assert.ok(await button("Assign teacher").isDisabled());
+  await page.unroute(directory);
+  await button("Retry teachers").click();
   await input("subjectId").selectOption(String(subjectId));
   await input("periodId").selectOption(String(academicPeriodId));
-  await input("teacherId").fill(String(teacherId));
+  assert.equal(await input("teacherId").locator("option").count(), 2);
+  assert.ok(await input("teacherId").evaluate(el => el.validity.valueMissing));
+  await input("teacherId").selectOption({ label: "Synthetic Lee · QA36-T" });
   const assignment = await submit("Assign teacher", "/teaching-assignments");
   await page.reload();
-  await visible("Teacher #" + teacherId);
+  await page.locator(".academic-row").getByText("Synthetic Lee · QA36-T").waitFor();
   assert.equal(assignment.teacherId, teacherId);
   await visible("Mathematics");
   await period.selectOption(String(academicPeriodId));
@@ -171,11 +193,13 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   await page.goto(url);
   await input("subjectId").selectOption(String(science.id));
   await input("periodId").selectOption(String(academicPeriodId));
-  await input("teacherId").fill(String(registered.id));
+  await input("teacherId").selectOption({ label: "Synthetic Lee · QA34-T" });
+  assert.equal(await input("teacherId").locator("option").count(), 3);
   const second = await submit("Assign teacher", "/teaching-assignments");
   assert.equal(second.teacherId, registered.id);
   await page.reload();
-  await visible("Teacher #" + registered.id);
+  await page.locator(".academic-row").filter({ hasText: "Science" })
+    .getByText("Synthetic Lee · QA34-T").waitFor();
 
   // Hold only the classroom GET to inspect loading, then simulate a service outage.
   let release;
@@ -221,6 +245,8 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
       await button("Sign out").click();
       continue;
     }
+    const mine = await api(token, 8082, "/teachers/me/assignments");
+    assert.deepEqual(mine.map(row => row.id), [assignment.id]);
     const activity = await api(token, 8083, "/activities", {
       ...context, subjectId, teachingAssignmentId: assignment.id, title: "QA36 exam",
       type: "EXAM", status: "PUBLISHED", maxScore: 10, dueDate: "2026-03-01",
