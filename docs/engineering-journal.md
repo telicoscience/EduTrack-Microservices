@@ -612,3 +612,9 @@ Disponibilizar indicadores descritivos de desempenho, tendências de evolução 
 Na revisão 8e92d09, o gestor matriculou um estudante, atribuiu um professor e cancelou a matrícula sem apagar o histórico. O professor acessou o Gradebook pelo menu e pela rota direta. A nota 8 permaneceu como rascunho após recarregar a página.
 
 A execução usou cinco serviços Spring Boot e bancos H2 descartáveis. O [relatório com capturas e roteiro de reprodução](qa-classroom-36.md) registra o escopo e os limites. A issue permanece aberta para repetir o fluxo após #34, #33 e #35.
+
+## 2026-12-26 — Cadastro acadêmico de professores (#34)
+
+O gestor passou a cadastrar professores em Teachers → Add Teacher. O diretório mostra o código funcional e o ID necessário à atribuição atual. A seleção por nome permanece na #33. O formulário envia somente campos acadêmicos e preserva os valores quando a API recusa uma duplicidade.
+
+A validação no Chromium confirmou a atribuição após recarregar, as duas respostas 409 e o bloqueio dos demais perfis. O [roteiro e as capturas](teacher-registration.md) documentam o teste com cinco serviços e H2. A #36 continua aberta para a revisão após #33 e #35.
