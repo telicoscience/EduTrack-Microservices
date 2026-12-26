@@ -2,6 +2,17 @@ import { request, gradeUrl } from "./client.js";
 
 export const getGrades = (signal) => request(`${gradeUrl}/grades`, { signal });
 
+export const getGradesFiltered = (filters = {}, signal) => {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== "") {
+      params.set(key, String(value));
+    }
+  });
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return request(`${gradeUrl}/grades${query}`, { signal });
+};
+
 export const getGradingPolicies = (signal) =>
   request(`${gradeUrl}/grading-policies?activeOnly=true`, { signal });
 

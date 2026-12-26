@@ -21,6 +21,7 @@ import AcademicCatalogPage from "./pages/AcademicCatalogPage";
 import TeachersPage from "./pages/TeachersPage";
 import CreateTeacherPage from "./pages/CreateTeacherPage";
 import GradebookPage from "./pages/GradebookPage";
+import TeacherWorkspacePage from "./pages/TeacherWorkspacePage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import LoginPage from "./pages/LoginPage";
 
@@ -61,6 +62,8 @@ function AppShell() {
           <Route path="/teachers" element={<RequireManager feature="Teachers"><TeachersPage /></RequireManager>} />
           <Route path="/teachers/new" element={<RequireManager feature="Add Teacher"><CreateTeacherPage /></RequireManager>} />
 
+          <Route path="/workspace" element={<TeacherWorkspacePage />} />
+          <Route path="/workspace/:assignmentId" element={<TeacherWorkspacePage />} />
           <Route path="/gradebook" element={<GradebookPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/api-status" element={<ApiStatusPage />} />
