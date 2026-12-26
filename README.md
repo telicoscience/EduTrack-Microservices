@@ -260,7 +260,7 @@ The project currently includes:
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
 - OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
-- 156 backend tests, 17 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + Sprint 15 keyboard/accessibility navigation)
+- 156 backend tests, 20 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + Sprint 15 navigation + Sprint 16 teacher workspace)
 
 ---
 
@@ -894,7 +894,7 @@ Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-
 [Teacher experience guidelines, evidence and acceptance checks](docs/teacher-ux-roadmap.md)
 
 - [x] [Sprint 15 — Accessible Web Navigation and Sign-In](https://github.com/telicoscience/EduTrack-Microservices/issues/12) ([validation evidence](docs/sprint-15-navigation.md))
-- [ ] [Sprint 16 — Teacher Workspace and Class Switching](https://github.com/telicoscience/EduTrack-Microservices/issues/13)
+- [x] [Sprint 16 — Teacher Workspace and Class Switching](https://github.com/telicoscience/EduTrack-Microservices/issues/13) ([validation evidence](docs/sprint-16-teacher-workspace.md))
 - [ ] [Sprint 17 — Draft Recovery and Keyboard Grade Entry](https://github.com/telicoscience/EduTrack-Microservices/issues/14)
 - [ ] [Sprint 18 — School Calendar and Batch Make-Up Classes](https://github.com/telicoscience/EduTrack-Microservices/issues/15)
 - [ ] [Sprint 19 — Daily Attendance and Term Grid](https://github.com/telicoscience/EduTrack-Microservices/issues/16)

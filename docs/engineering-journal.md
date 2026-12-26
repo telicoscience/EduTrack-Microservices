@@ -647,3 +647,21 @@ Separar a navegação principal do EduTrack Web por papel (`MANAGER`, `TEACHER`,
 - `d9ec460` — `feat(web): implement role-based accessible navigation, skip link and landmarks`
 - `6fa0af3` — `feat(web): upgrade accessible Sign-In and role-specific home workspaces`
 - `48a1d94` — `test(web): add Sprint 15 navigation unit tests and Playwright keyboard E2E`
+
+---
+
+# 2026-12-26 — Sprint 16 — Teacher Workspace and Class Switching (#13)
+
+## Problema resolvido
+Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) permitindo que professores alternem entre turmas atribuídas semelhantes (ex.: `8º A` em escolas diferentes ou duas disciplinas na mesma turma) em um único passo (**Flow F05**), mantendo o módulo aberto, limpando linhas antigas sincronamente, ignorando respostas HTTP atrasadas e protegendo edições não salvas com diálogo acessível.
+
+## Conceitos técnicos empregados
+- **Higiene de estado em troca de contexto (`frontend/src/domain/teacherWorkspaceState.js`)**: reducer puro com `requestToken` monotônico + `AbortController`, limpeza síncrona de `roster`, `activities`, `grades` e `analytics` no `REQUEST_SWITCH_CLASS` e preservação do `activeModule` (`grades`, `roster`, `activities`, `analytics`).
+- **Desambiguação de contexto (`formatAssignmentContext`)**: rótulo completo `School · Grade Class (Shift, Year) — Subject (Code) · Period (Code)` exibido no seletor e na barra de contexto persistente.
+- **Guarda de alterações não salvas (`isDirty` + diálogo acessível)**: diálogo `role="dialog"` (`aria-modal="true"`) focando **Stay and keep editing**, cancelando com `Escape` (retornando foco ao seletor) e limpando explicitamente em **Discard edits and switch class** + proteção `beforeunload`.
+- **Abas acessíveis por teclado (`role="tablist"` / `ArrowLeft` / `ArrowRight`)** e drill-down contextual para `/gradebook?classroomId=&subjectId=&academicPeriodId=&assignmentId=`.
+
+## Testes executados e resultados
+- `frontend`: `npm run lint` (0 erros), `npm test` (**20/20 aprovados**: `api.test.js` 14 + `navigation.test.js` 3 + `workspace.test.js` 3), `npm run build` (`318.40 kB`).
+- `mobile`: `npm test` (**11/11 aprovados**).
+- **Playwright E2E em Chromium real**: **2/2 aprovados** (`sprint15-navigation.e2e.js` + `sprint16-workspace.e2e.js`, 0 `pageerror`), validando resposta atrasada ignorada entre `NORTH 8th Grade A` e `SOUTH 8th Grade A`, persistência da aba `Roster`, diálogo `Escape`/`Discard` e 0 overflow em `360px`, `1015×954` e `1366×768`.
