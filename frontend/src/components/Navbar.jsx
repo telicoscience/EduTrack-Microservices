@@ -18,6 +18,7 @@ export default function Navbar() {
         <NavLink to="/">Dashboard</NavLink>
         <NavLink to="/students" end>Students</NavLink>
         <NavLink to="/classrooms">Classrooms</NavLink>
+        {isManager && <NavLink to="/teachers">Teachers</NavLink>}
         <NavLink to="/gradebook">Gradebook</NavLink>
         <NavLink to="/analytics">Analytics</NavLink>
         {isManager && <NavLink to="/students/new">Create Student</NavLink>}
