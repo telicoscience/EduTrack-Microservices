@@ -606,3 +606,9 @@ Disponibilizar indicadores descritivos de desempenho, tendências de evolução 
 ## Conhecimentos relevantes para entrevistas técnicas
 - Por que distinguir `null` (dado ausente) de `0.00` (nota zero real) é crítico em sistemas educacionais e pipelines analíticos.
 - Como projetar endpoints analíticos respeitando **RBAC + autorização em nível de recurso (BOLA/IDOR defense)** para que relatórios agregados nunca vazem dados de turmas ou estudantes não autorizados.
+
+## 2026-12-26 — Validação inicial da turma e do lançamento de notas (#36)
+
+Na revisão 8e92d09, o gestor matriculou um estudante, atribuiu um professor e cancelou a matrícula sem apagar o histórico. O professor acessou o Gradebook pelo menu e pela rota direta. A nota 8 permaneceu como rascunho após recarregar a página.
+
+A execução usou cinco serviços Spring Boot e bancos H2 descartáveis. O [relatório com capturas e roteiro de reprodução](qa-classroom-36.md) registra o escopo e os limites. A issue permanece aberta para repetir o fluxo após #34, #33 e #35.
