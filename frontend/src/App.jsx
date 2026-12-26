@@ -1,9 +1,12 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import "./App.css";
 
 import { AuthProvider } from "./context/AuthContext";
+import { useAuth } from "./context/useAuth";
 import Navbar from "./components/Navbar";
 import RequireManager from "./components/RequireManager";
+import { getRouteTitle } from "./navigation/roleNavigation";
 
 import Dashboard from "./pages/Dashboard";
 import StudentsPage from "./pages/StudentsPage";
@@ -21,38 +24,64 @@ import GradebookPage from "./pages/GradebookPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import LoginPage from "./pages/LoginPage";
 
+function AppShell() {
+  const { pathname } = useLocation();
+  const { user } = useAuth();
+  const routeTitle = getRouteTitle(pathname, user?.role);
+
+  useEffect(() => {
+    document.title = `${routeTitle} — EduTrack`;
+  }, [routeTitle]);
+
+  return (
+    <>
+      <Navbar />
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {routeTitle}
+      </div>
+
+      <main id="main-content" tabIndex={-1}>
+        <Routes>
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/login" element={<LoginPage />} />
+
+          <Route path="/students" element={<StudentsPage />} />
+          <Route path="/students/new" element={<RequireManager feature="Create Student"><StudentFormPage /></RequireManager>} />
+          <Route path="/students/search" element={<RequireManager feature="Search Students"><SearchStudentsPage /></RequireManager>} />
+          <Route path="/students/:id" element={<StudentDetailsPage />} />
+          <Route path="/students/:id/edit" element={<RequireManager feature="Edit Student"><StudentFormPage /></RequireManager>} />
+
+          <Route path="/classrooms" element={<ClassroomsPage />} />
+          <Route path="/classrooms/new" element={<RequireManager feature="Create Classroom"><ClassroomFormPage /></RequireManager>} />
+          <Route path="/classrooms/:id" element={<RequireManager feature="Classroom Details"><ClassroomDetailsPage /></RequireManager>} />
+          <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
+
+          <Route path="/subjects" element={<RequireManager feature="Subjects"><AcademicCatalogPage key="subjects" /></RequireManager>} />
+          <Route path="/academic-periods" element={<RequireManager feature="Academic Periods"><AcademicCatalogPage key="periods" periods /></RequireManager>} />
+          <Route path="/teachers" element={<RequireManager feature="Teachers"><TeachersPage /></RequireManager>} />
+          <Route path="/teachers/new" element={<RequireManager feature="Add Teacher"><CreateTeacherPage /></RequireManager>} />
+
+          <Route path="/gradebook" element={<GradebookPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/api-status" element={<ApiStatusPage />} />
+        </Routes>
+      </main>
+
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <span>EduTrack Academic Platform · Synthetic development data only</span>
+          <Link to="/api-status">Operations: API Status</Link>
+        </div>
+      </footer>
+    </>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Navbar />
-
-        <main>
-          <Routes>
-            <Route path="/" element={<Dashboard />} />
-            <Route path="/login" element={<LoginPage />} />
-
-            <Route path="/students" element={<StudentsPage />} />
-            <Route path="/students/new" element={<RequireManager feature="Create Student"><StudentFormPage /></RequireManager>} />
-            <Route path="/students/search" element={<RequireManager feature="Search Students"><SearchStudentsPage /></RequireManager>} />
-            <Route path="/students/:id" element={<StudentDetailsPage />} />
-            <Route path="/students/:id/edit" element={<RequireManager feature="Edit Student"><StudentFormPage /></RequireManager>} />
-
-            <Route path="/classrooms" element={<ClassroomsPage />} />
-            <Route path="/classrooms/new" element={<RequireManager feature="Create Classroom"><ClassroomFormPage /></RequireManager>} />
-            <Route path="/classrooms/:id" element={<RequireManager feature="Classroom Details"><ClassroomDetailsPage /></RequireManager>} />
-            <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
-
-            <Route path="/subjects" element={<RequireManager feature="Subjects"><AcademicCatalogPage key="subjects" /></RequireManager>} />
-            <Route path="/academic-periods" element={<RequireManager feature="Academic Periods"><AcademicCatalogPage key="periods" periods /></RequireManager>} />
-            <Route path="/teachers" element={<RequireManager feature="Teachers"><TeachersPage /></RequireManager>} />
-            <Route path="/teachers/new" element={<RequireManager feature="Add Teacher"><CreateTeacherPage /></RequireManager>} />
-
-            <Route path="/gradebook" element={<GradebookPage />} />
-            <Route path="/analytics" element={<AnalyticsPage />} />
-            <Route path="/api-status" element={<ApiStatusPage />} />
-          </Routes>
-        </main>
+        <AppShell />
       </BrowserRouter>
     </AuthProvider>
   );
