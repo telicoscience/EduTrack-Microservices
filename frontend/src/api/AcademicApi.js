@@ -44,3 +44,6 @@ export async function getActiveTeachers(signal) {
   return teachers.filter(t => t.active).sort((a, b) =>
     a.name.localeCompare(b.name) || a.employeeCode.localeCompare(b.employeeCode));
 }
+
+export const listSubjects = signal => request(`${classroomUrl}/subjects`, { signal });
+export const listPeriods = signal => request(`${classroomUrl}/academic-periods`, { signal });

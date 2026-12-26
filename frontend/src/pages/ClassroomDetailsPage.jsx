@@ -3,45 +3,11 @@ import { Link, useParams } from "react-router-dom";
 import { getClassroomById } from "../api/ClassroomsApi";
 import { getStudents } from "../api/StudentsApi";
 import {
-  assign, createPeriod, createSubject, enroll, getActiveTeachers, getAssignments, getPeriods, getRoster, getSubjects, withdraw,
+  assign, enroll, getActiveTeachers, getAssignments, getPeriods, getRoster, getSubjects, withdraw,
 } from "../api/AcademicApi";
 import useResource from "../hooks/useResource";
 
-function AcademicForm({ action, save, refresh, disabled, children }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [message, setMessage] = useState("");
-
-  async function submit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
-    setBusy(true);
-    setError("");
-    setMessage("");
-    try {
-      await save(values);
-      form.reset();
-      setMessage("Saved.");
-      refresh();
-    } catch (error) {
-      setError(error.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} onChange={() => setMessage("")}>
-      <fieldset className="academic-fields" disabled={busy || disabled}>
-        {children}
-        <button className="button">{busy ? "Saving…" : action}</button>
-      </fieldset>
-      {message && <p className="success" role="status">{message}</p>}
-      {error && <p className="error" role="alert">{error}</p>}
-    </form>
-  );
-}
+import AcademicForm from "../components/AcademicForm";
 
 function Roster({ classroom, periodId }) {
   const { id, capacity } = classroom;
@@ -113,7 +79,7 @@ function TeachingAssignments({ classroom }) {
   const periods = useResource(getPeriods, schoolYear);
   const [periodId, setPeriodId] = useState("");
   const openPeriods = (periods.data ?? []).filter(p => p.status !== "CLOSED" &&
-    (!p.schoolCode || !classroom.schoolCode || p.schoolCode === classroom.schoolCode));
+    (!p.schoolCode || p.schoolCode === classroom.schoolCode));
   const assignments = useResource(getAssignments, id);
   const error = subjects.error || periods.error || assignments.error;
 
@@ -126,6 +92,7 @@ function TeachingAssignments({ classroom }) {
           {openPeriods.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
         </select>
       </label>
+      {periods.data && !openPeriods.length && <p>No open periods for this classroom.</p>}
       {periodId && <Roster key={periodId} classroom={classroom} periodId={periodId} />}
       <h2>Teaching assignments</h2>
       {error && <p className="error" role="alert">{error}</p>}
@@ -173,23 +140,10 @@ function TeachingAssignments({ classroom }) {
           <span>{row.teacherName} · {row.teacherEmployeeCode}</span>
         </div>
       ))}
-      <details>
-        <summary>Add a subject or academic period</summary>
-        <p>Subjects are shared. New periods belong to the {schoolYear} school year.</p>
-        <AcademicForm action="Add subject" save={createSubject} refresh={subjects.refresh}>
-          <label>Subject name<input name="name" maxLength="120" required /></label>
-          <label>Code<input name="code" maxLength="32" required /></label>
-        </AcademicForm>
-        <AcademicForm action="Add period" save={values => createPeriod({ ...values, schoolYear, schoolCode: classroom.schoolCode })} refresh={periods.refresh}>
-          <label>Period name<input name="name" maxLength="80" required /></label>
-          <label>Period code<input name="code" maxLength="32" required /></label>
-          <label>Type<select name="periodType">
-            {["ANNUAL", "SEMESTER", "TRIMESTER", "BIMESTER"].map(type => <option key={type}>{type}</option>)}
-          </select></label>
-          <label>Start date<input name="startDate" type="date" required /></label>
-          <label>End date<input name="endDate" type="date" required /></label>
-        </AcademicForm>
-      </details>
+      <div className="actions academic-links">
+        <Link to={`/subjects?classroomId=${id}`}>Manage subjects</Link>
+        <Link to={`/academic-periods?classroomId=${id}`}>Manage academic periods</Link>
+      </div>
     </section>
   );
 }

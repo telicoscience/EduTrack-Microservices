@@ -209,9 +209,10 @@ input, select {
   margin: 0;
 }
 .academic-row span { color: var(--muted); }
-.academic-block details { background: #f4f7fa; padding: 14px 18px; border-radius: 8px; margin-top: 18px; }
-.academic-block summary { cursor: pointer; font-weight: 600; color: var(--accent); }
-.academic-block details[open] summary { margin-bottom: 12px; }
+.academic-links { margin-top: 20px; gap: 20px; }
+.catalog-form { margin: 22px 0 28px; }
+.catalog-form .academic-fields { margin-bottom: 0; }
+.catalog-form .academic-fields select { min-height: 46px; }
 @media (max-width: 680px) {
   .academic-row > :first-child { flex-basis: 100%; }
 }
