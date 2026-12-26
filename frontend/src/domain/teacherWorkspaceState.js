@@ -167,6 +167,26 @@ export function teacherWorkspaceReducer(state, action) {
       };
     }
 
+    case "UPSERT_GRADE": {
+      if (!action.grade || Number(action.assignmentId) !== state.activeAssignmentId) {
+        return state;
+      }
+      const existingList = state.grades ?? [];
+      const index = existingList.findIndex(
+        (g) =>
+          (action.grade.id != null && g.id === action.grade.id) ||
+          (g.studentId === action.grade.studentId && g.activityId === action.grade.activityId)
+      );
+      const nextGrades =
+        index >= 0
+          ? existingList.map((g, i) => (i === index ? { ...g, ...action.grade } : g))
+          : [...existingList, action.grade];
+      return {
+        ...state,
+        grades: nextGrades,
+      };
+    }
+
     default:
       return state;
   }

@@ -92,6 +92,15 @@ export function clearAuthSession() {
   if (storage) {
     storage.removeItem(TOKEN_KEY);
     storage.removeItem(USER_KEY);
+    // Clear scoped grade drafts on sign-out so no unsaved edits leak across accounts
+    const keysToRemove = [];
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && key.startsWith("edutrack_grade_draft:")) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => storage.removeItem(key));
   }
 }
 
@@ -122,27 +131,32 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
 
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
+    const makeError = (message) => {
+      const err = new Error(message);
+      err.status = response.status;
+      return err;
+    };
     if (response.status === 401) {
-      throw new Error(problem?.message || "Authentication required. Please sign in to continue.");
+      throw makeError(problem?.message || "Authentication required. Please sign in to continue.");
     }
     if (response.status === 403) {
-      throw new Error(problem?.message || "You do not have permission to access this resource.");
+      throw makeError(problem?.message || "You do not have permission to access this resource.");
     }
     if (response.status === 404) {
-      throw new Error(problem?.message || "Record not found.");
+      throw makeError(problem?.message || "Record not found.");
     }
     if (response.status === 400) {
       const messages = Object.entries(problem?.fields ?? {})
         .map(([field, message]) => field + " " + message);
-      throw new Error(messages.join(". ") || problem?.message || "Check the values and try again.");
+      throw makeError(messages.join(". ") || problem?.message || "Check the values and try again.");
     }
     if (response.status === 409) {
-      throw new Error(problem?.message || "Conflict with an existing record or newer version.");
+      throw makeError(problem?.message || "Conflict with an existing record or newer version.");
     }
     if (response.status === 503) {
-      throw new Error(problem?.message || "Dependent service is temporarily unavailable.");
+      throw makeError(problem?.message || "Dependent service is temporarily unavailable.");
     }
-    throw new Error(`Request failed (HTTP ${response.status}). Please try again.`);
+    throw makeError(`Request failed (HTTP ${response.status}). Please try again.`);
   }
 
   // Both Spring controllers return void on DELETE (usually HTTP 200).

@@ -366,3 +366,28 @@ input[aria-invalid="true"] { border-color: #ac2032; background: #fff7f7; }
   background: #ffffff;
   box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
 }
+.grade-grid-input {
+  width: 96px;
+  min-height: 44px;
+  padding: 6px 10px;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: right;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+.grade-grid-input[aria-invalid="true"] {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+.badge-danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+.conflict-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid #fca5a5;
+  border-radius: 8px;
+  background: #fef2f2;
+}
