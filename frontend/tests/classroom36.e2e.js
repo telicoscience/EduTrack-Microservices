@@ -132,6 +132,51 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   assert.ok(history.some(item => item.id === enrollment.id && item.status === "CANCELLED"));
   await api(manager, 8082, "/enrollments", { ...context, studentId: roster[1].id });
 
+  // Register an academic teacher without provisioning an identity.
+  const teachers = page.getByRole("link", { name: "Teachers", exact: true });
+  await teachers.click();
+  await page.getByRole("link", { name: "Add Teacher" }).click();
+  const fields = { name: "Synthetic Lee", employeeCode: "qa34-t",
+    email: "Lee@example.org", specialization: "Science" };
+  await page.setViewportSize({ width: 360, height: 768 });
+  for (const [key, value] of Object.entries(fields)) await input(key).fill(value);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 360);
+  if (env.QA36_SCREENSHOTS === "yes") await page.screenshot({ path: "qa34-form.png", fullPage: true });
+  for (const [key, invalid] of [["name", "   "], ["employeeCode", " "], ["email", "invalid"]]) {
+    await input(key).fill(invalid);
+    await button("Save Teacher").click();
+    assert.ok(await input(key).evaluate(el => !el.validity.valid));
+    await input(key).fill(fields[key]);
+  }
+  const registered = await submit("Save Teacher", "/teachers");
+  assert.equal(registered.identityUserId, null);
+  assert.equal(registered.active, true);
+  await visible(`Synthetic Lee registered. Teacher ID ${registered.id}.`);
+  await page.reload();
+  await visible("QA34-T");
+  await visible("lee@example.org");
+  await page.setViewportSize({ width: 1366, height: 768 });
+  if (env.QA36_SCREENSHOTS === "yes") await page.screenshot({ path: "qa34-directory.png", fullPage: true });
+  await page.getByRole("link", { name: "Add Teacher" }).click();
+  for (const [key, value] of Object.entries(fields)) await input(key).fill(value);
+  await submit("Save Teacher", "/teachers", 409);
+  await page.getByRole("alert").filter({ hasText: /employee code is already registered/i }).waitFor();
+  await input("employeeCode").fill("QA34-B");
+  await submit("Save Teacher", "/teachers", 409);
+  await page.getByRole("alert").filter({ hasText: /email is already registered/i }).waitFor();
+  assert.equal(await input("specialization").inputValue(), fields.specialization);
+  assert.equal(await input("name").inputValue(), fields.name);
+  await api(null, 8085, "/auth/login", { email: registered.email, password: "Example123!" }, 401);
+  const science = await api(manager, 8082, "/subjects", { name: "Science", code: "QA34-S" });
+  await page.goto(url);
+  await input("subjectId").selectOption(String(science.id));
+  await input("periodId").selectOption(String(academicPeriodId));
+  await input("teacherId").fill(String(registered.id));
+  const second = await submit("Assign teacher", "/teaching-assignments");
+  assert.equal(second.teacherId, registered.id);
+  await page.reload();
+  await visible("Teacher #" + registered.id);
+
   // Hold only the classroom GET to inspect loading, then simulate a service outage.
   let release;
   const pending = new Promise(resolve => { release = resolve; });
@@ -151,6 +196,10 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   await page.goto(url);
   await page.getByRole("alert").waitFor();
 
+  await page.goto(base + "/teachers/new");
+  await page.getByRole("alert").filter({ hasText: "Sign in" }).waitFor();
+  assert.equal(await page.locator("main form").count(), 0);
+
   for (const role of ["STUDENT", "GUARDIAN", "TEACHER"]) {
     const token = await login(role);
     await page.goto(base + "/classrooms");
@@ -160,6 +209,13 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
     await page.goto(url);
     await visible("Access Restricted");
     assert.equal(await page.locator("main form").count(), 0);
+    assert.equal(await teachers.count(), 0);
+    for (const path of ["/teachers", "/teachers/new"]) {
+      await page.goto(base + path);
+      await visible("Access Restricted");
+      assert.equal(await page.locator("main form").count(), 0);
+    }
+    await api(token, 8082, "/teachers", { ...fields, employeeCode: "DENIED", email: "no@example.org" }, 403);
     await api(token, 8082, "/subjects", { name: "Rejected", code: "DENIED" }, 403);
     if (role !== "TEACHER") {
       await button("Sign out").click();
