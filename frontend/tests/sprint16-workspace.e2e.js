@@ -117,10 +117,11 @@ test("sprint 16 teacher workspace, class switching hygiene and unsaved-edit dial
   await page.getByRole("tab", { name: "Roster" }).focus();
   await page.keyboard.press("ArrowLeft");
   assert.equal(await page.getByRole("tab", { name: "Grades" }).getAttribute("aria-selected"), "true");
-  await page.getByRole("cell", { name: "South Exam" }).waitFor();
+  await page.getByLabel("Score for South Student Bruno in South Exam").waitFor();
 
-  // Unsaved-edits guard: type a quick score, try switching back to Class 101 -> dialog opens
-  await page.locator('input[name="quickScore"]').fill("8.5");
+  // Unsaved-edits guard: type a score in the class grade grid, try switching back to Class 101 -> dialog opens
+  const southInput = page.getByLabel("Score for South Student Bruno in South Exam");
+  await southInput.fill("8.5");
   await switcher.selectOption("101");
   await page.getByRole("dialog").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement?.textContent), "Stay and keep editing");
@@ -128,15 +129,15 @@ test("sprint 16 teacher workspace, class switching hygiene and unsaved-edit dial
   // Escape cancels and preserves draft + class 102
   await page.keyboard.press("Escape");
   assert.equal(await page.getByRole("dialog").count(), 0);
-  assert.equal(await page.locator('input[name="quickScore"]').inputValue(), "8.5");
+  assert.equal(await southInput.inputValue(), "8.5");
   assert.equal(await switcher.inputValue(), "102");
 
   // Try switching again and confirm Discard -> switches cleanly to Class 101 (NORTH)
   await switcher.selectOption("101");
   await page.getByRole("button", { name: "Discard edits and switch class" }).click();
-  await page.getByRole("cell", { name: "North Exam" }).waitFor();
+  await page.getByLabel("Score for North Student Ana in North Exam").waitFor();
   assert.equal(await switcher.inputValue(), "101");
-  assert.equal(await page.locator('input[name="quickScore"]').inputValue(), "");
+  assert.equal(await page.getByLabel("Score for North Student Ana in North Exam").inputValue(), "6");
 
   // Zero horizontal overflow at 360px, 1015x954 and 1366x768
   for (const [width, height] of [[360, 768], [1015, 954], [1366, 768]]) {
