@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
+import { createTeacher, getTeachers, enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities } from "../src/api/ActivitiesApi.js";
@@ -148,4 +148,18 @@ test("withdrawal preserves history by cancelling an enrollment", async t => {
   assert.match(url, /\/enrollments\/19\/status$/);
   assert.equal(options.method, "PATCH");
   assert.deepEqual(JSON.parse(options.body), { status: "CANCELLED" });
+});
+
+test("teacher registration submits only academic fields and reads the directory", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  await createTeacher({ name: " Alex ", employeeCode: " T1 ", email: " teacher@example.org ",
+    specialization: " ", identityUserId: "ignored", active: false });
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, "http://localhost:8082/teachers");
+  assert.equal(options.method, "POST");
+  assert.deepEqual(JSON.parse(options.body), {
+    name: "Alex", employeeCode: "T1", email: "teacher@example.org", specialization: null,
+  });
+  await getTeachers();
+  assert.equal(fetch.mock.calls[1].arguments[0], url);
 });

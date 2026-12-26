@@ -32,6 +32,8 @@ EduTrack combines a web workspace for academic management with Boletim+, a plann
 
 ## EduTrack Web — current implementation
 
+Managers can open **Teachers → Add Teacher** (`/teachers/new`) and verify the saved record in the [teacher directory](docs/teacher-registration.md) (`/teachers`). Registration creates an academic record only. Sign-in accounts are managed separately.
+
 The React + Vite client (`frontend/`, port `5173`) is integrated with all seven backend services (supporting optional unified `VITE_API_GATEWAY_URL`) and provides JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 7-service status monitoring (`/api-status`).
 
 [Sign in](screenshot/frontend-login.png) · [Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png) · [Gradebook](screenshot/frontend-gradebook.png) · [API Status](screenshot/frontend-api-status.png)

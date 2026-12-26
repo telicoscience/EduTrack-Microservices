@@ -26,3 +26,15 @@ export const assign = (classroomId, values) =>
 
 export const createPeriod = data => request(`${classroomUrl}/academic-periods`, { method: "POST", data });
 export const createSubject = data => request(`${classroomUrl}/subjects`, { method: "POST", data });
+
+export const getTeachers = signal => request(`${classroomUrl}/teachers`, { signal });
+export const createTeacher = ({ name, employeeCode, email, specialization }) =>
+  request(`${classroomUrl}/teachers`, {
+    method: "POST",
+    data: {
+      name: name.trim(),
+      employeeCode: employeeCode.trim(),
+      email: email.trim(),
+      specialization: specialization?.trim() || null,
+    },
+  });
