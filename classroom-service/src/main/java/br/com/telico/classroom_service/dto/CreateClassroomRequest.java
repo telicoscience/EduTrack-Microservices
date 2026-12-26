@@ -9,8 +9,9 @@ public class CreateClassroomRequest {
     private String grade;
     private Integer schoolYear;
     private String shift;
-    @Positive
+    @Positive(message = "capacity must be positive")
     private Integer capacity;
+    private String schoolCode;
 
     public String getName() {
         return name;
@@ -50,5 +51,13 @@ public class CreateClassroomRequest {
 
     public void setCapacity(Integer capacity) {
         this.capacity = capacity;
+    }
+
+    public String getSchoolCode() {
+        return schoolCode;
+    }
+
+    public void setSchoolCode(String schoolCode) {
+        this.schoolCode = schoolCode;
     }
 }

@@ -1,5 +1,6 @@
 package br.com.telico.student_service.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.GeneratedValue;
@@ -23,6 +24,9 @@ public class Student {
     private String guardianName;
     private Double averageScore;
     private Double attendanceRate;
+
+    @Column(name = "identity_user_id", unique = true, length = 100)
+    private String identityUserId;
     
 
     // Métodos da classe 
@@ -139,5 +143,13 @@ public class Student {
 
     public Double getAttendanceRate() {
         return attendanceRate;
+    }
+
+    public String getIdentityUserId() {
+        return identityUserId;
+    }
+
+    public void setIdentityUserId(String identityUserId) {
+        this.identityUserId = identityUserId;
     }
 }

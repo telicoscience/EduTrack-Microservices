@@ -1,10 +1,10 @@
 # EduTrack Microservices
 
-EduTrack is an educational management and academic progress platform built with Java, Spring Boot, and React. It combines EduTrack Web (academic management) and Boletim+ (planned mobile companion) on a shared backend.
+EduTrack is an educational management and academic progress platform built with Java 21, Spring Boot, Spring Cloud Gateway, PostgreSQL, RabbitMQ, React, and React Native (Expo). It combines **EduTrack Web** (academic administration and gradebook) and **Boletim+ Mobile** (authenticated mobile companion for students, guardians, and teachers) on top of six domain microservices behind a centralized **API Gateway** (`:8080`), with JWT authentication, role/resource authorization, grade auditing, LGPD data minimization, event-driven asynchronous notifications, complete Dockerization, HTTPS-ready edge configuration, and GitHub Actions CI.
 
 ## Product vision
 
-Teachers manage classes, assessments and grades; students monitor their own progress; guardians monitor linked students; school managers review authorized academic indicators. The mobile client is planned with React Native and Expo. Both clients will use shared API contracts and role- and resource-based authorization. No mobile app or production authentication is currently implemented.
+Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement, supporting either direct local ports or unified routing via `api-gateway` (`:8080/api`). Local development uses synthetic data over HTTP, while HTTPS/TLS termination is provided via `deploy/nginx/edutrack-https.conf` (`docker-compose.full.yml --profile https`).
 
 ---
 
@@ -28,52 +28,72 @@ EduTrack combines a web workspace for academic management with Boletim+, a plann
 
 ## EduTrack Web — current implementation
 
-The React client supports full student and classroom CRUD, student search and separate service status checks. Gradebook, assessment management, role-specific dashboards and authentication are future deliveries.
+The React + Vite client (`frontend/`, port `5173`) is integrated with all seven backend services (supporting optional unified `VITE_API_GATEWAY_URL`) and provides JWT sign-in (`/login`), full student and classroom CRUD, student search, web Gradebook & Report Cards (`/gradebook`), and 7-service status monitoring (`/api-status`).
 
-[Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png)
+[Sign in](screenshot/frontend-login.png) · [Students](screenshot/frontend-students.png) · [Edit student](screenshot/frontend-student-edit.png) · [Classrooms](screenshot/frontend-classrooms.png) · [Gradebook](screenshot/frontend-gradebook.png) · [API Status](screenshot/frontend-api-status.png)
 
-See [product vision, personas and interaction journeys](docs/product-discovery.md) for the current walkthrough and proposed role-specific usability tasks.
+<p align="center">
+  <img src="screenshot/frontend-login.png" alt="EduTrack Web Sign In" width="300">
+  <img src="screenshot/frontend-gradebook.png" alt="EduTrack Web Gradebook and Report Cards" width="300">
+  <img src="screenshot/frontend-api-status.png" alt="EduTrack Web 5-Service API Status" width="300">
+</p>
 
-## Boletim+ — interactive mobile prototype
+See [product vision, personas and interaction journeys](docs/product-discovery.md) and [frontend/README.md](frontend/README.md) for routes and walkthroughs.
+
+## Boletim+ Mobile — implemented app (Sprint 10) and Figma IHC prototype
+
+**Boletim+ Mobile** (`mobile/`) is now implemented in **React Native + Expo** (supporting Android, iOS, and Expo Web at `http://localhost:8088`), authenticated against `identity-service` (`POST /auth/login`) and connected to all five microservices. See [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md) and [mobile/README.md](mobile/README.md).
+
+### Implemented Boletim+ Mobile screenshots (390×844 viewport, synthetic data)
+
+<p align="center">
+  <img src="screenshot/boletim-plus-app/login.png" alt="Boletim+ Mobile real login screen" width="200">
+  <img src="screenshot/boletim-plus-app/student-subjects.png" alt="Boletim+ Mobile student subjects" width="200">
+  <img src="screenshot/boletim-plus-app/student-detail.png" alt="Boletim+ Mobile student subject detail" width="200">
+</p>
+
+<p align="center">
+  <img src="screenshot/boletim-plus-app/guardian-dependents.png" alt="Boletim+ Mobile guardian dependents" width="200">
+  <img src="screenshot/boletim-plus-app/guardian-report.png" alt="Boletim+ Mobile guardian report card" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-classes.png" alt="Boletim+ Mobile teacher classes" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-grades.png" alt="Boletim+ Mobile teacher grade entry" width="200">
+  <img src="screenshot/boletim-plus-app/teacher-performance.png" alt="Boletim+ Mobile teacher class performance" width="200">
+</p>
+
+### Original Figma HCI prototype (design reference)
 
 [Explore the original Figma prototype](https://www.figma.com/design/MLTzBnX2hQAwLdYAk0jAas).
 
-The screenshots below are exported from the original Portuguese-language HCI prototype. They use demonstration data and depict intended interaction, not a deployed mobile application. Login, local saving and synchronization are simulated in Figma.
+The reference screenshots below are preserved from the original Portuguese-language HCI design study (`screenshot/boletim-plus/`), which guided the Sprint 10 mobile implementation:
 
-<p align="center"><img src="screenshot/boletim-plus/login.png" alt="Boletim+ role selection screen" width="220"></p>
+<p align="center"><img src="screenshot/boletim-plus/login.png" alt="Boletim+ prototype role selection screen" width="200"></p>
 
-### 1. Teacher
+#### 1. Teacher (prototype reference)
 
-Teachers select their assigned class, subject and academic period, enter grades, review class performance and manage recovery grades. The prototype includes validation cues, unsaved-change warnings and simulated offline saving and synchronization. The planned web workspace will support bulk grade entry and academic management; mobile provides a compact workflow.
+<p align="center"><img src="screenshot/boletim-plus/teacher-classes.png" alt="Teacher class selection prototype" width="200"> <img src="screenshot/boletim-plus/teacher-grades.png" alt="Teacher grade entry prototype" width="200"> <img src="screenshot/boletim-plus/teacher-performance.png" alt="Teacher class performance prototype" width="200"></p>
 
-<p align="center"><img src="screenshot/boletim-plus/teacher-classes.png" alt="Teacher class selection" width="220"> <img src="screenshot/boletim-plus/teacher-grades.png" alt="Teacher grade entry" width="220"> <img src="screenshot/boletim-plus/teacher-performance.png" alt="Teacher class performance" width="220"></p>
+#### 2. Student (prototype reference)
 
-### 2. Student
+<p align="center"><img src="screenshot/boletim-plus/student-subjects.png" alt="Student subject list prototype" width="200"> <img src="screenshot/boletim-plus/student-report.png" alt="Student mathematics grades prototype" width="200"></p>
 
-Students consult their own subjects and grade history, including provisional and final academic results. The mobile interface prioritizes clear subject selection and understandable grades. Future access must be restricted to the authenticated student's records.
+#### 3. Parent / Guardian (prototype reference)
 
-<p align="center"><img src="screenshot/boletim-plus/student-subjects.png" alt="Student subject list" width="220"> <img src="screenshot/boletim-plus/student-report.png" alt="Student mathematics grades" width="220"></p>
+<p align="center"><img src="screenshot/boletim-plus/guardian-dependents.png" alt="Guardian dependent selection prototype" width="200"> <img src="screenshot/boletim-plus/guardian-report.png" alt="Guardian student report card prototype" width="200"></p>
 
-### 3. Parent / Guardian
+#### 4. School Manager — web roadmap
 
-Guardians select a linked dependent, view their report card and inspect subject-level results. The mobile interface supports switching between dependents without exposing unrelated students. Guardian links and read-only permissions must be enforced by the backend.
-
-<p align="center"><img src="screenshot/boletim-plus/guardian-dependents.png" alt="Guardian dependent selection" width="220"> <img src="screenshot/boletim-plus/guardian-report.png" alt="Guardian student report card" width="220"></p>
-
-### 4. School Manager — planned interface
-
-The school manager will primarily use EduTrack Web to oversee authorized classes, teaching assignments, enrollment and academic indicators. Proposed screens include an overview dashboard, class and subject filters, grade publication status and aggregate performance reports. This role has no dedicated Figma prototype yet; the existing web dashboard above is not a manager-specific implementation.
+The school manager primarily uses **EduTrack Web** (`frontend/`) for administrative CRUD, enrollments, grading policies, and audit trails. Dedicated manager analytics dashboards and Sprints 15–23 teacher workflow enhancements remain scheduled in the roadmap below.
 
 ## Interface delivery status
 
 | User role | Primary interface | Current status |
 | --- | --- | --- |
-| Teacher | Web and mobile | Mobile interaction prototyped; web CRUD foundations available |
-| Student | Mobile | Mobile interaction prototyped |
-| Parent / Guardian | Mobile | Mobile interaction prototyped |
-| School Manager | Web | Planned; dedicated interface not designed |
+| Teacher | Web and mobile | Implemented in **Boletim+ Mobile** (classes, grade entry, class performance) + Web Gradebook; advanced teacher workflows scheduled for Sprints 15–23 |
+| Student | Mobile | Implemented in **Boletim+ Mobile** (own published subjects, averages, recovery & policy details; `403` isolation enforced server-side) |
+| Parent / Guardian | Mobile | Implemented in **Boletim+ Mobile** (active dependents list, dependent switcher with synchronous state clearing, read-only published report cards, immediate revocation enforcement) |
+| School Manager | Web | Authenticated CRUD, Gradebook, **Learning Analytics (`/analytics`)** & 7-Service API Status available on **EduTrack Web** |
 
-The production system must enforce role and resource authorization, audit grade changes, protect minors' data and prevent unauthorized access. Real student data must not be used in the current unauthenticated development environment.
+Role and resource authorization, actor-attributed grade auditing, and LGPD CPF masking/redaction are enforced server-side across all five microservices (Sprint 9). Continue using synthetic data locally until HTTPS/TLS and gateway hardening are configured (Sprint 12).
 
 ---
 
@@ -102,45 +122,49 @@ The main goal is to build an incremental application that can be clearly explain
 ### Backend
 
 - Java 21
-- Spring Boot
-- Spring Web
-- Spring Data JPA
-- Hibernate
-- OpenAPI
-- Swagger UI
+- Spring Boot 3.5
+- Spring Web & `RestClient`
+- Spring Security (stateless HS256 JWT + BCrypt)
+- Spring Data JPA & Hibernate
+- Bean Validation
+- OpenAPI / Swagger UI (with HTTP Bearer security scheme)
 
-### Frontend
+### Web Frontend (`frontend/`)
 
-- React
+- React 19
 - Vite
 - JavaScript
 - Fetch API
 - React Router
 
+### Mobile (`mobile/` — Boletim+ Mobile)
+
+- React Native 0.88
+- Expo SDK 58 (Android, iOS & Expo Web)
+- WCAG 2.1 AA design tokens & screen-reader semantics
+
 ### Database
 
-- PostgreSQL
+- PostgreSQL 16 (database-per-service)
+- H2 (PostgreSQL compatibility mode for automated tests)
 
 ### Infrastructure in Use
 
 - Docker
 - Docker Compose
-
-### Infrastructure Available for Future Integration
-
-- RabbitMQ
+- RabbitMQ 3 (TopicExchange `edutrack.events`, durable queues, exponential retry & Dead-Letter Queue `edutrack.notifications.dlq`)
 
 ### Testing
 
-- JUnit
-- Mockito
+- JUnit 5 & Mockito
+- Spring Boot Test (`@SpringBootTest`, `MockMvc`, `MockRestServiceServer`)
+- Node Test Runner (`node:test`)
+- Playwright (Web E2E & Mobile 360px viewport smoke validation)
 
 ## Planned
 
-- RabbitMQ messaging integration
-- Spring Cloud Gateway
-- GitHub Actions
-- HTTPS-ready deployment configuration
+- AI Exploration with privacy & human oversight (Sprint 14)
+- Accessible Teacher Workflows (Sprints 15–23)
 
 ---
 
@@ -148,20 +172,19 @@ The main goal is to build an incremental application that can be clearly explain
 
 The system is being developed with a microservices architecture in which each domain has its own responsibility and structural independence.
 
-## Planned Microservices
+## Microservices and Service Boundaries
 
-The planned service boundaries are shown below:
+The service boundaries and delivery status are shown below (see editable Mermaid source in [docs/diagrams/service-boundaries.mmd](docs/diagrams/service-boundaries.mmd)):
 
-| Service | Responsibility |
-| --- | --- |
-| `student-service` | Student management |
-| `classroom-service` | Classroom and enrollment management |
-| `activity-service` | Activity management |
-| `grade-service` | Grade and average management |
-| `notification-service` | Event consumption and notifications |
-| `api-gateway` | Centralized application gateway |
-| Identity and access (planned) | Authentication, role and resource authorization |
-| Academic analytics (planned) | Progress indicators and reporting |
+| Service | Port | Status | Responsibility |
+| --- | --- | --- | --- |
+| `identity-service` | `8085` | Implemented (Sprint 9) | User accounts, BCrypt password hashing, roles (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`), and HS256 JWT issuance (`identity_db`) |
+| `student-service` | `8081` | Implemented (Sprints 1–6, 9, 11) | Student directory, guardian profiles, N:M guardian-student links, LGPD CPF projection, and `student.created` RabbitMQ producer (`student_db`) |
+| `classroom-service` | `8082` | Implemented (Sprints 4, 6, 9) | Classrooms, subjects, academic periods, teachers, teaching assignments (`/teachers/me/assignments`) and enrollments (`classroom_db`) |
+| `activity-service` | `8083` | Implemented (Sprints 7, 9, 11) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`), teacher scope validation, and `activity.created` RabbitMQ producer (`activity_db`) |
+| `grade-service` | `8084` | Implemented (Sprints 8, 9, 11) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory`, report cards, and `grade.created` / `grade.published` RabbitMQ producer (`grade_db`) |
+| `notification-service` | `8086` | Implemented (Sprint 11) | RabbitMQ consumer (`edutrack.notifications.queue`), `eventId` idempotency, exponential retry + DLQ (`edutrack.notifications.dlq`), and JWT-authorized notifications API (`notification_db`) |
+| `api-gateway` | `8080` | Implemented (Sprint 12) | Centralized Spring Cloud Gateway WebMVC (`/api/*` routing, Bearer JWT passthrough, CORS, `X-Correlation-Id`, security headers/HSTS, `503` handling) |
 
 ---
 
@@ -169,20 +192,26 @@ The planned service boundaries are shown below:
 
 ```text
 edutrack-microservices/
-|-- frontend/
-|-- student-service/
-|-- classroom-service/
-|-- activity-service/
-|-- grade-service/
-|-- notification-service/
-|-- api-gateway/
-|-- screenshot/
-|-- docs/
-|-- docker-compose.yml
+|-- identity-service/     # Spring Boot (:8085) — BCrypt + HS256 JWT auth
+|-- student-service/      # Spring Boot (:8081) — Students, guardians & PII protection
+|-- classroom-service/    # Spring Boot (:8082) — Classrooms, subjects, periods, teachers & enrollments
+|-- activity-service/     # Spring Boot (:8083) — Assessments & activities
+|-- grade-service/        # Spring Boot (:8084) — Grading policies, grades, audit & report cards
+|-- frontend/             # EduTrack Web (React + Vite, :5173)
+|-- mobile/               # Boletim+ Mobile (React Native + Expo, :8088 / Expo Go)
+|-- scripts/              # Local stack launcher (edutrack.sh) & synthetic seeder (seed-demo-data.py)
+|-- notification-service/ # Spring Boot (:8086) — RabbitMQ consumer, DLQ & authorized notifications
+|-- api-gateway/          # Spring Cloud Gateway (:8080) — Unified /api/* edge routing & hardening
+|-- deploy/               # HTTPS-ready Nginx TLS reverse proxy config & deployment guide
+|-- .github/workflows/    # GitHub Actions CI pipeline (7 services + Web + Mobile + Docker)
+|-- screenshot/           # Web screenshots, Boletim+ app screenshots & Figma prototypes
+|-- docs/                 # Architecture, domain model, security, messaging, gateway & journal
+|-- docker-compose.yml    # Local dev infrastructure (6 PostgreSQL 16 DBs + RabbitMQ)
+|-- docker-compose.full.yml # Complete Dockerized stack (DBs + RabbitMQ + 7 services + Nginx + HTTPS profile)
 `-- README.md
 ```
 
-At this stage, `student-service`, `classroom-service` and the web frontend contain application code. Other service directories are placeholders. The Boletim+ mobile client is planned.
+At this stage, all **seven** backend microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`, and `api-gateway`), **EduTrack Web** (`frontend/`), **Boletim+ Mobile** (`mobile/`), complete Dockerization, HTTPS-ready edge configuration, and GitHub Actions CI are implemented and tested.
 
 ---
 
@@ -190,18 +219,18 @@ At this stage, `student-service`, `classroom-service` and the web frontend conta
 
 The project currently includes:
 
-- A functional `student-service`
-- A functional `classroom-service`
-- A React frontend integrated with both backend services
-- Student CRUD endpoints
-- Classroom CRUD endpoints
-- Student and classroom creation, editing and deletion
-- Input validation
-- Global validation error handling
-- OpenAPI / Swagger documentation
-- Basic unit tests
-- Frontend and backend integration
-- PostgreSQL persistence
+- Seven functional Spring Boot microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`, `api-gateway`) with database-per-service PostgreSQL 16 persistence
+- Centralized **API Gateway** (`api-gateway`, `:8080`, Spring Cloud Gateway Server WebMVC) exposing unified `/api/*` routing, transparent JWT forwarding, `X-Correlation-Id`, security headers/HSTS, and structured `503` handling ([api-gateway-and-devops.md](docs/api-gateway-and-devops.md))
+- Complete Dockerization (`docker-compose.full.yml` + multi-stage non-root Dockerfiles for all 7 Java services and Nginx `frontend`), HTTPS-ready Nginx TLS reverse proxy ([deploy/README.md](deploy/README.md)), and automated **GitHub Actions CI** ([.github/workflows/ci.yml](.github/workflows/ci.yml))
+- Asynchronous event-driven messaging with RabbitMQ (`edutrack.events` TopicExchange, `student.created`, `activity.created`, `grade.created`, and `grade.published` — never notifying on `DRAFT` grades), idempotent consumption by `eventId`, exponential retry + Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`), and JWT-authorized notifications API ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
+- Stateless HS256 JWT authentication, BCrypt password hashing, role- and resource-based authorization, cross-service Bearer JWT propagation, actor-attributed grade audit history, and LGPD CPF redaction/masking ([identity-and-access.md](docs/identity-and-access.md))
+- Cross-service REST validation (`classroom-service` -> `student-service`, `activity-service` -> `classroom-service`, `grade-service` -> `student-service`, `activity-service` & `classroom-service`, `notification-service` -> `student-service` & `classroom-service`) with explicit `401`, `403`, `404`, `409`, and `503` handling
+- **Learning Analytics** (`grade-service` `/analytics/overview`, `/analytics/data-quality`, `/analytics/students/{studentId}/trends`, routed via `/api/analytics/**` and visualized in EduTrack Web `/analytics`) with descriptive indicators, period trends, data quality checks, and strict RBAC/ownership isolation ([learning-analytics.md](docs/learning-analytics.md))
+- **EduTrack Web** (`frontend/`, React + Vite) integrated with all seven services (Login, CRUDs, Gradebook/Report Cards, Learning Analytics dashboard, 7-service API Status, optional `VITE_API_GATEWAY_URL`)
+- **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
+- Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
+- OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
+- 156 backend tests, 10 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright validation
 
 ---
 
@@ -231,13 +260,43 @@ The project currently includes:
 
 ### Classroom Service
 
-- Full classroom CRUD
-- PostgreSQL persistence
-- JPA entity mapping
-- Repository, service and controller layers
-- 404 handling for missing classrooms
-- Unit tests
+- Full classroom CRUD (with optional `schoolCode` for multi-school workflows)
+- Curricular subjects (`/subjects`) with unique normalized codes and soft deactivation
+- Academic periods (`/academic-periods`) with date validation, status transitions (`PLANNED` -> `ACTIVE` -> `CLOSED`) and closed-period immutability
+- Academic teacher registry (`/teachers`, separated from authentication) and teaching assignments (`/teaching-assignments`) with rich context DTOs for future teacher workflows (Sprints 15–23)
+- Student enrollments (`/enrollments`) with cross-service `RestClient` validation against `student-service`, capacity enforcement, duplicate-active-period prevention, transactional transfers and immutable academic history
+- Centralized `400`, `404`, `409`, and `503` exception handling
+- Unit and `@SpringBootTest` integration tests
 - OpenAPI / Swagger documentation
+
+### Student Service (Sprint 6 additions)
+
+- Guardian profiles (`/guardians`) with unique normalized emails and soft deactivation
+- Explicit N:M guardian-student links (`/guardian-relationships`, `/students/{id}/guardians`, `/guardians/{id}/students`) with soft revocation audit trail
+- Documented future authorization contract and minor-privacy guidelines in [guardian-access-policy.md](docs/guardian-access-policy.md) (authentication/authorization deferred to Sprint 9)
+
+### Activity Service (Sprint 7)
+
+- Activity and assessment registration (`/activities`, `/activities/classroom/{classroomId}`, `/activities/assignment/{teachingAssignmentId}`)
+- Explicit activity types (`EXAM`, `ASSIGNMENT`, `PROJECT`, `QUIZ`, `PARTICIPATION`, `RECOVERY`), `BigDecimal` `maxScore` and `weight` (preparing Sprint 8 weighted averages and recovery rules), `dueDate` and optional `dueTime`
+- Lifecycle transitions (`DRAFT` -> `PUBLISHED` -> `CLOSED` or `CANCELLED`) with soft cancellation preserving historical records
+- Cross-service `RestClient` validation against `classroom-service` (verifying classroom, active subject, open academic period, `dueDate` within period range, and optional `teachingAssignmentId` consistency) with `404` and `503` handling
+- Database-level uniqueness under concurrency (`active_activity_key`) and centralized `400`/`404`/`409`/`503` exception handling
+- OpenAPI / Swagger documentation and unit + integration tests
+
+### Grade Service (Sprint 8)
+
+- Configurable, versioned grading policies (`/grading-policies`) with `passingScore`, `WEIGHTED_AVERAGE` / `ARITHMETIC_AVERAGE`, recovery rules (`REPLACE_IF_HIGHER`, `AVERAGE_WITH_REGULAR`, `HIGHEST_SCORE`), rounding scale/mode and `missingGradeAsZero`
+- Grade recording (`/grades`), optimistic locking (`@Version` / `expectedVersion` -> `409 Conflict`), DB uniqueness on `(student_id, activity_id)` and immutable `GradeHistory` audit trail (`/grades/{id}/history`, `/grades/student/{studentId}/history`)
+- Explicit distinction between `0.00` and missing (`null`) grades, plus `DRAFT` (`PROVISIONAL`) vs `PUBLISHED` (`FINAL`)
+- Student averages (`/grades/student/{studentId}/average`) and consolidated report cards (`/report-cards/student/{studentId}`) exposing full applied policy metadata
+- Cross-service `RestClient` validation against `student-service` and `activity-service` (`404`/`503`)
+- OpenAPI / Swagger documentation and calculation edge-case + concurrency tests
+
+## Frontend (Sprint 8 additions)
+
+- Web Gradebook & Report Cards view (`/gradebook`) integrated with `student-service`, `activity-service` and `grade-service`
+- Centralized API client (`VITE_ACTIVITY_API_URL`, `VITE_GRADE_API_URL`) and 4-service health view in `/api-status`
 
 ## Frontend
 
@@ -256,12 +315,6 @@ The project currently includes:
 ---
 
 # Implemented Endpoints
-
-## Academic domain
-
-[Classroom enrollment, subjects, academic periods, teaching assignments and guardian policy](docs/academic-domain.md) · [View classroom details](screenshot/frontend-academic.png)
-
-The web client now supports enrollment, withdrawal and assignment creation from **Classrooms → View Details**. Teacher and guardian IDs are provisional until Sprint 9. Use synthetic records only.
 
 ## List Students
 
@@ -535,6 +588,18 @@ PUT /classrooms/{id}
 DELETE /classrooms/{id}
 ```
 
+## Academic Domain Endpoints (Sprint 6)
+
+Full contracts and `curl` examples for `/subjects`, `/academic-periods`, `/teachers`, `/teaching-assignments`, `/enrollments`, `/guardians`, and `/guardian-relationships` are documented in [docs/endpoints.md](docs/endpoints.md) and interactively via Swagger UI:
+
+- `student-service`: `http://localhost:8081/swagger-ui/index.html`
+- `classroom-service`: `http://localhost:8082/swagger-ui/index.html`
+- `activity-service`: `http://localhost:8083/swagger-ui/index.html`
+- `grade-service`: `http://localhost:8084/swagger-ui/index.html`
+- `identity-service`: `http://localhost:8085/swagger-ui/index.html`
+
+Security architecture, role/resource authorization matrix, LGPD CPF masking/redaction, and grade audit logging are documented in [docs/identity-and-access.md](docs/identity-and-access.md).
+
 ---
 
 # Validation and Error Handling
@@ -577,11 +642,11 @@ Missing students requested through `GET /students/{id}` or `PUT /students/{id}` 
 
 ---
 
-# Frontend
+# Frontend & Mobile Clients
 
-EduTrack Web is the React + Vite client for both services. It includes list, create and edit screens, confirmed deletion, student details and search. The dashboard shows independent counts and API availability. Browser tests cover both CRUD flows against Spring Boot and PostgreSQL.
-
-See the [frontend guide](frontend/README.md) for routes, API configuration and verification commands.
+- **EduTrack Web** (`frontend/`, `:5173`): React + Vite client integrated with all five services (JWT login, student/classroom CRUD, search, Gradebook & Report Cards, and 5-service API Status). See [frontend/README.md](frontend/README.md).
+- **Boletim+ Mobile** (`mobile/`, `:8088` / Expo Go): React Native + Expo companion app implementing authenticated Student, Guardian and Teacher journeys with WCAG 2.1 AA contrast and dependent-switch state hygiene. See [mobile/README.md](mobile/README.md) and [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md).
+- **Synthetic demo dataset**: run `python3 scripts/seed-demo-data.py` with the five services running to populate fictional students, a guardian with two dependents, teacher assignments, enrollments, activities and grades.
 
 ---
 
@@ -627,24 +692,26 @@ The project already demonstrates:
 
 # Implemented Tests
 
-The backend includes tests for students, classrooms, academic records and guardian policy. See the [academic integration suite](docs/academic-domain.md#verification) for cross-service tests. The frontend has API client tests and Playwright browser scenarios.
+The repository includes automated unit, `@SpringBootTest` + `MockMvc` integration tests (using H2 in PostgreSQL compatibility mode), frontend tests, mobile tests, and Playwright verification across all five backend services, EduTrack Web, and Boletim+ Mobile:
 
-## Student Service Tests
-
-- `shouldReturnAllStudents`
-- `shouldReturnStudentById`
-- `shouldSearchStudentByName`
-- `shouldCreateStudent`
-- `shouldUpdateStudent`
-- `shouldDeleteStudent`
-- `shouldThrowStudentNotFoundExceptionWhenDeletingMissingStudent`
+- **`identity-service` (6 tests)**: `JwtTokenServiceTest` (2 — HS256 issuance/verification and tampered/expired/wrong-secret rejection), `IdentityIntegrationTest` (4 — BCrypt login without `passwordHash`, `/auth/me`, `401`/`403` enforcement, manager-only user creation/deactivation, OpenAPI Bearer scheme).
+- **`student-service` (24 tests)**: `StudentServiceTest` (7), `GuardianServiceTest` (4), `GuardianRelationshipServiceTest` (4), `GuardianRelationshipIntegrationTest` (3 — including multi-threaded concurrency and `409` referential integrity guard), `StudentCrudAndOpenApiRegressionTest` (2), `StudentSecurityAuthorizationTest` (4 — `401`, teacher CPF redaction & read-only, student own-profile isolation with masked CPF, guardian active-link & immediate revocation `403`).
+- **`classroom-service` (57 tests)**: `ClassroomServiceTest` (6), `SubjectServiceTest` (6), `AcademicPeriodServiceTest` (6), `TeacherServiceTest` (4), `TeachingAssignmentServiceTest` (7), `EnrollmentServiceTest` (8), `RestStudentServiceClientTest` (4), `SubjectAndAcademicPeriodIntegrationTest` (3), `TeacherAndAssignmentIntegrationTest` (2), `EnrollmentIntegrationTest` (3), `EnrollmentConcurrencyIntegrationTest` (4), `ClassroomCrudAndOpenApiRegressionTest` (2), `ClassroomSecurityAuthorizationTest` (2 — `401`/`403` role enforcement, `/teachers/me/assignments`, student/guardian enrollment isolation).
+- **`activity-service` (18 tests)**: `RestClassroomServiceClientTest` (4), `ActivityServiceTest` (9), `ActivityIntegrationTest` (4 — full lifecycle, filters, soft-cancel re-scheduling, 6-thread concurrency, `400`/`404`/`503` handling and OpenAPI `/v3/api-docs`), `ActivitySecurityAuthorizationTest` (1 — teacher assignment scope `403`, student/guardian draft hiding & mutation denial).
+- **`grade-service` (18 tests)**: `GradeClientsTest` (3), `GradeCalculationEngineTest` (8 — weighted/arithmetic averages, `0.00` vs `null` missing, rounding, recovery rules, `PROVISIONAL`/`FINAL`), `GradeAndReportCardIntegrationTest` (3 — policy versioning, optimistic lock `409`, audit history, 6-thread concurrency, `503` and OpenAPI `/v3/api-docs`), `GradeSecurityAndAuditTest` (4 — `GradeHistory` actor attribution `actorUserId`/`actorEmail`/`actorRole`, teacher scope `403`, student/guardian `publishedOnly=true` & revocation `403`, teacher report-card/average scope, enrollment-based authorization and fail-closed `503`).
+- **`frontend`**: ESLint, API client unit tests (`tests/api.test.js`, 8 tests — including Bearer JWT attachment and `401`/`403` handling), Vite production build, and Playwright E2E scenarios (`tests/crud.e2e.js`, 2 scenarios).
+- **`mobile` (Boletim+ Mobile — 10 tests + Expo Web export + 360px Playwright smoke check)**: `tests/api.test.mjs` (3 — host config, Bearer JWT attachment/logout, `401`/`403`/`409`/`503`/network mapping), `tests/academicHelpers.test.mjs` (4 — blank vs zero `0,0` parsing, `guardianReportReducer` dependent-switch state clearing & stale-response guard, class performance summary), `tests/accessibility.test.mjs` (3 — WCAG 2.1 AA contrast `>= 4.5:1` across all color pairs, touch targets `>= 44pt`, screen-reader `accessibilityRole` headers), plus `expo export --platform web` and Playwright 360×800 verification across Student, Guardian and Teacher flows.
 
 ## Run Tests
 
 ```bash
+(cd identity-service && ./mvnw test)
 (cd student-service && ./mvnw test)
 (cd classroom-service && ./mvnw test)
+(cd activity-service && ./mvnw test)
+(cd grade-service && ./mvnw test)
 (cd frontend && npm ci && npm run lint && npm test && npm run build)
+(cd mobile && npm ci && npm test && npm run export:web)
 ```
 
 Run the [browser scenarios](frontend/README.md#verification) with disposable local databases and both APIs running.
@@ -722,64 +789,67 @@ Run the [browser scenarios](frontend/README.md#verification) with disposable loc
 
 ## Sprint 6 - Academic Domain
 
-- [x] Model enrollment, subjects, teaching assignments and academic periods
+- [x] Model enrollment, subjects, teaching assignments and academic periods ([academic-domain.md](docs/academic-domain.md))
 - [x] Implement enrollment and subject relationships using service-owned IDs
-- [x] Define guardian-student relationships and access rules
+- [x] Define guardian-student relationships and access rules ([guardian-access-policy.md](docs/guardian-access-policy.md))
 
 ## Sprint 7 - `activity-service`
 
-- [ ] Activity registration
-- [ ] Activity types
-- [ ] Classroom integration
+- [x] Activity registration
+- [x] Activity types
+- [x] Classroom integration
 
 ## Sprint 8 - `grade-service` and Report Cards
 
-- [ ] Grade registration
-- [ ] Average calculation
-- [ ] Academic history
-- [ ] Configurable grading periods, weights and recovery rules
-- [ ] Report card API and web views
+- [x] Grade registration
+- [x] Average calculation
+- [x] Academic history
+- [x] Configurable grading periods, weights and recovery rules
+- [x] Report card API and web views
 
 ## Sprint 9 - Identity and Access
 
-- [ ] Authentication and role-based authorization
-- [ ] Enforce student, guardian, teacher and school resource boundaries
-- [ ] Audit grade changes and protect personal data
+- [x] Authentication and role-based authorization (`identity-service` + Spring Security HS256 JWT across all services)
+- [x] Enforce student, guardian, teacher and school resource boundaries ([identity-and-access.md](docs/identity-and-access.md))
+- [x] Audit grade changes (`actorUserId`, `actorEmail`, `actorRole`) and protect personal data (LGPD CPF redaction/masking)
+- [x] Verify unauthorized access and academic scope ([validation evidence](docs/sprint-9-validation.md))
 
 ## Sprint 10 - Boletim+ Mobile
 
-- [ ] Validate IHC prototypes and user journeys
-- [ ] Initialize React Native + Expo client
-- [ ] Implement authenticated report cards and progress views
-- [ ] Test accessibility and usability with synthetic data
+- [x] Validate IHC prototypes and user journeys ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
+- [x] Initialize React Native + Expo client (`mobile/`, Expo SDK 58 + Expo Web `:8088`)
+- [x] Implement authenticated report cards and progress views (Student, Guardian with dependent-switch state hygiene, and Teacher grades/performance)
+- [x] Test accessibility and usability with synthetic data (WCAG 2.1 AA contrast, `>= 44pt` touch targets, screen-reader semantics, and 360×800 Playwright viewport validation)
 
 ## Sprint 11 - RabbitMQ and Notifications
 
-- [ ] Events between services
-- [ ] Message publishing and consumption
+- [x] Define grade publication events (`grade.published` only on `PUBLISHED` / `DRAFT -> PUBLISHED`; never on `DRAFT`) plus `student.created`, `activity.created`, `grade.created`
+- [x] Implement message publishing (`student-service`, `activity-service`, `grade-service`) and idempotent consumption (`notification-service`)
 
 ### `notification-service`
 
-- [ ] Event consumption
-- [ ] Notification simulation
+- [x] Event consumption (`edutrack.events` → `edutrack.notifications.queue`, `eventId` uniqueness, `TypePrecedence.INFERRED`)
+- [x] Notification delivery simulation (`[NOTIFICATION_DELIVERY]` structured logs + PostgreSQL `notification_db`)
+- [x] Authorized notifications API (`GET /notifications`, `GET /notifications/unread-count`, `GET /notifications/{id}`, `PATCH /notifications/{id}/read`) with RBAC, student/guardian ownership and immediate revocation enforcement
+- [x] Exponential retry (`max-attempts=3`) and Dead-Letter Queue (`edutrack.dlx` → `edutrack.notifications.dlq`) ([messaging-and-notifications.md](docs/messaging-and-notifications.md))
 
 ## Sprint 12 - API Gateway
 
-- [ ] Centralized gateway
-- [ ] Service routing
+- [x] Centralized gateway (`api-gateway` on `:8080`, Spring Cloud Gateway Server WebMVC)
+- [x] Service routing (`/api/*` across all 6 domain microservices, JWT passthrough, CORS, `X-Correlation-Id`, security headers/HSTS, `503` handling) ([api-gateway-and-devops.md](docs/api-gateway-and-devops.md))
 
 ### Quality and DevOps
 
-- [ ] GitHub Actions
-- [ ] Complete Dockerization
-- [ ] HTTPS-ready deployment configuration
-- [ ] Integration tests
-- [ ] Final README
+- [x] GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml) — 7 backend services + Web + Mobile + Docker Compose validation)
+- [x] Complete Dockerization (multi-stage non-root Dockerfiles for all 7 services + Nginx `frontend` + `docker-compose.full.yml`)
+- [x] HTTPS-ready deployment configuration (`server.forward-headers-strategy=framework`, HSTS, `deploy/nginx/edutrack-https.conf`, [deploy/README.md](deploy/README.md))
+- [x] Integration tests (`ApiGatewayIntegrationTest` + 149 total backend tests + 9 web + 11 mobile)
+- [x] Final README and architecture documentation updated
 
 ## Sprint 13 - Learning Analytics
 
-- [ ] Descriptive performance indicators and progress trends
-- [ ] Authorized dashboards and data quality checks
+- [x] Descriptive performance indicators and progress trends (`grade-service` `/analytics/overview`, `/analytics/students/{studentId}/trends` — mean, median, min/max, policy bands, period deltas `IMPROVING`/`STABLE`/`DECLINING`/`BASELINE`, strict null vs `0.00` separation)
+- [x] Authorized dashboards and data quality checks (`/analytics/data-quality`, RBAC/ownership isolation for `MANAGER`/`TEACHER`/`STUDENT`/`GUARDIAN`, EduTrack Web `/analytics` dashboard and `/api/analytics/**` gateway route) ([learning-analytics.md](docs/learning-analytics.md))
 
 ## Sprint 14 - AI Exploration
 
@@ -815,7 +885,23 @@ cp .env.example .env
 
 Update `.env` with your local credentials as needed. Real credentials should never be committed to the repository.
 
-## Start the Local Infrastructure
+## Quick Start — Single Command (`scripts/edutrack.sh`)
+
+Instead of opening separate terminal tabs for each service, you can start, inspect, tail logs, restart, and stop the entire local stack with one script:
+
+```bash
+./scripts/edutrack.sh start             # Docker (6 DBs + RabbitMQ) + 7 microservices (incl. API Gateway) + Web + Mobile
+./scripts/edutrack.sh start --seed      # Same as above + runs scripts/seed-demo-data.py automatically
+./scripts/edutrack.sh start --no-mobile # Skip Boletim+ Expo Web (:8088)
+./scripts/edutrack.sh status            # Show UP/DOWN status for all services and databases
+./scripts/edutrack.sh logs grade-service # Tail logs for a specific service (stored in logs/)
+./scripts/edutrack.sh restart student-service
+./scripts/edutrack.sh stop              # Stop local processes cleanly (keeps Docker containers & volumes intact)
+```
+
+Logs are written to `logs/<service>.log` (ignored by Git). Services already listening on their ports are automatically skipped to avoid port-binding conflicts.
+
+## Start the Local Infrastructure (Manual Mode)
 
 ```bash
 docker compose up -d
@@ -853,6 +939,82 @@ Classroom service Swagger UI:
 http://localhost:8082/swagger-ui/index.html
 ```
 
+## Run the Activity Service
+
+```bash
+cd activity-service
+./mvnw spring-boot:run
+```
+
+The activity service is available at:
+
+```text
+http://localhost:8083
+```
+
+Activity service Swagger UI:
+
+```text
+http://localhost:8083/swagger-ui/index.html
+```
+
+## Run the Grade Service
+
+```bash
+cd grade-service
+./mvnw spring-boot:run
+```
+
+The grade service is available at:
+
+```text
+http://localhost:8084
+```
+
+Grade service Swagger UI:
+
+```text
+http://localhost:8084/swagger-ui/index.html
+```
+
+## Run the Identity Service
+
+```bash
+cd identity-service
+./mvnw spring-boot:run
+```
+
+The identity service is available at:
+
+```text
+http://localhost:8085
+```
+
+Identity service Swagger UI:
+
+```text
+http://localhost:8085/swagger-ui/index.html
+```
+
+## Run the Notification Service
+
+```bash
+cd notification-service
+./mvnw spring-boot:run
+```
+
+The notification service is available at:
+
+```text
+http://localhost:8086
+```
+
+Notification service Swagger UI:
+
+```text
+http://localhost:8086/swagger-ui/index.html
+```
+
 ## Run the Frontend
 
 ```bash
@@ -871,8 +1033,21 @@ The frontend currently communicates with:
 
 | Service | URL |
 | --- | --- |
+| identity-service | http://localhost:8085 |
 | student-service | http://localhost:8081 |
 | classroom-service | http://localhost:8082 |
+| activity-service | http://localhost:8083 |
+| grade-service | http://localhost:8084 |
+
+## Run Boletim+ Mobile (React Native + Expo)
+
+```bash
+cd mobile
+npm ci
+npm run web      # Expo Web on http://localhost:8088
+```
+
+For Android Emulator (`EXPO_PUBLIC_API_HOST=10.0.2.2 npm run android`) or Expo Go on a physical phone (`EXPO_PUBLIC_API_HOST=<LAN_IP> npm start`), see [mobile/README.md](mobile/README.md) and [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md).
 
 ---
 
@@ -908,12 +1083,14 @@ The local PostgreSQL service ports are listed below:
 | `classroom-db` | `5434` |
 | `activity-db` | `5435` |
 | `grade-db` | `5436` |
+| `identity-db` | `5437` |
+| `notification-db` | `5438` |
 
 ---
 
-# Frontend Roadmap
+# Client Roadmap
 
-The web client supports student and classroom CRUD. Classroom details support enrollment and teaching assignments. Upcoming work covers assessments, report cards and authenticated role-specific views. See the [technical roadmap](#technical-roadmap) for sequencing.
+**EduTrack Web** (`frontend/`) supports authenticated student/classroom CRUD, search, Gradebook/Report Cards, 7-service API status (including API Gateway and Notification Service), and optional unified gateway routing (`VITE_API_GATEWAY_URL`). **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows with optional gateway routing (`EXPO_PUBLIC_API_GATEWAY_URL`). Upcoming client work covers Learning Analytics dashboards (Sprint 13), AI exploration (Sprint 14), and accessible teacher workflows (Sprints 15–23). See the [technical roadmap](#technical-roadmap) for sequencing.
 
 ---
 
@@ -942,8 +1119,6 @@ This project is being used to consolidate knowledge of:
 
 # Notes
 
-The `student-service` and `classroom-service` currently use PostgreSQL persistence with Spring Data JPA and Hibernate.
+All six domain microservices (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, and `notification-service`) use PostgreSQL 16 persistence (database-per-service) with Spring Data JPA and Hibernate, and enforce stateless HS256 JWT authentication and role/resource authorization behind the centralized **API Gateway** (`api-gateway`, `:8080`).
 
-The frontend communicates directly with both services during local development. Classroom CORS permits the local web origin (http://localhost:5173); production access policies remain planned. Use synthetic data until authentication, authorization and privacy controls are implemented.
-
-Additional microservices will be implemented incrementally following the project roadmap.
+Both clients (`http://localhost:5173` for EduTrack Web and `http://localhost:8088` for Boletim+ Expo Web) support either direct local service ports or unified routing via `api-gateway` (`http://localhost:8080/api`). For full Dockerized execution and HTTPS/TLS termination, see `docker-compose.full.yml` and [deploy/README.md](deploy/README.md). Always use synthetic data in local HTTP development environments.

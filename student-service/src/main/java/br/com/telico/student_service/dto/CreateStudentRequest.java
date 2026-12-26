@@ -14,6 +14,7 @@ public class CreateStudentRequest {
     private String guardianName;
     private Double averageScore;
     private Double attendanceRate;
+    private String identityUserId;
 
     public String getName() {
         return name;
@@ -93,5 +94,13 @@ public class CreateStudentRequest {
 
     public void setAttendanceRate(Double attendanceRate) {
         this.attendanceRate = attendanceRate;
+    }
+
+    public String getIdentityUserId() {
+        return identityUserId;
+    }
+
+    public void setIdentityUserId(String identityUserId) {
+        this.identityUserId = identityUserId;
     }
 }

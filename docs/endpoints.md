@@ -1,66 +1,406 @@
-# APIs do EduTrack
+# Endpoints — EduTrack Microservices
 
-## 1) student-service
-
-- `GET /students`, `POST /students`
-- `GET /students/{id}`, `PUT /students/{id}`, `DELETE /students/{id}`
-- `GET /students/search?name=Ana`
-- `GET /students/directory` para listar identificador, nome e matrícula
-
-## 2) classroom-service
-
-- `GET /classrooms`, `POST /classrooms`
-- `GET /classrooms/{id}`, `PUT /classrooms/{id}`, `DELETE /classrooms/{id}`
-- `POST /classrooms/{id}/students/{studentId}` e `DELETE /classrooms/{id}/students/{studentId}`
-- `GET /classrooms/{id}/students` para matrículas ativas e `?history=true` para o histórico
-- `GET /enrollments/active?studentId=1` para verificar vínculos ativos
-- `GET /subjects`, `POST /subjects`
-- `GET /academic-periods?schoolYear=2026`, `POST /academic-periods`
-- `GET /classrooms/{id}/assignments`, `POST /classrooms/{id}/assignments`
-
-O [guia do domínio acadêmico](academic-domain.md) detalha os contratos, as regras de matrícula e os vínculos de responsáveis.
-
-# Serviços planejados
-
-## 3) activity-service
-
-- `POST /activities`
-- `GET /activities`
-- `GET /activities/classroom/{classroomId}`
-
-### Entidade
-
-`Activity`
-- id
-- title
-- subject
-- classroomId
-- maxScore
-- dueDate
+> [!NOTE]
+> Use only synthetic data in local development. Authentication and resource-based authorization are planned for Sprint 9.
 
 ---
 
-## 4) grade-service
+## 1) `student-service` (`http://localhost:8081`)
 
-- `POST /grades`
-- `GET /grades/student/{studentId}`
-- `GET /grades/student/{studentId}/average`
+Swagger UI: `http://localhost:8081/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8081/v3/api-docs`
 
-### Entidade
+### Students (Implemented)
+- `GET /students`
+- `GET /students/{id}`
+- `GET /students/search?name={name}`
+- `POST /students`
+- `PUT /students/{id}`
+- `DELETE /students/{id}`
 
-`Grade`
-- id
-- studentId
-- activityId
-- score
+### Guardians (Implemented — Sprint 6)
+- `GET /guardians` (`?activeOnly=true`)
+- `GET /guardians/{id}`
+- `POST /guardians`
+- `PUT /guardians/{id}`
+- `DELETE /guardians/{id}` (soft deactivate)
+
+### Guardian-Student Relationships (Implemented — Sprint 6)
+- `GET /guardian-relationships` (`?guardianId=&studentId=&status=ACTIVE|REVOKED`)
+- `GET /guardian-relationships/{id}`
+- `GET /students/{studentId}/guardians` (`?activeOnly=true`)
+- `GET /guardians/{guardianId}/students` (`?activeOnly=true`)
+- `POST /guardian-relationships`
+- `PATCH /guardian-relationships/{id}/revoke`
+
+#### Example HTTP requests (`student-service`)
+
+```bash
+# Register a guardian (synthetic data)
+curl -X POST http://localhost:8081/guardians \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Maria Demo",
+    "email": "maria.demo@example.com",
+    "phone": "11999990000"
+  }'
+
+# Associate guardian with student
+curl -X POST http://localhost:8081/guardian-relationships \
+  -H "Content-Type: application/json" \
+  -d '{
+    "guardianId": 1,
+    "studentId": 1,
+    "relationshipType": "MOTHER",
+    "primaryGuardian": true,
+    "accessScope": "READ_ONLY_REPORT_CARD"
+  }'
+
+# List active dependents for a guardian
+curl "http://localhost:8081/guardians/1/students?activeOnly=true"
+
+# Revoke relationship preserving audit history
+curl -X PATCH http://localhost:8081/guardian-relationships/1/revoke \
+  -H "Content-Type: application/json" \
+  -d '{ "reason": "Updated legal authorization" }'
+```
 
 ---
 
-## 5) notification-service
+## 2) `classroom-service` (`http://localhost:8082`)
 
-Consumidor RabbitMQ de:
-- `student.created`
-- `activity.created`
-- `grade.created`
+Swagger UI: `http://localhost:8082/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8082/v3/api-docs`
 
-Função inicial: logging simulando envio de notificações.
+### Classrooms (Implemented)
+- `GET /classrooms`
+- `GET /classrooms/{id}`
+- `POST /classrooms`
+- `PUT /classrooms/{id}`
+- `DELETE /classrooms/{id}`
+
+### Subjects (Implemented — Sprint 6)
+- `GET /subjects` (`?activeOnly=true`)
+- `GET /subjects/{id}`
+- `POST /subjects`
+- `PUT /subjects/{id}`
+- `DELETE /subjects/{id}` (soft deactivate)
+
+### Academic Periods (Implemented — Sprint 6)
+- `GET /academic-periods` (`?schoolYear=2026&status=PLANNED|ACTIVE|CLOSED`)
+- `GET /academic-periods/{id}`
+- `POST /academic-periods`
+- `PUT /academic-periods/{id}`
+- `PATCH /academic-periods/{id}/status`
+
+### Teachers (Implemented — Sprint 6)
+- `GET /teachers` (`?activeOnly=true`)
+- `GET /teachers/{id}`
+- `POST /teachers`
+- `PUT /teachers/{id}`
+- `DELETE /teachers/{id}` (soft deactivate)
+
+### Teaching Assignments (Implemented — Sprint 6)
+- `GET /teaching-assignments` (`?teacherId=&classroomId=&subjectId=&academicPeriodId=&status=ACTIVE|INACTIVE`)
+- `GET /teaching-assignments/{id}`
+- `POST /teaching-assignments`
+- `PATCH /teaching-assignments/{id}/deactivate`
+
+### Enrollments (Implemented — Sprint 6)
+- `GET /enrollments` (`?studentId=&classroomId=&academicPeriodId=&status=ACTIVE|TRANSFERRED|COMPLETED|CANCELLED`)
+- `GET /enrollments/{id}`
+- `GET /enrollments/student/{studentId}/history`
+- `GET /classrooms/{classroomId}/enrollments` (`?academicPeriodId=&status=`)
+- `POST /enrollments` (validates `studentId` via `student-service` REST contract; returns `404` if missing, `503` if `student-service` is unreachable)
+- `PATCH /enrollments/{id}/status`
+- `POST /enrollments/{id}/transfer`
+
+#### Example HTTP requests (`classroom-service`)
+
+```bash
+# Create subject
+curl -X POST http://localhost:8082/subjects \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "MAT-101",
+    "name": "Mathematics",
+    "description": "Algebra and geometry",
+    "workloadHours": 80
+  }'
+
+# Create academic period
+curl -X POST http://localhost:8082/academic-periods \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "2026-S1",
+    "name": "1st Semester 2026",
+    "schoolYear": 2026,
+    "periodType": "SEMESTER",
+    "startDate": "2026-02-02",
+    "endDate": "2026-06-30",
+    "status": "ACTIVE",
+    "schoolCode": "SCH-01"
+  }'
+
+# Register teacher (academic profile, not login account)
+curl -X POST http://localhost:8082/teachers \
+  -H "Content-Type: application/json" \
+  -d '{
+    "employeeCode": "PROF-001",
+    "name": "Prof. Ana Demo",
+    "email": "ana.demo@school.example",
+    "specialization": "Mathematics"
+  }'
+
+# Create teaching assignment
+curl -X POST http://localhost:8082/teaching-assignments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "teacherId": 1,
+    "classroomId": 1,
+    "subjectId": 1,
+    "academicPeriodId": 1,
+    "weeklyHours": 4
+  }'
+
+# Enroll student (validates studentId against student-service)
+curl -X POST http://localhost:8082/enrollments \
+  -H "Content-Type: application/json" \
+  -d '{
+    "studentId": 1,
+    "classroomId": 1,
+    "academicPeriodId": 1,
+    "enrollmentDate": "2026-02-05"
+  }'
+
+# Transfer enrollment to another classroom preserving history
+curl -X POST http://localhost:8082/enrollments/1/transfer \
+  -H "Content-Type: application/json" \
+  -d '{
+    "targetClassroomId": 2,
+    "reason": "Shift change requested by guardian"
+  }'
+
+# Query student enrollment history
+curl http://localhost:8082/enrollments/student/1/history
+```
+
+---
+
+## 3) `activity-service` (`http://localhost:8083`)
+
+Swagger UI: `http://localhost:8083/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8083/v3/api-docs`
+
+### Activities (Implemented — Sprint 7)
+- `GET /activities` (`?classroomId=&subjectId=&academicPeriodId=&teachingAssignmentId=&type=&status=`)
+- `GET /activities/{id}`
+- `GET /activities/classroom/{classroomId}` (`?subjectId=&academicPeriodId=&type=&status=`)
+- `GET /activities/assignment/{teachingAssignmentId}` (`?type=&status=`)
+- `POST /activities` (validates `classroomId`, `subjectId`, `academicPeriodId`, and optional `teachingAssignmentId` via `classroom-service`; returns `404` if missing, `400` if subject inactive / period closed / `dueDate` outside period / assignment mismatch, `409` on duplicate scheduled activity, `503` if `classroom-service` is unreachable)
+- `PUT /activities/{id}` (blocked for `CLOSED` and `CANCELLED` activities)
+- `PATCH /activities/{id}/status` (`DRAFT -> PUBLISHED -> CLOSED` or `-> CANCELLED`)
+- `DELETE /activities/{id}` (soft cancel `CANCELLED`, blocked for `CLOSED` activities)
+
+Supported types (`ActivityType`): `EXAM`, `ASSIGNMENT`, `PROJECT`, `QUIZ`, `PARTICIPATION`, `RECOVERY`.
+
+#### Example HTTP requests (`activity-service`)
+
+```bash
+# Register an assessment linked to classroom, subject, period and optional teachingAssignment
+curl -X POST http://localhost:8083/activities \
+  -H "Content-Type: application/json" \
+  -d '{
+    "title": "Prova Bimestral 1",
+    "description": "Álgebra e Geometria",
+    "type": "EXAM",
+    "classroomId": 1,
+    "subjectId": 1,
+    "academicPeriodId": 1,
+    "teachingAssignmentId": 1,
+    "maxScore": 10.00,
+    "weight": 2.00,
+    "dueDate": "2026-04-20",
+    "dueTime": "08:30:00"
+  }'
+
+# List activities by classroom
+curl "http://localhost:8083/activities/classroom/1?type=EXAM"
+
+# Publish an activity
+curl -X PATCH http://localhost:8083/activities/1/status \
+  -H "Content-Type: application/json" \
+  -d '{ "status": "PUBLISHED" }'
+
+# Soft-cancel an activity (preserves history and releases scheduling uniqueness)
+curl -X DELETE http://localhost:8083/activities/1
+```
+
+---
+
+## 4) `grade-service` (`http://localhost:8084`)
+
+Swagger UI: `http://localhost:8084/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8084/v3/api-docs`
+
+### Grading Policies (Implemented — Sprint 8)
+- `GET /grading-policies` (`?activeOnly=true`)
+- `GET /grading-policies/{id}`
+- `POST /grading-policies`
+- `PUT /grading-policies/{id}` (increments `policyVersion`)
+- `DELETE /grading-policies/{id}` (soft deactivate)
+
+### Grades & Audit History (Implemented — Sprint 8)
+- `GET /grades` (`?studentId=&activityId=&classroomId=&subjectId=&academicPeriodId=&status=DRAFT|PUBLISHED`)
+- `GET /grades/{id}`
+- `GET /grades/student/{studentId}` (`?academicPeriodId=&subjectId=&status=`)
+- `GET /grades/student/{studentId}/average` (`?academicPeriodId=&subjectId=&publishedOnly=true|false`)
+- `GET /grades/{id}/history`
+- `GET /grades/student/{studentId}/history`
+- `POST /grades` (validates `studentId` in `student-service` and `activityId` in `activity-service`; rejects cancelled activity or `score > maxScore` with `400`, duplicate `(studentId, activityId)` with `409`, unreachable dependencies with `503`)
+- `PUT /grades/{id}` (records `GradeHistory` audit entry; enforces optional `expectedVersion` optimistic lock returning `409 Conflict` on stale writes)
+
+### Report Cards (Implemented — Sprint 8)
+- `GET /report-cards/student/{studentId}` (`?academicPeriodId=&publishedOnly=true|false`)
+
+### Learning Analytics (Implemented — Sprint 13)
+- `GET /analytics/overview` (`MANAGER` and `TEACHER` only; optional `?classroomId=&subjectId=&academicPeriodId=&publishedOnly=false`)
+- `GET /analytics/data-quality` (`MANAGER` and `TEACHER` only; optional `?classroomId=&subjectId=&academicPeriodId=`)
+- `GET /analytics/students/{studentId}/trends` (`MANAGER`, assigned `TEACHER`, own `STUDENT` and active `GUARDIAN`; optional `?subjectId=&publishedOnly=false`, forced `publishedOnly=true` for students/guardians)
+
+#### Example HTTP requests (`grade-service`)
+
+```bash
+# Configure a grading policy
+curl -X POST http://localhost:8084/grading-policies \
+  -H "Content-Type: application/json" \
+  -d '{
+    "code": "POL-2026",
+    "name": "School 2026 Weighted Policy",
+    "academicPeriodId": 1,
+    "passingScore": 6.00,
+    "averageStrategy": "WEIGHTED_AVERAGE",
+    "recoveryStrategy": "REPLACE_IF_HIGHER",
+    "roundingScale": 2,
+    "roundingStrategy": "HALF_UP",
+    "missingGradeAsZero": false
+  }'
+
+# Record a grade (score may be null for pending, or 0.00 for explicit zero)
+curl -X POST http://localhost:8084/grades \
+  -H "Content-Type: application/json" \
+  -d '{
+    "studentId": 1,
+    "activityId": 1,
+    "score": 8.50,
+    "status": "PUBLISHED",
+    "reason": "Initial exam grading"
+  }'
+
+# Generate student report card
+curl "http://localhost:8084/report-cards/student/1?publishedOnly=true"
+
+# Inspect grade audit history
+curl http://localhost:8084/grades/student/1/history
+```
+
+---
+
+## 5) `identity-service` (`http://localhost:8085`) — Implemented (Sprint 9)
+
+Swagger UI: `http://localhost:8085/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8085/v3/api-docs`
+
+All domain endpoints across `student-service`, `classroom-service`, `activity-service`, and `grade-service` now require an `Authorization: Bearer <token>` header obtained from `POST /auth/login`. Full RBAC matrix and resource boundaries are documented in [identity-and-access.md](identity-and-access.md).
+
+### Authentication & Accounts
+- `GET /auth/health` (public health check)
+- `POST /auth/login` (public — validates BCrypt password for active account, returns HS256 `accessToken` + user profile without `passwordHash`)
+- `GET /auth/me` (authenticated — returns current user profile)
+- `GET /auth/users` (`MANAGER` only — optional `?role=MANAGER|TEACHER|STUDENT|GUARDIAN`)
+- `POST /auth/users` (`MANAGER` only — creates user account with role and optional `linkedEntityId`; `409` on duplicate email)
+- `PATCH /auth/users/{id}/link` (`MANAGER` only — links account to domain entity ID)
+- `PATCH /auth/users/{id}/deactivate` (`MANAGER` only — deactivates account so subsequent logins fail with `401`)
+
+### Additional Role-Scoped Endpoints Added in Sprint 9
+- `GET http://localhost:8081/students/me` (`STUDENT` only — returns authenticated student's own profile with masked CPF)
+- `GET http://localhost:8081/guardians/me/students` (`GUARDIAN` only — returns only `ACTIVE` relationships for the authenticated active guardian)
+- `GET http://localhost:8082/teachers/me/assignments` (`TEACHER` only — returns only `ACTIVE` teaching assignments for the authenticated active teacher)
+
+#### Example HTTP requests (`identity-service`)
+
+```bash
+# Authenticate as synthetic development manager
+TOKEN=$(curl -s -X POST http://localhost:8085/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{ "email": "manager@edutrack.local", "password": "Manager123!" }' \
+  | python3 -c "import sys, json; print(json.load(sys.stdin)['accessToken'])")
+
+# Inspect current user profile
+curl http://localhost:8085/auth/me \
+  -H "Authorization: Bearer $TOKEN"
+
+# Call protected domain API with Bearer JWT
+curl http://localhost:8081/students \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 6) `notification-service` (`http://localhost:8086`) — Implemented (Sprint 11)
+
+Swagger UI: `http://localhost:8086/swagger-ui/index.html` · OpenAPI JSON: `http://localhost:8086/v3/api-docs`
+
+Consumes domain events from RabbitMQ (`edutrack.events` → `edutrack.notifications.queue` with exponential retry and DLQ `edutrack.notifications.dlq`). All REST endpoints require a valid Bearer JWT and enforce role/ownership rules (students and active guardians see only `STUDENT_AND_GUARDIAN` `grade.published` notifications; revoked guardians lose access immediately). See [messaging-and-notifications.md](messaging-and-notifications.md).
+
+### Notifications
+- `GET /notifications` (`?studentId=&eventType=&unreadOnly=false`) — returns notifications scoped to the caller's role
+- `GET /notifications/unread-count` (`?studentId=`) — returns `{ "unreadCount": N }` for authorized unread notifications
+- `GET /notifications/{id}` — returns a single notification after role/ownership validation (`403` if outside scope, `404` if missing)
+- `PATCH /notifications/{id}/read` — marks an authorized notification as read, recording `readAt` and `readByUserId`
+
+#### Example HTTP requests (`notification-service`)
+
+```bash
+# List authorized notifications
+curl http://localhost:8086/notifications \
+  -H "Authorization: Bearer $TOKEN"
+
+# Count unread notifications
+curl http://localhost:8086/notifications/unread-count \
+  -H "Authorization: Bearer $TOKEN"
+
+# Mark notification as read
+curl -X PATCH http://localhost:8086/notifications/1/read \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## 7) `api-gateway` (`http://localhost:8080`) — Implemented (Sprint 12)
+
+Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (stripping `/api`) to all six domain microservices while preserving `Authorization: Bearer <token>`, injecting `X-Correlation-Id` and security headers (including HSTS on HTTPS/`X-Forwarded-Proto: https`), and returning structured `503` responses if a downstream service is unreachable. See [api-gateway-and-devops.md](api-gateway-and-devops.md).
+
+### Gateway Operations & Unified Routes
+- `GET /gateway/health` (public — gateway status and route count)
+- `GET /gateway/routes` (public — route catalog)
+- `GET /actuator/health` (public — container health probe)
+- `/api/auth/**` → `identity-service` (`:8085`)
+- `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**` → `classroom-service` (`:8082`)
+- `/api/activities/**` → `activity-service` (`:8083`)
+- `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
+- `/api/notifications/**` → `notification-service` (`:8086`)
+
+#### Example HTTP requests (`api-gateway`)
+
+```bash
+# Check gateway health and route catalog
+curl http://localhost:8080/gateway/health
+curl http://localhost:8080/gateway/routes
+
+# Login through unified API Gateway
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"manager@edutrack.local","password":"Manager123!"}' \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['accessToken'])")
+
+# Call any domain service through the single gateway port (:8080)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/students
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/notifications
+```

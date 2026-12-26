@@ -17,7 +17,7 @@ import br.com.telico.classroom_service.model.Classroom;
 import br.com.telico.classroom_service.service.ClassroomService;
 import jakarta.validation.Valid;
 
-@CrossOrigin(origins = "http://localhost:5173")
+@CrossOrigin(origins = {"http://localhost:5173", "http://localhost:8088", "http://127.0.0.1:8088"})
 @RestController
 @RequestMapping("/classrooms")
 public class ClassroomController {

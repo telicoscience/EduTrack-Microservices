@@ -1,9 +1,12 @@
 import { Link, useParams } from "react-router-dom";
 import { getStudentById } from "../api/StudentsApi";
 import useResource from "../hooks/useResource";
+import { useAuth } from "../context/useAuth";
 
 export default function StudentDetailsPage() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const isManager = user?.role === "MANAGER";
   const { data: student, loading, error } = useResource(getStudentById, id);
 
   return (
@@ -11,7 +14,7 @@ export default function StudentDetailsPage() {
       <Link className="back-link" to="/students">← Back to Students</Link>
       <div className="page-header">
         <h1>{student?.name ?? "Student Details"}</h1>
-        {student && <Link className="button" to={`/students/${id}/edit`}>Edit Student</Link>}
+        {student && isManager && <Link className="button" to={`/students/${id}/edit`}>Edit Student</Link>}
       </div>
       {loading && <p role="status">Loading…</p>}
       {error && <p className="error" role="alert">{error}</p>}

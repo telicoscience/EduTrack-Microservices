@@ -1,3 +1,4 @@
+import { useAuth } from "../context/useAuth";
 import RecordList from "../components/RecordList";
 import { getClassrooms, deleteClassroom } from "../api/ClassroomsApi";
 
@@ -7,8 +8,9 @@ const columns = {
 };
 
 export default function ClassroomsPage() {
+  const { user } = useAuth();
   return (
-    <RecordList title="Classroom" path="/classrooms" columns={columns}
-      load={getClassrooms} remove={deleteClassroom} details />
+    <RecordList details={user?.role === "MANAGER"} title="Classroom" path="/classrooms" columns={columns}
+      load={getClassrooms} remove={deleteClassroom} />
   );
 }

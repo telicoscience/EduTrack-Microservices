@@ -1,0 +1,206 @@
+import React from "react";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { BoletimHeader } from "../components/BoletimHeader";
+import { Banner, FooterNote, Pill } from "../components/UiPrimitives";
+import {
+  formatScore,
+  translateAcademicResult,
+  translatePublicationStatus,
+} from "../domain/academicHelpers";
+import { COLORS, RADII, SPACING } from "../theme/tokens";
+
+export function SubjectReportDetailScreen({
+  role,
+  studentName,
+  periodLabel,
+  subjectName,
+  entry,
+  onBack,
+  onSignOut,
+}) {
+  const resultMeta = translateAcademicResult(entry.academicResult);
+  const pubMeta = translatePublicationStatus(entry.publicationStatus);
+  const grades = entry.grades || [];
+  const regularGrades = grades.filter((g) => g.activityType !== "RECOVERY");
+  const recoveryGrades = grades.filter((g) => g.activityType === "RECOVERY");
+
+  const summaryBg =
+    resultMeta.tone === "success"
+      ? COLORS.successBg
+      : resultMeta.tone === "warning"
+      ? COLORS.warningBg
+      : resultMeta.tone === "danger"
+      ? COLORS.dangerBg
+      : COLORS.primarySoftBg;
+
+  const summaryAccent =
+    resultMeta.tone === "success"
+      ? COLORS.primary
+      : resultMeta.tone === "warning"
+      ? COLORS.warningText
+      : resultMeta.tone === "danger"
+      ? COLORS.dangerText
+      : COLORS.primarySoftText;
+
+  return (
+    <View style={styles.screen}>
+      <BoletimHeader role={role} onBack={onBack} onSignOut={onSignOut} />
+      <ScrollView contentContainerStyle={styles.content}>
+        <Text style={styles.title} accessibilityRole="header">
+          {subjectName}
+        </Text>
+        <Text style={styles.subtitle}>
+          {studentName} • {periodLabel}
+        </Text>
+
+        <View style={styles.pillRow}>
+          <Pill label={resultMeta.label} tone={resultMeta.tone} />
+          <Pill label={pubMeta.label} tone={pubMeta.tone} />
+        </View>
+
+        <View style={[styles.summaryCard, { backgroundColor: summaryBg }]} accessibilityRole="summary">
+          <Text style={styles.summaryLabel}>Média final da disciplina</Text>
+          <Text style={[styles.bigScore, { color: summaryAccent }]}>
+            {formatScore(entry.finalAverage, 2)}
+          </Text>
+          <Text style={styles.summaryMeta}>
+            {resultMeta.label} • Média mínima configurada:{" "}
+            {formatScore(entry.policy?.passingScore ?? 6, 1)}
+          </Text>
+          {entry.recoveryScore !== null && entry.recoveryScore !== undefined ? (
+            <Text style={styles.summaryMeta}>
+              Média regular: {formatScore(entry.regularAverage, 2)} • Recuperação:{" "}
+              {formatScore(entry.recoveryScore, 2)}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionHeading}>Avaliações publicadas</Text>
+          {regularGrades.length === 0 ? (
+            <Text style={styles.emptyText}>Nenhuma avaliação regular publicada neste período.</Text>
+          ) : (
+            regularGrades.map((grade, idx) => (
+              <View
+                key={grade.id || `${grade.activityId}-${idx}`}
+                style={[styles.gradeRow, idx > 0 && styles.gradeRowBorder]}
+              >
+                <View style={styles.gradeInfo}>
+                  <Text style={styles.gradeTitle}>{grade.activityTitle || `Atividade #${grade.activityId}`}</Text>
+                  <Text style={styles.gradeSub}>
+                    {grade.activityType} • Peso {formatScore(grade.activityWeight ?? 1, 1)} • Máx.{" "}
+                    {formatScore(grade.activityMaxScore ?? 10, 1)}
+                  </Text>
+                </View>
+                <Text
+                  style={styles.gradeScore}
+                  accessibilityLabel={
+                    grade.score === null || grade.score === undefined
+                      ? "Nota pendente"
+                      : `Nota ${formatScore(grade.score, 1)}`
+                  }
+                >
+                  {formatScore(grade.score, 1)}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+
+        {recoveryGrades.length > 0 ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionHeading}>Recuperação</Text>
+            {recoveryGrades.map((grade, idx) => (
+              <View
+                key={grade.id || `rec-${idx}`}
+                style={[styles.gradeRow, idx > 0 && styles.gradeRowBorder]}
+              >
+                <View style={styles.gradeInfo}>
+                  <Text style={styles.gradeTitle}>{grade.activityTitle || "Avaliação de recuperação"}</Text>
+                  <Text style={styles.gradeSub}>
+                    Regra: {entry.policy?.recoveryStrategy || "REPLACE_IF_HIGHER"}
+                  </Text>
+                </View>
+                <Text style={styles.gradeScore}>{formatScore(grade.score, 1)}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null}
+
+        <Banner
+          title={`${pubMeta.label} (${entry.gradedCount} lançadas • ${entry.missingCount} pendentes • ${entry.zeroCount} zeros)`}
+          message={
+            entry.missingCount > 0
+              ? "Há avaliações pendentes (—). Notas pendentes não são tratadas como zero, salvo se a política da escola indicar o contrário."
+              : "Todas as avaliações registradas nesta disciplina foram contabilizadas segundo a política vigente da escola."
+          }
+          tone={entry.missingCount > 0 ? "warning" : "info"}
+        />
+
+        {entry.policy ? (
+          <View style={styles.card}>
+            <Text style={styles.sectionHeading}>Política de avaliação aplicada</Text>
+            <Text style={styles.policyLine}>
+              {entry.policy.name} ({entry.policy.code} v{entry.policy.policyVersion})
+            </Text>
+            <Text style={styles.policyLine}>
+              Cálculo: {entry.policy.averageStrategy} • Arredondamento: {entry.policy.roundingStrategy} (
+              {entry.policy.roundingScale} casas)
+            </Text>
+            <Text style={styles.policyLine}>
+              Nota ausente conta como zero? {entry.policy.missingGradeAsZero ? "Sim" : "Não"}
+            </Text>
+          </View>
+        ) : null}
+
+        <FooterNote />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: COLORS.canvasBg },
+  content: { padding: SPACING.md, maxWidth: 540, width: "100%", alignSelf: "center" },
+  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
+  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
+  pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: SPACING.md },
+  summaryCard: {
+    borderRadius: RADII.md,
+    padding: SPACING.md + 2,
+    marginBottom: SPACING.md,
+  },
+  summaryLabel: { fontSize: 13, color: COLORS.textMuted, fontWeight: "600" },
+  bigScore: { fontSize: 36, fontWeight: "800", marginVertical: 4 },
+  summaryMeta: { fontSize: 13, color: COLORS.textPrimary, marginTop: 2 },
+  card: {
+    backgroundColor: COLORS.cardBg,
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderColor: COLORS.cardBorder,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  sectionHeading: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+  },
+  gradeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 12,
+  },
+  gradeRowBorder: {
+    borderTopWidth: 1,
+    borderTopColor: COLORS.divider,
+  },
+  gradeInfo: { flex: 1, paddingRight: 12 },
+  gradeTitle: { fontSize: 15, fontWeight: "700", color: COLORS.textPrimary },
+  gradeSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  gradeScore: { fontSize: 17, fontWeight: "800", color: COLORS.primary },
+  emptyText: { fontSize: 14, color: COLORS.textMuted },
+  policyLine: { fontSize: 13, color: COLORS.textMuted, marginTop: 3 },
+});

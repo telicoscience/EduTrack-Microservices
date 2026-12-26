@@ -1,0 +1,81 @@
+flowchart LR
+    subgraph Clients["Clients (HTTP/HTTPS + Bearer JWT)"]
+        WEB["EduTrack Web (:5173 / Nginx :8089)<br/>React + Vite"]
+        MOB["Boletim+ Mobile (:8088 / Expo Go)<br/>React Native + Expo"]
+    end
+
+    subgraph Edge["Edge Layer (HTTPS-ready)"]
+        GW["api-gateway (:8080)<br/>Spring Cloud Gateway WebMVC<br/>/api/* -> strip /api + Security Headers + Correlation ID"]
+    end
+
+    subgraph IdentityContext["identity-service (:8085) — identity_db"]
+        UA["UserAccount<br/>(BCrypt + HS256 JWT)"]
+    end
+
+    subgraph StudentContext["student-service (:8081) — student_db"]
+        S["Student<br/>(LGPD CPF projection)"]
+        G["Guardian"]
+        GSR["GuardianStudentRelationship"]
+        S --- GSR
+        G --- GSR
+    end
+
+    subgraph ClassroomContext["classroom-service (:8082) — classroom_db"]
+        C["Classroom"]
+        SUB["Subject"]
+        AP["AcademicPeriod"]
+        T["Teacher"]
+        TA["TeachingAssignment"]
+        E["Enrollment (studentId: Long)"]
+        C --- TA
+        SUB --- TA
+        AP --- TA
+        T --- TA
+        C --- E
+        AP --- E
+    end
+
+    subgraph ActivityContext["activity-service (:8083) — activity_db"]
+        ACT["Activity<br/>(classroomId, subjectId, periodId, assignmentId)"]
+    end
+
+    subgraph GradeContext["grade-service (:8084) — grade_db"]
+        GP["GradingPolicy"]
+        GR["Grade (@Version)"]
+        GH["GradeHistory (actorUserId, actorRole)"]
+        GR --- GH
+    end
+
+    subgraph Messaging["RabbitMQ (:5672 / :15672)"]
+        EX["TopicExchange: edutrack.events"]
+        Q["Queue: edutrack.notifications.queue"]
+        DLQ["DLX: edutrack.dlx -> edutrack.notifications.dlq"]
+        EX --> Q
+        Q -. "after 3 retries" .-> DLQ
+    end
+
+    subgraph NotificationContext["notification-service (:8086) — notification_db"]
+        NOTIF["Notification<br/>(UNIQUE eventId, RBAC/audience)"]
+    end
+
+    WEB --> GW
+    MOB --> GW
+    GW -- "/api/auth/**" --> UA
+    GW -- "/api/students/**, /api/guardians/**" --> StudentContext
+    GW -- "/api/classrooms/**, /api/enrollments/**" --> ClassroomContext
+    GW -- "/api/activities/**" --> ActivityContext
+    GW -- "/api/grades/**, /api/report-cards/**" --> GradeContext
+    GW -- "/api/notifications/**" --> NotificationContext
+
+    E -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
+    ACT -. "REST + JWT: /classrooms, /subjects, /academic-periods, /teachers/me/assignments" .-> ClassroomContext
+    GR -. "REST + JWT: /students/{id}, /students/me, /guardians/me/students" .-> S
+    GR -. "REST + JWT: /activities/{id}" .-> ACT
+    GR -. "REST + JWT: /teachers/me/assignments, /enrollments" .-> ClassroomContext
+
+    S == "AMQP: student.created" ==> EX
+    ACT == "AMQP: activity.created" ==> EX
+    GR == "AMQP: grade.created, grade.published" ==> EX
+    Q == "@RabbitListener" ==> NOTIF
+    NOTIF -. "REST + JWT: /students/me, /guardians/me/students" .-> S
+    NOTIF -. "REST + JWT: /teachers/me/assignments" .-> ClassroomContext

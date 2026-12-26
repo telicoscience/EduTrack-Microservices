@@ -18,14 +18,10 @@ import br.com.telico.student_service.exception.StudentNotFoundException;
 
 public class StudentServiceTest {
 
-    private StudentService serviceFor(StudentRepository repository) {
-        return new StudentService(repository, Mockito.mock(EnrollmentDirectory.class));
-    }
-
     @Test
     void shouldReturnAllStudents() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
 
         when(repository.findAll()).thenReturn(List.of(
             new Student(1L, "João"),
@@ -41,7 +37,7 @@ public class StudentServiceTest {
     @Test
     void shouldReturnStudentById() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
 
         when(repository.findById(7L)).thenReturn(Optional.of(
             new Student(7L, "João")
@@ -56,7 +52,7 @@ public class StudentServiceTest {
     @Test
     void shouldSearchStudentByName() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
 
         when(repository.findByNameContainingIgnoreCase("Ana")).thenReturn(List.of(
             new Student(1L, "Ana")
@@ -71,7 +67,7 @@ public class StudentServiceTest {
     @Test
     void shouldCreateStudent() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
 
         when(repository.save(Mockito.any(Student.class))).thenReturn(
             new Student(
@@ -100,7 +96,7 @@ public class StudentServiceTest {
     @Test
     void shouldUpdateStudent() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
         Student existingStudent = new Student(1L, "José");
 
         when(repository.findById(1L)).thenReturn(Optional.of(existingStudent));
@@ -117,21 +113,21 @@ public class StudentServiceTest {
 
     @Test
     void shouldDeleteStudent() {
-        StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentRepository repositoty = Mockito.mock(StudentRepository.class);
+        StudentService service = new StudentService(repositoty);
 
         Student existingStudent = new Student(1L, "José");
-
-        when(repository.findById(1L)).thenReturn(Optional.of(existingStudent));
+        
+        when(repositoty.findById(1L)).thenReturn(Optional.of(existingStudent));
 
         service.delete(1L);
-        verify(repository).delete(existingStudent);
+        verify(repositoty).delete(existingStudent);       
     }
 
     @Test
     void shouldThrowStudentNotFoundExceptionWhenDeletingMissingStudent() {
         StudentRepository repository = Mockito.mock(StudentRepository.class);
-        StudentService service = serviceFor(repository);
+        StudentService service = new StudentService(repository);
 
         when(repository.findById(999L)).thenReturn(Optional.empty());
 

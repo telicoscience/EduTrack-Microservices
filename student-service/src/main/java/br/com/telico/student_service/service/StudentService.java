@@ -1,9 +1,10 @@
 package br.com.telico.student_service.service;
 
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import br.com.telico.student_service.messaging.StudentEventPublisher;
 import br.com.telico.student_service.model.Student;
-import br.com.telico.student_service.dto.StudentSummary;
 import br.com.telico.student_service.repository.StudentRepository;
 import br.com.telico.student_service.exception.StudentNotFoundException;
 import br.com.telico.student_service.dto.CreateStudentRequest;
@@ -11,22 +12,22 @@ import br.com.telico.student_service.dto.CreateStudentRequest;
 @Service
 public class StudentService {
    private final StudentRepository studentRepository;
+   private final StudentEventPublisher eventPublisher;
 
-   private final EnrollmentDirectory enrollments;
+   public StudentService(StudentRepository studentRepository) {
+       this(studentRepository, null);
+   }
 
-    public StudentService(StudentRepository studentRepository, EnrollmentDirectory enrollments) {
-        this.enrollments = enrollments;
-        this.studentRepository = studentRepository;
-    }
+   @Autowired
+   public StudentService(StudentRepository studentRepository, StudentEventPublisher eventPublisher) {
+       this.studentRepository = studentRepository;
+       this.eventPublisher = eventPublisher;
+   }
         
 
 
     public List<Student> findAll() {
         return studentRepository.findAll();
-    }
-
-    public List<StudentSummary> directory() {
-        return studentRepository.findAllByOrderByNameAscIdAsc();
     }
 
     public Student create(CreateStudentRequest request) {
@@ -42,8 +43,13 @@ public class StudentService {
         student.setGuardianName(request.getGuardianName());
         student.setAverageScore(request.getAverageScore());
         student.setAttendanceRate(request.getAttendanceRate());
+        student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
 
-        return studentRepository.save(student);
+        Student saved = studentRepository.save(student);
+        if (eventPublisher != null) {
+            eventPublisher.publishStudentCreated(saved);
+        }
+        return saved;
     }
 
     
@@ -71,13 +77,23 @@ public class StudentService {
         student.setGuardianName(request.getGuardianName());
         student.setAverageScore(request.getAverageScore());
         student.setAttendanceRate(request.getAttendanceRate());
+        if (request.getIdentityUserId() != null) {
+            student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
+        }
 
         return studentRepository.save(student);
     }
 
     public void delete(Long id) {
         Student student = findById(id);
-        enrollments.requireNoActiveEnrollment(id);
         studentRepository.delete(student);
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 }

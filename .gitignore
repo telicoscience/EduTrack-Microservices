@@ -1,2 +1,45 @@
 .env
 .env.local
+
+# Java / Maven
+target/
+*.class
+
+# Spring Boot
+*.log
+logs/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# Node.js / React / Vite / Expo
+node_modules/
+dist/
+coverage/
+.expo/
+web-build/
+
+# Environment
+.env.*.local
+
+# Operating System
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Arquivos temporários dos testes
+matriculados-*.txt
+avaliados-*.txt
+estudante-lab.json
+
+# TLS certificates for local HTTPS testing
+deploy/certs/

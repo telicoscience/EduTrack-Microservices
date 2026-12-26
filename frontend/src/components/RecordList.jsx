@@ -1,8 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import useResource from "../hooks/useResource";
+import { useAuth } from "../context/useAuth";
 
 export default function RecordList({ title, path, columns, load, remove, details = false }) {
+  const { user } = useAuth();
+  const isManager = user?.role === "MANAGER";
+  const showActions = details || isManager;
   const { data, loading, error, refresh } = useResource(load);
   const [deleting, setDeleting] = useState(null);
   const [deleteError, setDeleteError] = useState("");
@@ -28,7 +32,7 @@ export default function RecordList({ title, path, columns, load, remove, details
         <div className="actions">
           <button className="button secondary" disabled={loading || deleting !== null}
             onClick={() => { setDeleteError(""); refresh(); }}>Refresh</button>
-          <Link className="button" to={`${path}/new`}>Add {title}</Link>
+          {isManager && <Link className="button" to={`${path}/new`}>Add {title}</Link>}
         </div>
       </div>
 
@@ -41,23 +45,27 @@ export default function RecordList({ title, path, columns, load, remove, details
             <thead>
               <tr>
                 {Object.entries(columns).map(([key, label]) => <th key={key}>{label}</th>)}
-                <th className="actions-column">Actions</th>
+                {showActions && <th className="actions-column">Actions</th>}
               </tr>
             </thead>
             <tbody>
               {data.map(record => (
                 <tr key={record.id}>
                   {Object.keys(columns).map(key => <td key={key}>{record[key] ?? "—"}</td>)}
-                  <td>
-                    <div className="row-actions">
-                      {details && <Link to={`${path}/${record.id}`}>View Details</Link>}
-                      <Link to={`${path}/${record.id}/edit`}>Edit</Link>
-                      <button className="delete" disabled={deleting !== null}
-                        onClick={() => handleDelete(record)}>
-                        {deleting === record.id ? "Deleting…" : "Delete"}
-                      </button>
-                    </div>
-                  </td>
+                  {showActions && (
+                    <td>
+                      <div className="row-actions">
+                        {details && <Link to={`${path}/${record.id}`}>View Details</Link>}
+                        {isManager && <Link to={`${path}/${record.id}/edit`}>Edit</Link>}
+                        {isManager && (
+                          <button className="delete" disabled={deleting !== null}
+                            onClick={() => handleDelete(record)}>
+                            {deleting === record.id ? "Deleting…" : "Delete"}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

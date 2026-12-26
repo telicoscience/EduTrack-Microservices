@@ -1,0 +1,27 @@
+import { request, gradeUrl } from "./client.js";
+
+export const getGrades = (signal) => request(`${gradeUrl}/grades`, { signal });
+
+export const getGradingPolicies = (signal) =>
+  request(`${gradeUrl}/grading-policies?activeOnly=true`, { signal });
+
+export const getStudentReportCard = (studentId, { academicPeriodId, publishedOnly = false } = {}, signal) => {
+  const params = new URLSearchParams();
+  if (academicPeriodId != null && academicPeriodId !== "") {
+    params.set("academicPeriodId", String(academicPeriodId));
+  }
+  if (publishedOnly) {
+    params.set("publishedOnly", "true");
+  }
+  const query = params.toString() ? `?${params.toString()}` : "";
+  return request(`${gradeUrl}/report-cards/student/${studentId}${query}`, { signal });
+};
+
+export const getStudentGradeHistory = (studentId, signal) =>
+  request(`${gradeUrl}/grades/student/${studentId}/history`, { signal });
+
+export const recordGrade = (data) =>
+  request(`${gradeUrl}/grades`, { method: "POST", data });
+
+export const updateGrade = (id, data) =>
+  request(`${gradeUrl}/grades/${id}`, { method: "PUT", data });

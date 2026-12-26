@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
+import { getActivities } from "../src/api/ActivitiesApi.js";
+import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
+import { login, logout } from "../src/api/AuthApi.js";
+import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -42,4 +47,105 @@ test("a missing student is distinct from an unavailable server", async t => {
   await assert.rejects(getStudentById(3), /HTTP 502/);
   fetch.mock.mockImplementation(async () => { throw new TypeError("Network error"); });
   await assert.rejects(getStudentById(3), /Could not reach/);
+});
+
+test("grade recording preserves zero distinctly from null and handles 409/503", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ id: 1, score: 0 }));
+  await recordGrade({ studentId: 1, activityId: 2, score: 0, status: "DRAFT" });
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.equal(url, "http://localhost:8084/grades");
+  assert.equal(JSON.parse(options.body).score, 0);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Stale grade version" }, { status: 409 }));
+  await assert.rejects(recordGrade({ studentId: 1, activityId: 2, score: null }), /Stale grade version/);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "activity-service down" }, { status: 503 }));
+  await assert.rejects(getActivities(), /activity-service down/);
+});
+
+test("report card request encodes optional period and publishedOnly filters", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ studentId: 5, subjects: [] }));
+  await getStudentReportCard(5, { academicPeriodId: 2026, publishedOnly: true });
+  assert.equal(
+    fetch.mock.calls[0].arguments[0],
+    "http://localhost:8084/report-cards/student/5?academicPeriodId=2026&publishedOnly=true"
+  );
+});
+
+test("login attaches Bearer token on subsequent API calls and handles 401/403", async t => {
+  clearAuthSession();
+  const fetch = t.mock.method(globalThis, "fetch", async url => {
+    if (url.endsWith("/auth/login")) {
+      return Response.json({
+        accessToken: "jwt-demo-token",
+        tokenType: "Bearer",
+        user: { id: 1, email: "manager@edutrack.local", fullName: "Marina", role: "MANAGER" },
+      });
+    }
+    return Response.json([]);
+  });
+
+  await login("manager@edutrack.local", "Manager123!");
+  await getActivities();
+  assert.equal(fetch.mock.calls[1].arguments[1].headers.Authorization, "Bearer jwt-demo-token");
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Authentication required" }, { status: 401 }));
+  await assert.rejects(getActivities(), /Authentication required/);
+
+  fetch.mock.mockImplementation(async () => Response.json({ message: "Forbidden for role" }, { status: 403 }));
+  await assert.rejects(getActivities(), /Forbidden for role/);
+
+  logout();
+  fetch.mock.mockImplementation(async () => Response.json([]));
+  await getActivities();
+  assert.equal(fetch.mock.calls[4].arguments[1].headers, undefined);
+});
+
+
+test("resolveServiceUrls supports unified API Gateway URL and direct-port fallback", () => {
+  const direct = resolveServiceUrls({});
+  assert.equal(direct.gatewayUrl, "http://localhost:8080");
+  assert.equal(direct.studentUrl, "http://localhost:8081");
+  assert.equal(direct.notificationUrl, "http://localhost:8086");
+
+  const viaGateway = resolveServiceUrls({ VITE_API_GATEWAY_URL: "https://edutrack.example/api/" });
+  assert.equal(viaGateway.gatewayUrl, "https://edutrack.example");
+  assert.equal(viaGateway.identityUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.studentUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.gradeUrl, "https://edutrack.example/api");
+  assert.equal(viaGateway.notificationUrl, "https://edutrack.example/api");
+});
+
+
+test("analytics API encodes overview, data-quality and student trends filters", async t => {
+  const { getAnalyticsOverview, getAnalyticsDataQuality, getStudentProgressTrends } = await import("../src/api/AnalyticsApi.js");
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true }));
+
+  await getAnalyticsOverview({ classroomId: 2, publishedOnly: true });
+  await getAnalyticsDataQuality({ academicPeriodId: 1 });
+  await getStudentProgressTrends(10, { subjectId: 3, publishedOnly: true });
+
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8084/analytics/overview?classroomId=2&publishedOnly=true");
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8084/analytics/data-quality?academicPeriodId=1");
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8084/analytics/students/10/trends?subjectId=3&publishedOnly=true");
+});
+
+test("roster and enrollment target the selected academic period", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  await getRoster(4, "7");
+  await enroll(4, "15", "7");
+  assert.match(fetch.mock.calls[0].arguments[0], /\/classrooms\/4\/enrollments\?academicPeriodId=7&status=ACTIVE$/);
+  const [url, options] = fetch.mock.calls[1].arguments;
+  assert.match(url, /\/enrollments$/);
+  assert.equal(options.method, "POST");
+  assert.deepEqual(JSON.parse(options.body), { classroomId: 4, studentId: 15, academicPeriodId: 7 });
+});
+
+test("withdrawal preserves history by cancelling an enrollment", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await withdraw(19);
+  const [url, options] = fetch.mock.calls[0].arguments;
+  assert.match(url, /\/enrollments\/19\/status$/);
+  assert.equal(options.method, "PATCH");
+  assert.deepEqual(JSON.parse(options.body), { status: "CANCELLED" });
 });

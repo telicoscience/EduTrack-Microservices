@@ -66,4 +66,543 @@ Implementar atualização de alunos com persistência real.
 - `save()` no JPA pode inserir ou atualizar
 - Logs do Spring indicam problemas de rota, injeção, banco e validação
 
+---
 
+# 2026-12-16 — Validação e encerramento da Sprint 5
+
+## Problema resolvido
+Consolidar evidências automatizadas para todos os critérios de aceitação da Sprint 5 (issue #2), complementando os testes manuais realizados localmente pelo proprietário.
+
+## Conceitos técnicos empregados
+- Testes unitários de serviço com JUnit 5 e Mockito (`student-service` e `classroom-service`).
+- Testes unitários da camada cliente HTTP do frontend com `node:test` e mock de `fetch`.
+- Análise estática com ESLint e build de produção com Vite.
+- Testes End-to-End (E2E) com Playwright controlando Chromium real contra APIs Spring Boot e bancos PostgreSQL descartáveis.
+- Centralização de requisições HTTP (`frontend/src/api/client.js`) e configuração via variáveis de ambiente (`VITE_STUDENT_API_URL`, `VITE_CLASSROOM_API_URL`).
+
+## Decisões arquiteturais
+- Executar a suíte E2E contra containers PostgreSQL descartáveis (`--rm`, sem volumes persistentes) nas portas temporárias `15433` e `15434`, evitando poluir os bancos de desenvolvimento (`5433`/`5434`).
+- Manter os dados de teste 100% sintéticos e efêmeros, validando o ciclo completo de criação, validação de campo obrigatório, busca, edição, recarregamento de página, cancelamento de exclusão, exclusão definitiva e tratamento de `404`.
+
+## Alternativas consideradas
+- Executar E2E diretamente nos bancos locais persistentes: descartado por risco de misturar dados sintéticos de teste com dados de desenvolvimento local e violar a política de bancos descartáveis.
+
+## Dificuldades encontradas
+- As portas padrão (`8081`, `8082`, `5173`) estavam ocupadas pelos processos locais de validação manual; foram encerrados temporariamente com autorização do proprietário para execução limpa da suíte Playwright e os containers descartáveis foram removidos ao final.
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **7/7 aprovados** (`StudentServiceTest`).
+- `classroom-service` (`./mvnw test`): **6/6 aprovados** (`ClassroomServiceTest`).
+- `frontend` (`npm run lint`): **aprovado sem erros**.
+- `frontend` (`npm test`): **5/5 aprovados** (`tests/api.test.js`).
+- `frontend` (`npm run build`): **build concluído sem erros**.
+- `frontend` (`npm run test:e2e` com Playwright + PostgreSQL descartáveis): **2/2 cenários aprovados** (`Student` e `Classroom` — criar, validar nome vazio, editar, recarregar, cancelar exclusão, excluir e validar `404`).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre testes unitários (isolam uma unidade com mocks), testes de integração (validam fronteiras entre componentes/banco) e testes E2E (simulam a jornada real do usuário ponta a ponta no navegador).
+- Importância de bancos descartáveis e dados sintéticos em pipelines de teste para garantir idempotência, isolamento e privacidade.
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.1 — Modelagem do domínio acadêmico e fronteiras de serviços
+
+## Problema resolvido
+Definir o modelo de domínio acadêmico completo (`Student`, `Classroom`, `Subject`, `Teacher`, `AcademicPeriod`, `Enrollment`, `TeachingAssignment`, `Guardian` e `GuardianStudentRelationship`), garantindo isolamento de persistência por microsserviço (sem JPA cross-database) e compatibilidade com as Sprints 7–14 e com o roadmap de IHC docente (Sprints 15–23).
+
+## Conceitos técnicos empregados
+- Domain-Driven Design (DDD): Bounded Contexts, Aggregate Roots e fronteiras explícitas de propriedade de dados.
+- Database-per-Service e referências por ID entre microsserviços (`Enrollment.studentId`) validadas via contrato REST.
+- Modelagem explícita de relacionamentos N:M com atributos próprios e ciclo de vida (`GuardianStudentRelationship`, `TeachingAssignment`, `Enrollment`).
+- Architectural Decision Records (ADRs) e diagramas editáveis em Mermaid (`erDiagram`, `flowchart`, `stateDiagram-v2`).
+
+## Decisões arquiteturais
+- **ADR-001**: `Subject`, `AcademicPeriod`, `Teacher`, `TeachingAssignment` e `Enrollment` pertencem ao `classroom-service` (`classroom_db`); `Guardian` e `GuardianStudentRelationship` pertencem ao `student-service` (`student_db`).
+- **ADR-002**: `Enrollment` referencia `studentId` como `Long` sem chave estrangeira JPA entre bancos, validado via REST contra `student-service` com tratamento explícito de `404` e `503`.
+- **ADR-003**: Campos legados de `Student` (`grade`, `classGroup`, `shift`, `guardianName`, `averageScore`, `attendanceRate`) são mantidos intactos nesta sprint com estratégia documentada de migração gradual.
+- **ADR-004**: `Teacher` e `Guardian` representam perfis acadêmicos/familiares com campo opcional `identityUserId` para a Sprint 9, sem autenticação improvisada.
+- **ADR-005**: `TeachingAssignment` possui identificador próprio (`id`) e `Classroom`/`AcademicPeriod` suportam `schoolCode` opcional para viabilizar identificação inequívoca de contexto e múltiplos calendários nas Sprints 15–23.
+
+## Alternativas consideradas
+- Criar microsserviços dedicados para `teacher-service` e `guardian-service` agora: descartado para evitar complexidade operacional prematura enquanto o domínio acadêmico está sendo consolidado.
+- Remover imediatamente campos acadêmicos legados de `Student`: descartado para evitar quebra do CRUD da Sprint 5 e do frontend atual sem estratégia de migração.
+
+## Dificuldades encontradas
+- Equilibrar a simplicidade da arquitetura atual (dois serviços Spring Boot ativos) com os requisitos futuros de IHC (múltiplas escolas, troca rápida de turmas e contexto docente explícito).
+
+## Testes executados e resultados
+- Tarefa exclusivamente de documentação e modelagem; revisão manual dos diagramas Mermaid e consistência com `docs/architecture.md`, `docs/product-discovery.md` e `docs/teacher-ux-roadmap.md`.
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que microsserviços não devem compartilhar tabelas ou usar `@ManyToOne` entre bancos distintos (acoplamento de schema, deploys travados e perda de autonomia).
+- Como evoluir um modelo de dados sem quebrar clientes existentes usando o padrão de convivência temporária (*expand and contract*).
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.2 — Disciplinas (`Subject`) e Períodos Letivos (`AcademicPeriod`)
+
+## Problema resolvido
+Implementar o gerenciamento completo de disciplinas e períodos letivos no `classroom-service`, com persistência JPA, contratos REST com DTOs, validação de datas/unicidade, ciclo de vida de períodos e tratamento centralizado de exceções (`400`, `404`, `409`).
+
+## Conceitos técnicos empregados
+- Spring Data JPA, enums persistidos com `@Enumerated(EnumType.STRING)` e índices de unicidade em banco.
+- Java 21 `record` para DTOs de resposta imutáveis (`SubjectResponse`, `AcademicPeriodResponse`).
+- Bean Validation (`@NotBlank`, `@NotNull`, `@Positive`, `@Min`, `@Max`, `@Size`) combinada com validações de regras de negócio no serviço.
+- `@RestControllerAdvice` padronizado no `classroom-service` cobrindo validação (`400`), regra de negócio (`400`), recurso ausente (`404`) e duplicidade (`409`).
+- Documentação OpenAPI com anotações `@Tag` e `@Operation`.
+- Testes unitários com JUnit 5/Mockito e testes de integração `@SpringBootTest` + `MockMvc` + H2 em modo PostgreSQL.
+
+## Decisões arquiteturais
+- Normalizar códigos de disciplina e período letivo (`trim` + uppercase) para impedir duplicidades causadas apenas por capitalização diferente.
+- Desativação lógica de `Subject` (`active = false`) em `DELETE /subjects/{id}` para preservar integridade do histórico acadêmico.
+- Bloquear alteração ou reabertura de `AcademicPeriod` com status `CLOSED`, preparando imutabilidade de diários encerrados (Sprint 22).
+- Adicionar atributo opcional `schoolCode` em `Classroom` e `AcademicPeriod` sem quebrar contratos existentes de CRUD.
+
+## Alternativas consideradas
+- Exclusão física de disciplinas: descartada para não quebrar atribuições docentes e histórico de períodos encerrados.
+
+## Dificuldades encontradas
+- `GlobalExceptionHandler` do `classroom-service` ainda não tratava erros de validação Bean Validation (`MethodArgumentNotValidException`), o que foi corrigido mantendo compatibilidade com o formato JSON já usado pelo frontend e pelo `student-service`.
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **21/21 aprovados** (`ClassroomServiceTest` 6, `SubjectServiceTest` 6, `AcademicPeriodServiceTest` 6, `SubjectAndAcademicPeriodIntegrationTest` 3).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que `@Enumerated(EnumType.STRING)` é preferível a `EnumType.ORDINAL` (evita corrupção silenciosa ao reordenar ou inserir valores no enum).
+- Separação entre validação sintática (Bean Validation na borda HTTP) e invariantes de domínio (regras de intervalo de datas, unicidade e transições de estado na camada de serviço).
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.3 — Professores (`Teacher`) e Atribuições Docentes (`TeachingAssignment`)
+
+## Problema resolvido
+Implementar o cadastro acadêmico de professores e seus vínculos com turmas, disciplinas e períodos letivos (`TeachingAssignment`), mantendo separação explícita em relação às futuras contas de autenticação (Sprint 9) e fornecendo o contexto completo exigido pelo roadmap de IHC (Sprints 15–23).
+
+## Conceitos técnicos empregados
+- Relacionamentos JPA locais (`@ManyToOne(fetch = FetchType.LAZY)`) dentro de `classroom_db` e consultas JPQL com `JOIN FETCH` para evitar problema N+1.
+- Normalização de `employeeCode` (uppercase) e `email` (lowercase) com checagem de unicidade (`409 Conflict`).
+- Validação de consistência entre entidades (`teacher.active`, `subject.active`, `academicPeriod.status != CLOSED`, datas dentro do intervalo do período letivo).
+- DTO de resposta enriquecido (`TeachingAssignmentResponse`) expondo `id` da atribuição + contexto legível (escola, ano, turma, turno, disciplina, período e docente).
+
+## Decisões arquiteturais
+- `Teacher` inclui apenas um campo opcional `identityUserId` como referência futura para a Sprint 9, sem senhas, tokens ou autenticação improvisada.
+- Permitir que o mesmo professor atue em múltiplas disciplinas na mesma turma ou em múltiplas turmas, bloqueando apenas duplicidade ativa da tupla `(teacherId, classroomId, subjectId, academicPeriodId)`.
+- Desativação lógica (`INACTIVE`) em vez de exclusão física para preservar histórico de atribuições.
+
+## Alternativas consideradas
+- Modelar a atribuição como `@ManyToMany` simples entre `Teacher`, `Classroom` e `Subject`: descartado porque não permite vincular ao `AcademicPeriod`, armazenar carga horária/datas/status nem gerar um `teachingAssignmentId` único para lançamentos docentes futuros.
+
+## Dificuldades encontradas
+- Limpeza entre testes de integração com chaves estrangeiras no H2 exigiu ordenar `deleteAll()` das tabelas filhas (`teaching_assignments`) antes das tabelas pai (`subjects`, `academic_periods`).
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **33/33 aprovados** (`TeacherServiceTest` 4, `TeachingAssignmentServiceTest` 7, `TeacherAndAssignmentIntegrationTest` 1, além das 21 suítes anteriores sem regressão).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Problema N+1 em Hibernate/JPA e como `JOIN FETCH` resolve carregamento de grafos em listagens filtradas.
+- Por que entidades associativas ricas (`TeachingAssignment`) substituem `@ManyToMany` sempre que a relação possui ciclo de vida ou atributos próprios.
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.4 — Matrículas (`Enrollment`) e integração entre serviços
+
+## Problema resolvido
+Implementar o ciclo de vida completo de matrículas acadêmicas no `classroom-service`, validando a existência do estudante no `student-service` por contrato REST explícito (sem JPA cross-database), controlando capacidade, impedindo duplicidades ativas no mesmo período e preservando integralmente o histórico acadêmico.
+
+## Conceitos técnicos empregados
+- Comunicação síncrona entre microsserviços com Spring `RestClient`, timeouts explícitos (`connect-timeout-ms`, `read-timeout-ms`) e abstração por interface (`StudentServiceClient`).
+- Tradução explícita de falhas de integração: `404` do `student-service` propagado como `ResourceNotFoundException` (`404`); indisponibilidade/timeout/`5xx` traduzido para `ExternalServiceUnavailableException` (`503 Service Unavailable`).
+- Transações atômicas com `@Transactional` na operação de transferência (`POST /enrollments/{id}/transfer`), encerrando a matrícula anterior como `TRANSFERRED` e criando nova matrícula `ACTIVE` sem apagar histórico.
+- Testes de cliente HTTP com `MockRestServiceServer` e testes de integração `@SpringBootTest` com `@MockitoBean`.
+
+## Decisões arquiteturais
+- `Enrollment.studentId` armazenado como `Long` simples (ID pertencente ao `student-service`), preservando autonomia de bancos de dados.
+- Impedir mais de uma matrícula `ACTIVE` do mesmo estudante no mesmo `AcademicPeriod` (`409 Conflict`), permitindo múltiplas matrículas em anos/períodos distintos e após transferência/cancelamento.
+- Tornar status terminais (`TRANSFERRED`, `COMPLETED`, `CANCELLED`) imutáveis para preservar trilha de auditoria acadêmica.
+- Manter intactos os campos acadêmicos legados em `Student` no `student-service`, seguindo o plano de migração gradual documentado na ADR-003.
+
+## Alternativas consideradas
+- Alterar `classroom_id` diretamente na matrícula existente ao transferir de turma: descartado porque sobrescreve o histórico de qual turma o estudante frequentou antes da transferência.
+- Deixar de validar `studentId` no `student-service`: descartado porque permitiria matrículas órfãs apontando para estudantes inexistentes.
+
+## Dificuldades encontradas
+- Garantir isolamento de testes integrados do `StudentServiceClient` sem depender de rede externa nem acoplar os testes do `classroom-service` ao processo ativo do `student-service` — resolvido com `MockRestServiceServer` no teste do cliente e `@MockitoBean` no teste de integração do controller/serviço (além da validação real entre serviços na Task 6.6).
+
+## Testes executados e resultados
+- `classroom-service` (`./mvnw test`): **48/48 aprovados** (`RestStudentServiceClientTest` 4, `EnrollmentServiceTest` 8, `EnrollmentIntegrationTest` 3, mais 33 testes anteriores sem regressão).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre `404 Not Found` (recurso inexistente no serviço dono), `409 Conflict` (violação de estado/unicidade/capacidade) e `503 Service Unavailable` (dependência externa indisponível).
+- Preservação de histórico acadêmico via transições de estado imutáveis e transferências transacionais em vez de sobrescrita destrutiva.
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.5 — Vínculos entre Responsáveis (`Guardian`) e Estudantes (`GuardianStudentRelationship`)
+
+## Problema resolvido
+Modelar e implementar vínculos N:M entre responsáveis e estudantes no `student-service` (`student_db`), com revogação auditável (sem exclusão destrutiva) e documentação explícita das regras futuras de acesso e privacidade de menores para a Sprint 9 (Identity & Access) e Sprint 10 (Boletim+).
+
+## Conceitos técnicos empregados
+- Entidade associativa explícita (`GuardianStudentRelationship`) com `GuardianRelationshipType`, `GuardianAccessScope`, `primaryGuardian`, `RelationshipStatus`, `startedAt`, `endedAt` e `revocationReason`.
+- Consultas JPQL com `JOIN FETCH` e endpoints navegacionais (`/students/{id}/guardians` e `/guardians/{id}/students`).
+- Separação explícita entre cadastro de domínio (`identityUserId` opcional) e autenticação/autorização real (Sprint 9).
+- Testes unitários com JUnit 5/Mockito e testes de integração `@SpringBootTest` + `MockMvc` + H2.
+
+## Decisões arquiteturais
+- Alocar `Guardian` e `GuardianStudentRelationship` em `student-service` (`student_db`), preservando a fronteira de dados pessoais e privacidade de menores.
+- Revogação lógica (`REVOKED` com data e motivo) em vez de exclusão física para manter trilha de auditoria exigida na proteção de dados de menores (LGPD Art. 14).
+- Documentar explicitamente em `docs/guardian-access-policy.md` que **nenhum controle de autenticação/autorização está ativo nesta sprint**, evitando falsa sensação de segurança.
+
+## Alternativas consideradas
+- Usar apenas o campo textual `Student.guardianName`: descartado porque não suporta múltiplos responsáveis por estudante, múltiplos dependentes por responsável, escopo de acesso ou histórico de revogação.
+
+## Dificuldades encontradas
+- Garantir compatibilidade integral com os testes e payloads existentes de `Student` (`guardianName` mantido intacto como campo legado em transição).
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **17/17 aprovados** (`StudentServiceTest` 7, `GuardianServiceTest` 4, `GuardianRelationshipServiceTest` 4, `GuardianRelationshipIntegrationTest` 2).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Princípios de privacidade de menores (LGPD Art. 14): minimização de dados, revogação auditável e verificação server-side de vínculo antes de expor boletins.
+- Por que nunca improvisar autenticação/autorização antes da camada dedicada de identidade (risco de bypass e falsa garantia de segurança).
+
+---
+
+# 2026-12-16 — Sprint 6 / Task 6.6 — Integração entre serviços, regressão e documentação final
+
+## Problema resolvido
+Validar de ponta a ponta a integração entre `student-service` e `classroom-service`, assegurar ausência de regressões nos CRUDs da Sprint 5 e no frontend React, verificar tratamento real de indisponibilidade (`503`) e atualizar README, contratos HTTP e OpenAPI.
+
+## Conceitos técnicos empregados
+- Testes de regressão de contrato REST e verificação automatizada de especificação OpenAPI (`/v3/api-docs`).
+- Teste integrado real entre os dois serviços Spring Boot conectados a bancos PostgreSQL 16 descartáveis (`--rm`, sem volumes persistentes).
+- Validação de resiliência de borda: derrubada controlada do `student-service` confirmando retorno `HTTP 503 Service Unavailable` no endpoint `POST /enrollments` do `classroom-service`.
+- Regressão E2E com Playwright contra os backends atualizados da Sprint 6.
+
+## Decisões arquiteturais
+- Não expandir o frontend nesta sprint além da validação de regressão, preservando o escopo focado no domínio acadêmico backend e evitando acoplamento prematuro antes das Sprints 7–9.
+- Documentar exemplos completos de requisições `curl` em `docs/endpoints.md` e referenciar os documentos de domínio e política de acesso diretamente no `README.md`.
+
+## Alternativas consideradas
+- Criar telas React para todos os novos recursos da Sprint 6 imediatamente: descartado por extrapolar o escopo da sprint e duplicar trabalho planejado para o workspace docente nas Sprints 15–23.
+
+## Dificuldades encontradas
+- Durante a Sprint 6 foi detectada uma renomeação externa da branch local para `main` antes do commit da Task 6.4; corrigido imediatamente sem perda de histórico via `git branch -m` e restauração da `main` apontando para `origin/main` (`41f6ca7`), preservando integralmente o `stash@{0}` original.
+
+## Testes executados e resultados
+- `student-service` (`./mvnw test`): **19/19 aprovados** (unitários + integração JPA/MockMvc + regressão CRUD + OpenAPI).
+- `classroom-service` (`./mvnw test`): **50/50 aprovados** (unitários + `MockRestServiceServer` + integração JPA/MockMvc + regressão CRUD + OpenAPI).
+- `frontend` (`npm run lint && npm test && npm run build`): **lint sem erros, 5/5 testes unitários aprovados, build concluído**.
+- Validação live cross-service em PostgreSQL 16 descartável: criação de estudante, responsável, vínculo (`201`), turma, disciplina, período, professor, atribuição (`201`), matrícula validada em tempo real (`201`), estudante inexistente (`404`), `/v3/api-docs` em ambos (`200`) e `student-service` indisponível retornando `503`.
+- Playwright E2E (`npm run test:e2e`) contra backends da Sprint 6 + PostgreSQL descartáveis: **2/2 cenários aprovados** sem regressões.
+
+## Rastreabilidade de commits da branch `feature/sprint-6-academic-domain`
+- `2c23436` — `docs: validate and close Sprint 5`
+- `9bde294` — `docs(domain): model academic entities and service boundaries`
+- `c69af09` — `feat(academic): implement subjects and academic periods`
+- `9ae8038` — `feat(academic): implement teachers and teaching assignments`
+- `48ee6a3` — `feat(enrollment): implement academic enrollment lifecycle`
+- `70eccbc` — `feat(academic): model guardian-student relationships`
+- `db6ce63` — `test(academic): validate Sprint 6 integration and regressions`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Como validar comunicação entre microsserviços em três níveis complementares: testes de contrato do cliente HTTP (`MockRestServiceServer`), testes de integração de serviço (`@MockitoBean` + H2) e smoke tests reais com bancos descartáveis simulando falha de dependência (`503`).
+
+---
+
+# 2026-12-16 — Auditoria técnica e endurecimento da Sprint 6 (`fix/sprint-6-validation`)
+
+## Problema resolvido
+Auditar rigorosamente a entrega integrada da Sprint 6 (`bc17790`) sob a ótica de concorrência, integridade de banco de dados, contratos REST e consistência documental, corrigindo condições de corrida (TOCTOU) e falhas `HTTP 500` em violações de restrições de banco.
+
+## Defeitos encontrados e corrigidos
+1. **Concorrência em `Enrollment` (`8316db7`)**: sem restrição única em banco nem lock pessimista em `Classroom`, requisições simultâneas podiam duplicar matrícula `ACTIVE` no mesmo `(studentId, academicPeriodId)` ou estourar `Classroom.capacity`. Corrigido com coluna `active_student_period_key` (`UNIQUE`, `NULL` em estados terminais), `@Lock(LockModeType.PESSIMISTIC_WRITE)` em `ClassroomRepository.findByIdForUpdate` (com ordenação determinística de IDs na transferência para evitar deadlock, após a chamada REST ao `student-service` para não segurar lock durante I/O de rede) e `saveAndFlush` antes da inserção na transferência.
+2. **Concorrência em `TeachingAssignment` e `GuardianStudentRelationship` (`965c61e`)**: adicionadas chaves únicas anuláveis (`active_assignment_key` e `active_relationship_key`), garantindo unicidade atômica no banco sob concorrência e liberando recriação após `INACTIVE`/`REVOKED` preservando histórico.
+3. **Tratamento de `DataIntegrityViolationException` (`8316db7`, `965c61e`)**: ambos os `GlobalExceptionHandler` passaram a mapear violações de unicidade e integridade referencial (ex.: `DELETE /classrooms/{id}` ou `DELETE /students/{id}` com vínculos ativos) para `HTTP 409 Conflict` em vez de `HTTP 500`.
+4. **Validações complementares (`8316db7`, `965c61e`)**: `@Positive` em `CreateClassroomRequest.capacity` e nos IDs de `TeachingAssignmentRequest`; proteção em `AcademicPeriodService.update` contra encolhimento de datas que deixe atribuições ativas fora do período.
+
+## Testes executados e resultados reais (pós-correção)
+- `student-service` (`./mvnw test`): **20/20 aprovados**, 0 falhas, 0 erros, 0 ignorados.
+- `classroom-service` (`./mvnw test`): **55/55 aprovados**, 0 falhas, 0 erros, 0 ignorados.
+- `frontend` (`npm ci && npm run lint && npm test && npm run build`): **5/5 testes unitários aprovados**, lint sem erros, build concluído.
+- Auditoria REST live em PostgreSQL 16 descartável (`edutrack-audit-student-db` e `edutrack-audit-classroom-db`): **6/6 grupos aprovados** (OpenAPI `/v3/api-docs`, CRUDs, validações `400`/`404`/`409`, testes concorrentes `Promise.all` contra PostgreSQL real para `TeachingAssignment`, `GuardianStudentRelationship`, `Enrollment` capacidade=1 e duplicidade, transferência atômica, exclusão referenciada `409` e indisponibilidade do `student-service` retornando `HTTP 503`).
+- Playwright E2E (`npm run test:e2e` com PostgreSQL 16 descartável): **2/2 cenários aprovados** (`Student` e `Classroom`).
+
+## Conhecimentos relevantes para entrevistas técnicas
+- **Padrão de chave única anulável (`UNIQUE` com `NULL`)**: como garantir unicidade parcial (apenas registros `ACTIVE`) de forma portável entre PostgreSQL e H2 sem abrir brecha para condições de corrida TOCTOU.
+- **Lock pessimista (`SELECT ... FOR UPDATE`) sem segurar lock durante chamadas HTTP**: validar dependências externas antes de adquirir lock de linha e ordenar locks por ID ascendente em transferências para prevenir deadlocks.
+- **Ordem de flush no Hibernate (`saveAndFlush`)**: por que `INSERT` ocorre antes de `UPDATE` por padrão no flush automático e como `saveAndFlush` evita violações falsas de unicidade durante transferências transacionais.
+
+---
+
+# 2026-12-19 — Sprint 7 — Implementação do `activity-service`
+
+## Problema resolvido
+Implementar o terceiro microsserviço da plataforma (`activity-service`, porta `8083`, banco `activity_db` na porta `5435`) para cadastro, tipificação, agendamento e ciclo de vida de atividades e avaliações escolares, integrado via contrato REST explícito ao `classroom-service` e preparado para a Sprint 8 (`grade-service`) e Sprint 20 (agendamento de avaliações docentes).
+
+## Conceitos técnicos empregados
+- Microsserviço Spring Boot 3.5.15 / Java 21 independente com banco PostgreSQL próprio (`activity_db`) e sem relacionamentos JPA cross-database.
+- Precisão numérica com `BigDecimal` para `maxScore` e `weight`, evitando erros de ponto flutuante nos cálculos de média ponderada da Sprint 8.
+- Comunicação síncrona com `classroom-service` via Spring `RestClient` com timeouts configuráveis e tradução de erros (`404` -> `ResourceNotFoundException`, falha de rede/`5xx` -> `ExternalServiceUnavailableException` `503`).
+- Unicidade em banco sob concorrência via chave anulável `active_activity_key` (`classroom:subject:period:dueDate:normalizedTitle`, limpa para `NULL` ao cancelar) e `DataIntegrityViolationException -> 409 Conflict`.
+- Ciclo de vida explícito (`DRAFT -> PUBLISHED -> CLOSED` ou `CANCELLED`), protegendo atividades encerradas contra alteração ou cancelamento.
+
+## Decisões arquiteturais
+- Suportar associação obrigatória a `(classroomId, subjectId, academicPeriodId)` e opcional a `teachingAssignmentId`: quando informado, o serviço valida no `classroom-service` se a atribuição está `ACTIVE` e se corresponde exatamente à mesma turma, disciplina e período, prevenindo agendamento no contexto errado (requisito de IHC da Sprint 20).
+- Incluir `RECOVERY` em `ActivityType`, `weight` padrão `1.00` e `dueTime` opcional para reutilizar o mesmo cadastro nas Sprints 8 e 20 sem recriar outro registro de avaliações.
+- Cancelamento lógico (`DELETE /activities/{id}` -> `CANCELLED`) em vez de exclusão física para preservar histórico de notas futuras.
+
+## Alternativas consideradas
+- Usar `Double` para `maxScore` e `weight`: descartado devido a imprecisões binárias em cálculos de notas e médias.
+- Armazenar `subject` como texto livre (como no rascunho inicial de `docs/endpoints.md`): descartado após a Sprint 6 para manter integridade com `subjectId`, `academicPeriodId` e `teachingAssignmentId` do `classroom-service`.
+
+## Testes executados e resultados
+- `activity-service` (`./mvnw test`): **17/17 aprovados** (`RestClassroomServiceClientTest` 4, `ActivityServiceTest` 9, `ActivityIntegrationTest` 4 — incluindo concorrência 6 threads, `400`/`404`/`503` e OpenAPI `/v3/api-docs`).
+- Regressão `student-service` (`./mvnw test`): **20/20 aprovados**.
+- Regressão `classroom-service` (`./mvnw test`): **55/55 aprovados**.
+- Regressão `frontend` (`npm run lint && npm test && npm run build`): **5/5 aprovados**, lint sem erros, build concluído.
+- Validação live em PostgreSQL 16 descartável (`edutrack-s7-classroom-db` + `edutrack-s7-activity-db`): integração real `classroom-service` (`18082`) <-> `activity-service` (`18083`), validação de `dueDate` fora do período (`400`), turma inexistente (`404`), corrida concorrente 6 requisições (1 `201` + 5 `409`), transição de status, cancelamento lógico + reagendamento, tipo `RECOVERY`, OpenAPI (`200`) e `classroom-service` parado retornando `HTTP 503`.
+
+## Rastreabilidade de commits (`feature/sprint-7-activity-service`)
+- `66e56ca` — `feat(activity): scaffold activity-service and model activity domain`
+- `2df98f8` — `feat(activity): integrate classroom-service contract and activity lifecycle`
+- `602a9c7` — `test(activity): add unit, client, concurrency and integration tests`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que usar `BigDecimal` em notas/pesos (aritmética decimal exata) e por que validar consistência entre `teachingAssignmentId` e `(classroomId, subjectId, academicPeriodId)` na borda de serviço para impedir escrita no contexto errado.
+
+---
+
+# 2026-12-19 — Sprint 8 — `grade-service`, Políticas Configuráveis, Boletins e Gradebook Web
+
+## Problema resolvido
+Implementar o quarto microsserviço (`grade-service`, porta `8084`, banco `grade_db` na porta `5436`) e a tela **Gradebook & Report Cards** no EduTrack Web (`/gradebook`) para lançamento de notas, trilha de auditoria (`GradeHistory`), regras configuráveis de média/pesos/arredondamento/recuperação (`GradingPolicy`) e emissão de boletins.
+
+## Conceitos técnicos empregados
+- `GradingPolicy` versionada (`policyVersion`) por período letivo ou padrão global (`active_scope_key`), eliminando notas de corte fixas em código (requisito de IHC e Sprint 17).
+- Distinção rigorosa entre nota `0.00` (contabilizada na média e em `zeroCount`) e nota ausente `null` (mantida em `missingCount` e marcando boletim como `PROVISIONAL` salvo se `missingGradeAsZero=true`).
+- Controle de concorrência otimista com `@Version` e `expectedVersion` (`409 Conflict` em atualizações obsoletas — prepara Sprint 17) e restrição única composta `uk_grades_student_activity(student_id, activity_id)` no banco.
+- `GradeHistory` imutável gravada atomicamente na mesma transação a cada lançamento ou edição.
+- Integração REST síncrona com `student-service` (`:8081`) e `activity-service` (`:8083`) com `404`/`503`.
+- Cliente HTTP centralizado no frontend (`activityUrl`, `gradeUrl`) + página `/gradebook` e monitoramento dos 4 serviços em `/api-status`.
+
+## Decisões arquiteturais
+- Snapshot dos metadados imutáveis da atividade (`classroomId`, `subjectId`, `academicPeriodId`, `activityTitle`, `activityType`, `activityMaxScore`, `activityWeight`) no registro `Grade`, garantindo que consultas de média e boletim permaneçam rápidas, determinísticas e independentes de chamadas em cascata ao `activity-service`.
+- Expor o resumo completo da `GradingPolicy` aplicada em cada disciplina do boletim para total transparência ao professor, estudante e responsável.
+
+## Testes executados e resultados
+- `grade-service` (`./mvnw test`): **13/13 aprovados** (`GradeClientsTest` 2, `GradeCalculationEngineTest` 8, `GradeAndReportCardIntegrationTest` 3 — incluindo zero vs. ausente, pesos, arredondamento, recuperação, `@Version` obsoleto `409`, concorrência 6 threads, `503` e OpenAPI).
+- `frontend` (`npm run lint && npm test && npm run build`): **7/7 testes unitários aprovados**, lint sem erros, build concluído.
+- Validação live dos **4 microsserviços simultaneamente** contra 4 bancos PostgreSQL 16 descartáveis (`edutrack-s8-*`, removidos ao final): criação de estudante, turma, disciplina, período, professor, atribuição, matrícula, atividades (`EXAM`, `ASSIGNMENT`, `RECOVERY`), política ponderada, corrida concorrente 6 threads (1 `201` + 5 `409`), lock otimista (`409`), nota `0.00` explícita (`RECOVERY_REQUIRED`), recuperação (`APPROVED`/`FINAL`), 4 entradas de `GradeHistory`, OpenAPI (`200`) e `activity-service` parado retornando `HTTP 503`.
+
+## Rastreabilidade de commits (`feature/sprint-8-grade-service`)
+- `f6d8607` — `feat(grade): scaffold grade-service with grading policies and audit history`
+- `646c0ff` — `feat(grade): implement grade recording, policy calculations and report card API`
+- `45d95ac` — `test(grade): add calculation edge-case, concurrency and integration tests`
+- `1f7785d` — `feat(web): add gradebook and report card views with centralized API client`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre lock otimista (`@Version` + `expectedVersion`, ideal para formulários web editados por humanos sem travar o banco) e lock pessimista (`SELECT ... FOR UPDATE`, ideal para contenção curta como capacidade de turma).
+- Por que preservar `null` vs. `0.00` é crítico em sistemas educacionais (evitar reprovações indevidas por provas ainda não corrigidas).
+
+---
+
+# 2026-12-23 — Sprint 9 — Identity, RBAC, Resource Authorization, Grade Audit e Proteção de Dados Pessoais
+
+## Problema resolvido
+Implementar autenticação stateless baseada em JWT (`identity-service`, porta `8085`, banco `identity_db` na porta `5437`), autorização por papel (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`) e por recurso em todos os microsserviços de domínio, trilha de auditoria atribuída ao ator em `GradeHistory`, minimização de dados pessoais (LGPD — ocultação/mascaramento de `cpf`) e integração de login no frontend React.
+
+## Conceitos técnicos empregados
+- **Spring Security stateless (`SessionCreationPolicy.STATELESS`)** com filtro `OncePerRequestFilter` verificando assinatura HMAC-SHA256 em tempo constante (`MessageDigest.isEqual`), emissor (`iss`) e expiração (`exp`).
+- **BCrypt (`BCryptPasswordEncoder`)** isolado exclusivamente no `identity-service` (`user_accounts`), mantendo `Student`, `Teacher` e `Guardian` livres de senhas ou credenciais.
+- **Propagação de Bearer JWT entre microsserviços** via `ClientHttpRequestInterceptor` no `RestClient`, preservando a identidade real do chamador em chamadas encadeadas (`classroom -> student`, `activity -> classroom`, `grade -> student/activity/classroom`).
+- **Autorização em nível de recurso (ABAC/ownership server-side)**:
+  - `TEACHER`: só cria/edita atividades e notas dentro de suas próprias atribuições ativas (`/teachers/me/assignments`).
+  - `STUDENT`: restrito ao próprio perfil (`/students/me`), próprias matrículas e notas/boletins `PUBLISHED` (`publishedOnly=true` forçado no servidor).
+  - `GUARDIAN`: restrito a dependentes com vínculo `ACTIVE` (`/guardians/me/students`) e notas `PUBLISHED`, com revogação imediata (`403 Forbidden`) assim que o vínculo passa para `REVOKED` ou o responsável é desativado.
+- **Auditoria de alterações de notas**: `GradeHistory` grava `actorUserId`, `actorEmail` e `actorRole` a partir do `SecurityContextHolder` autenticado (nunca aceito do corpo da requisição).
+- **Minimização de dados pessoais (LGPD Art. 14)**: `StudentResponse` retorna `cpf` completo apenas para `MANAGER`, `null` para `TEACHER` e mascarado (`***.***.***-XX`) para o próprio `STUDENT` e `GUARDIAN` ativo.
+
+## Decisões arquiteturais
+- **ADR-009**: Serviço dedicado `identity-service` + verificação local de JWT HS256 nos serviços de domínio (documentado em `docs/identity-and-access.md`), com nota explícita de endurecimento para produção (`APP_JWT_SECRET` via variável de ambiente / migração futura para RS256/JWKS e TLS no gateway na Sprint 12).
+- **ADR-010**: Resolução de identidade estritamente server-side (`/students/me`, `/guardians/me/students`, `/teachers/me/assignments`), nunca confiando em `studentId`/`guardianId`/`teacherId` fornecidos pelo cliente para decisão de autorização.
+- **ADR-011**: Auditoria imutável de notas e projeções de `StudentResponse` por perfil.
+
+## Alternativas consideradas
+- Introduzir Keycloak ou servidor OAuth2 externo nesta sprint: descartado por adicionar complexidade operacional desnecessária ao escopo atual, enquanto o padrão Bearer JWT mantém total compatibilidade futura com um OIDC/JWKS provider.
+- Validar permissões apenas no frontend: descartado por ser inseguro; todas as fronteiras de acesso são aplicadas no backend e testadas com cenários de acesso não autorizado (`401`/`403`).
+
+## Testes executados e resultados
+- `identity-service` (`./mvnw test`): **6/6 aprovados** (`JwtTokenServiceTest` 2, `IdentityIntegrationTest` 4).
+- `student-service` (`./mvnw test`): **24/24 aprovados** (incluindo 4 novos testes em `StudentSecurityAuthorizationTest`: `401`, redação de CPF para professor, isolamento de estudante com CPF mascarado e revogação imediata de responsável `403`).
+- `classroom-service` (`./mvnw test`): **57/57 aprovados** (incluindo 2 novos testes em `ClassroomSecurityAuthorizationTest`: `401`/`403`, `/teachers/me/assignments` e isolamento de matrículas).
+- `activity-service` (`./mvnw test`): **18/18 aprovados** (incluindo `ActivitySecurityAuthorizationTest`: escopo docente `403`, ocultação de `DRAFT` e bloqueio de mutação por aluno/responsável).
+- `grade-service` (`./mvnw test`): **15/15 aprovados** (incluindo 2 novos testes em `GradeSecurityAndAuditTest`: auditoria de ator `TEACHER`/`MANAGER`, escopo docente `403`, `publishedOnly=true` forçado e revogação de responsável `403`).
+- `frontend` (`npm run lint && npm test && npm run build`): **8/8 testes unitários aprovados**, ESLint sem erros/warnings, build Vite concluído.
+- **Validação live dos 5 microsserviços simultaneamente contra 5 bancos PostgreSQL 16 descartáveis (`edutrack-s9-*`, removidos ao final)**: `401` sem token nos 5 serviços, login dos 4 perfis sintéticos, matrícula cross-service com propagação de JWT, redação de CPF para professor, bloqueio `403` de professor fora de sua atribuição, auditoria `GradeHistory` atribuindo `TEACHER` e `MANAGER`, isolamento/mascaramento de `STUDENT` com `publishedOnly=true` forçado, acesso de `GUARDIAN` apenas ao dependente ativo e bloqueio imediato `403` após revogação do vínculo no `student-service` e `grade-service`.
+
+## Rastreabilidade de commits (`feature/sprint-9-identity-access`)
+- `d66491c` — `docs(security): document Sprint 9 identity and access architecture`
+- `f6bd5e2` — `feat(identity): add identity-service with BCrypt accounts and HS256 JWT authentication`
+- `a9feb9b` — `feat(security): enforce JWT auth, ownership checks and PII minimization in student-service`
+- `2d1a84e` — `feat(security): enforce JWT auth, role boundaries and teacher scope in classroom and activity services`
+- `e6af22c` — `feat(security): enforce RBAC, guardian/student boundaries and actor-attributed grade audit in grade-service`
+- `b76735a` — `feat(frontend): add sign-in page, Bearer JWT client auth and Identity Service status`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **autenticação (401)** e **autorização (403)**, e entre **RBAC** (controle por papel) e **autorização em nível de recurso / BOLA-IDOR defense** (impedir que um aluno ou responsável leia dados de outro estudante apenas trocando o `id` na URL).
+- Como propagar contexto de segurança em arquiteturas de microsserviços sem perder o princípio do menor privilégio e como aplicar revogação imediata sem depender apenas da expiração de JWT.
+
+---
+
+# 2026-12-23 — Sprint 10 — Boletim+ Mobile (React Native + Expo, IHC e Acessibilidade)
+
+## Problema resolvido
+Criar o aplicativo móvel **Boletim+ Mobile** (`mobile/`) em React Native + Expo consumindo os 5 microsserviços existentes com autenticação JWT (`identity-service`), implementando fielmente os protótipos de IHC (`screenshot/boletim-plus/`) para **Estudante**, **Responsável** e **Professor**, com salvaguardas de privacidade, higiene de estado na troca de dependentes e acessibilidade WCAG 2.1 AA.
+
+## Conceitos técnicos empregados
+- **React Native 0.88 + Expo SDK 58** com suporte unificado a Android, iOS e **Expo Web** (`http://localhost:8088`, evitando colisão com `student-service` na porta `8081`).
+- **CORS explícito** atualizado nos 5 microsserviços Spring Boot para aceitar `http://localhost:8088` e `http://127.0.0.1:8088` além de `http://localhost:5173`.
+- **Autenticação real vs. protótipo estático**: `LoginScreen` exige e-mail + senha validados via `POST /auth/login` no `identity-service` (os cartões sintéticos apenas preenchem as credenciais de desenvolvimento local) e permite configurar o host da API para Android Emulator (`10.0.2.2`) ou Expo Go em celular físico.
+- **Higiene de estado para responsáveis (`guardianReportReducer`)**: ao alternar de dependente (`Trocar aluno`), o estado anterior do boletim é limpo sincronamente (`reportCard: null`) e respostas atrasadas de requisições anteriores são descartadas por `requestToken`, impedindo vazamento visual de notas de um irmão sob o nome de outro (`docs/guardian-access-policy.md` §4.5).
+- **Distinção rigorosa de vazio (`null` → `—`) vs. zero (`0,0`)**: `parseGradeInput` e `summarizeClassPerformance` preservam campos vazios como pendentes, exibindo `PROVISIONAL` vs. `FINAL` e a `GradingPolicy` vigente em cada disciplina.
+- **Acessibilidade WCAG 2.1 AA**: paleta verificada matematicamente com razão de contraste `>= 4.5:1` em todos os pares de cores, alvos de toque `>= 44pt` (`>= 48pt` em botões primários) e semântica de leitor de tela (`accessibilityRole`, `accessibilityLabel`, `accessibilityHint`, `accessibilityLiveRegion`).
+
+## Decisões arquiteturais
+- Separar lógica pura de negócio/API/tema (`mobile/src/api/`, `mobile/src/domain/`, `mobile/src/theme/`) sem dependência de módulos nativos do React Native, permitindo execução instantânea e determinística de testes unitários, de contrato e de contraste via `node --test`.
+- Manter navegação enxuta controlada por estado autenticável em `mobile/App.js` para garantir compatibilidade imediata com React 19 + Expo SDK 58 em Web, Android e iOS sem atrito de dependências nativas adicionais.
+
+## Testes executados e resultados
+- `mobile` (`npm test`): **10/10 aprovados** (`api.test.mjs` 3, `academicHelpers.test.mjs` 4, `accessibility.test.mjs` 3).
+- `mobile` (`npx expo export --platform web`): bundle web compilado sem erros (`212 modules`, `469KB` em `mobile/dist`).
+- **Validação Playwright em viewport mobile `360×800`** contra o bundle exportado (`mobile/dist`) com dados sintéticos cobrindo as 3 jornadas (**Estudante** com nota pendente `—`, **Responsável** com troca entre dois dependentes e **Professor** em *Lançar notas* + *Desempenho da turma*): **0 erros de console**, **0 erros de página** e **0 overflow horizontal** (`overflowLogin: false`, `overflowEnd: false`).
+- **Regressão completa dos 5 microsserviços backend** após atualização de CORS (`./mvnw test` em H2): **123/123 aprovados** (`identity` 6, `student` 24, `classroom` 57, `activity` 18, `grade` 18).
+- **Regressão `frontend`** (`npm run lint && npm test && npm run build`): **8/8 aprovados**, lint sem erros, build concluído.
+
+## Rastreabilidade de commits (`feature/sprint-10-boletim-plus-mobile`)
+- `40c239f` — `docs(mobile): validate Boletim+ IHC prototypes, journeys and accessibility targets`
+- `99012b4` — `feat(cors): allow Boletim+ Expo Web origin across all five microservices`
+- `214374e` — `feat(mobile): initialize Boletim+ React Native and Expo workspace`
+- `5d60465` — `feat(mobile): add API client, auth context, design tokens and academic helpers`
+- `37355ab` — `feat(mobile): implement authenticated Boletim+ screens for Student, Guardian and Teacher`
+- `442f013` — `test(mobile): add API contract, guardian state-hygiene and WCAG accessibility tests`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Como prevenir race conditions e vazamento de dados entre perfis/dependentes em aplicativos móveis usando `requestToken` + limpeza síncrona de estado no reducer antes de iniciar o novo fetch.
+- Como projetar uma arquitetura compartilhada Web + Mobile sobre os mesmos contratos REST e políticas de autorização server-side sem duplicar regras de negócio no cliente.
+
+
+
+
+
+
+
+
+
+
+
+
+
+---
+
+# 2026-12-24 — Sprint 11 — RabbitMQ e Notificações (`notification-service`)
+
+## Problema resolvido
+Implementar mensageria assíncrona orientada a eventos com **RabbitMQ** entre os microsserviços do EduTrack (`student-service`, `activity-service`, `grade-service` → `notification-service`), definindo eventos de publicação de notas sem vazar rascunhos (`DRAFT`), garantindo idempotência no consumo, retry com backoff exponencial + Dead-Letter Queue (DLQ) e uma API REST de notificações protegida por JWT e políticas de autorização por papel e vínculo ativo.
+
+## Conceitos técnicos empregados
+- **TopicExchange (`edutrack.events`)**: roteamento desacoplado por routing keys (`student.created`, `activity.created`, `grade.created`, `grade.published`), mantendo produtores independentes do consumidor.
+- **Publicação fail-safe**: exceções de conectividade com o broker (`AmqpConnectException`) são registradas em log (`WARN`) nos produtores sem interromper a operação transacional HTTP do serviço de origem.
+- **Regra de publicação de notas (`DRAFT` vs `PUBLISHED`)**: `grade-service` emite `grade.created` em toda gravação (visível apenas para staff) e só emite `grade.published` quando a nota nasce `PUBLISHED` ou transiciona de `DRAFT → PUBLISHED` em `update(...)`.
+- **Desacoplamento de desserialização (`TypePrecedence.INFERRED`)**: o consumidor configura `DefaultJackson2JavaTypeMapper` com precedência `INFERRED`, evitando `ClassNotFoundException` causada pelo cabeçalho `__TypeId__` das classes de evento de cada produtor.
+- **Idempotência por `eventId`**: restrição `UNIQUE` em `notifications.event_id` + checagem prévia `existsByEventId(...)` e fallback para `DataIntegrityViolationException` em entregas *at-least-once* concorrentes.
+- **Retry exponencial + Dead-Letter Queue**: `retry.max-attempts=3` (`1s → 2s → 4s`) combinado com `default-requeue-rejected=false`, encaminhando mensagens inválidas ou com falha persistente para `edutrack.dlx` → `edutrack.notifications.dlq`.
+- **Autorização server-side nas notificações**: `NotificationAccessPolicy` restringe `STUDENT` ao próprio `studentId` (`/students/me`), `GUARDIAN` apenas a dependentes ativos (`/guardians/me/students`, revogação imediata), `TEACHER` às suas atribuições ativas (`/teachers/me/assignments`) e `MANAGER` ao escopo total — expondo apenas `STUDENT_AND_GUARDIAN` (`grade.published`) para alunos e responsáveis.
+
+## Decisões arquiteturais
+- Adotar um envelope JSON enxuto sem `cpf` ou dados pessoais sensíveis nos eventos publicados no RabbitMQ (minimização de dados / LGPD).
+- Manter construtores legados nos serviços produtores (`StudentService`, `ActivityService`, `GradeService`) delegando para os construtores `@Autowired` com o publisher, preservando 100% de compatibilidade com os testes unitários existentes.
+- Provisionar banco dedicado `notification_db` (`:5438`) no `docker-compose.yml` seguindo o padrão *database-per-service* e importação de credenciais via `optional:file:../.env[.properties]`.
+
+## Testes executados e resultados
+- **Validação live com RabbitMQ (`http://localhost:15672`)**: validada a publicação real de `student.created` (`student-service`) e `activity.created` (`activity-service`) na exchange `edutrack.events` com inspeção do payload JSON em filas temporárias.
+- **Regressão completa dos 6 microsserviços backend (`./mvnw test` em H2)**: **145/145 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 23, `notification-service` 11).
+- **Regressão Web e Mobile**: `frontend` (**8/8** + lint + Vite build) e `mobile` (**10/10**).
+
+## Rastreabilidade de commits (`feature/sprint-11-rabbitmq-notifications`)
+- `94a4def` — `feat(student): publish student.created events to RabbitMQ`
+- `a472b7c` — `feat(activity): publish activity.created events to RabbitMQ`
+- `f57c3a8` — `feat(grade): publish grade.created and grade.published events`
+- `8d87c41` — `feat(notification): implement RabbitMQ consumer, DLQ and authorized API`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **Exchange**, **Binding**, **Routing Key** e **Queue** no RabbitMQ, e por que um `TopicExchange` desacopla produtores e consumidores em arquiteturas de microsserviços.
+- Como lidar com entrega *at-least-once* na prática: **idempotência** com `eventId` único no banco de dados + **retry limitado** + **Dead-Letter Queue (DLQ)** para evitar *poison pills* travando o consumidor em loop infinito.
+- Como evitar acoplamento de classes Java entre microsserviços Spring AMQP usando `TypePrecedence.INFERRED`.
+
+---
+
+# 2026-12-25 — Sprint 12 — API Gateway, Dockerização Completa, HTTPS e CI/CD
+
+## Problema resolvido
+Centralizar o ponto de entrada HTTP dos 6 microsserviços de domínio atrás de um **API Gateway** (`api-gateway`, porta `8080`), adicionar endurecimento de borda pronto para HTTPS/TLS, suportar roteamento unificado nos clientes Web e Mobile, containerizar a plataforma completa (`docker-compose.full.yml`) e automatizar a verificação contínua via **GitHub Actions**.
+
+## Conceitos técnicos empregados
+- **Spring Cloud Gateway Server WebMVC (Spring Cloud `2025.0.0` + Spring Boot `3.5.15`)**: roteamento declarativo funcional sobre Tomcat/Servlet (mesma stack dos 6 serviços de domínio, sem complexidade reativa desnecessária), com `stripPrefix(1)` de `/api/**` para cada serviço.
+- **Defesa em profundidade na borda**: o gateway propaga integralmente o cabeçalho `Authorization: Bearer <token>` para que cada microsserviço continue validando assinatura JWT, papéis e ownership.
+- **Observabilidade e cabeçalhos de segurança (`CorrelationAndSecurityHeadersFilter`)**: gera/propaga `X-Correlation-Id`, aplica `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` e ativa `Strict-Transport-Security` (HSTS) automaticamente sob `X-Forwarded-Proto: https` ou `APP_HTTPS_HSTS_ENABLED=true`.
+- **Resiliência de borda**: falhas de conexão com microsserviços downstream retornam JSON estruturado `503 Service Unavailable` nomeando o serviço afetado.
+- **Dockerização multi-stage não-root**: Dockerfiles `eclipse-temurin:21-jdk-alpine` → `21-jre-alpine` (usuário `edutrack`) para os 7 serviços Java e `node:22-alpine` → `nginx:1.27-alpine` para o `frontend/`, orquestrados em `docker-compose.full.yml` com healthchecks de banco/RabbitMQ e perfil opcional `--profile https` (`deploy/nginx/edutrack-https.conf`).
+- **CI/CD com GitHub Actions (`.github/workflows/ci.yml`)**: matriz paralela para os 7 serviços Java 21, lint/test/build do Web, testes do Mobile, `bash -n scripts/edutrack.sh` e `docker compose config`.
+
+## Decisões arquiteturais
+- Manter `docker-compose.yml` enxuto apenas para infraestrutura local (bancos + RabbitMQ) e criar `docker-compose.full.yml` separado para a stack 100% containerizada, preservando a agilidade do fluxo `./scripts/edutrack.sh start`.
+- Tornar `VITE_API_GATEWAY_URL` e `EXPO_PUBLIC_API_GATEWAY_URL` opcionais nos clientes Web e Mobile, permitindo alternar entre portas diretas locais e porta única `:8080/api` sem quebrar desenvolvimento nem testes existentes.
+
+## Testes executados e resultados
+- **Regressão completa dos 7 microsserviços backend (`./mvnw test`)**: **149/149 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 23, `notification-service` 11, `api-gateway` 4).
+- **EduTrack Web (`frontend`)**: ESLint 0 erros, **9/9** testes unitários aprovados, build Vite concluído (`257.81 kB`).
+- **Boletim+ Mobile (`mobile`)**: **11/11** testes automatizados aprovados.
+- **Docker Compose & scripts**: `docker compose config` validado para `docker-compose.yml`, `docker-compose.full.yml` e perfil `--profile https`; `bash -n scripts/edutrack.sh` aprovado.
+
+## Rastreabilidade de commits (`feature/sprint-12-api-gateway-devops`)
+- `0c8928d` — `feat(gateway): implement centralized Spring Cloud API Gateway`
+- `44a7ac7` — `feat(clients): add API Gateway support in web, mobile and launcher`
+- `93a2727` — `chore(docker): add multi-stage Dockerfiles, full Compose stack and HTTPS edge config`
+- `b500831` — `ci: add GitHub Actions workflow for all 7 services, web, mobile and Docker`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Diferença entre **API Gateway** (roteamento, CORS, headers de segurança, correlação, resiliência de borda) e autorização de domínio (defesa em profundidade nos microsserviços).
+- Terminação TLS em reverse proxy (`Nginx` / Load Balancer) + `server.forward-headers-strategy=framework` + HSTS para apps Spring Boot prontos para HTTPS em produção.
+- Benefícios de imagens Docker **multi-stage** e execução com usuário não-root para segurança e redução de superfície de ataque.
+
+---
+
+# 2026-12-25 — Sprint 13 — Learning Analytics (Indicadores Descritivos, Tendências e Qualidade de Dados)
+
+## Problema resolvido
+Disponibilizar indicadores descritivos de desempenho, tendências de evolução entre períodos letivos e checagens de qualidade de dados no `grade-service` (`/analytics/**`), roteados pelo `api-gateway` (`/api/analytics/**`) e visualizados no painel autorizado `/analytics` do EduTrack Web, preservando o isolamento de privacidade por papel e vínculo ativo.
+
+## Conceitos técnicos empregados
+- **Motor estatístico descritivo (`LearningAnalyticsEngine`)**: cálculo determinístico em `BigDecimal` de média, mediana (amostras pares e ímpares), mínimo, máximo, faixas da `GradingPolicy` vigente (`abovePassingCount`, `recoveryRangeCount`, `belowRecoveryCount`) e taxa de aprovação.
+- **Higiene estatística (`null` vs `0.00`)**: lançamentos ausentes (`null`) nunca são convertidos para zero — são excluídos das médias e contabilizados em `missingCount`, enquanto zeros explícitos (`0.00`) entram nas médias e são sinalizados separadamente em `zeroCount`.
+- **Tendências por período letivo**: ordenação cronológica por `academicPeriodId` com cálculo de `deltaFromPreviousPeriod` e classificação em `BASELINE`, `IMPROVING` (`>= +0.20`), `STABLE` e `DECLINING` (`<= -0.20`).
+- **Checagens de qualidade de dados (`DataQualityReport`)**: mede completude (`completenessRatePercent`), taxa de publicação (`publicationRatePercent`), rascunhos não publicados (`unpublishedDraftCount`), aviso de amostra pequena (`smallSampleWarning` quando `gradedCount < 5`), `qualityStatus` (`GOOD`, `NEEDS_ATTENTION`, `INSUFFICIENT_DATA`) e mensagens acionáveis.
+- **Autorização em profundidade**: `/analytics/overview` e `/analytics/data-quality` são restritos a `MANAGER` (escopo completo) e `TEACHER` (filtrado às atribuições ativas em `classroom-service`), retornando `403 Forbidden` para `STUDENT` e `GUARDIAN`. `/analytics/students/{studentId}/trends` permite acompanhamento individual (com `publishedOnly=true` obrigatório e bloqueio imediato após revogação de responsável).
+- **Painel Web acessível (`/analytics`)**: cards de KPI, barras de distribuição com `role="progressbar"` + texto e percentual, tabelas de tendência por período e disciplina, e painel de qualidade de dados.
+
+## Decisões arquiteturais
+- Manter Learning Analytics dentro do `grade-service` em vez de criar um oitavo microsserviço com banco duplicado, evitando complexidade desnecessária, garantindo consistência imediata com `GradingPolicy` e reutilizando integralmente `GradeAccessPolicy`.
+
+## Testes executados e resultados
+- **Regressão completa dos 7 microsserviços backend (`./mvnw test`)**: **156/156 aprovados** (`identity-service` 6, `student-service` 27, `classroom-service` 57, `activity-service` 21, `grade-service` 30, `notification-service` 11, `api-gateway` 4).
+- **EduTrack Web (`frontend`)**: ESLint 0 erros, **10/10** testes unitários aprovados, build Vite concluído (`268.34 kB`).
+- **Boletim+ Mobile (`mobile`)**: **11/11** testes automatizados aprovados.
+
+## Rastreabilidade de commits (`feature/sprint-13-learning-analytics`)
+- `ae0381e` — `feat(analytics): implement descriptive performance indicators, trends and data quality checks`
+- `00579ee` — `feat(gateway): route /api/analytics to grade-service`
+- `88f959f` — `feat(frontend): add authorized Learning Analytics dashboard and API client`
+
+## Conhecimentos relevantes para entrevistas técnicas
+- Por que distinguir `null` (dado ausente) de `0.00` (nota zero real) é crítico em sistemas educacionais e pipelines analíticos.
+- Como projetar endpoints analíticos respeitando **RBAC + autorização em nível de recurso (BOLA/IDOR defense)** para que relatórios agregados nunca vazem dados de turmas ou estudantes não autorizados.

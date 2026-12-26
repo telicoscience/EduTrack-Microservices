@@ -1,7 +1,9 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import "./App.css";
 
+import { AuthProvider } from "./context/AuthContext";
 import Navbar from "./components/Navbar";
+import RequireManager from "./components/RequireManager";
 
 import Dashboard from "./pages/Dashboard";
 import StudentsPage from "./pages/StudentsPage";
@@ -12,30 +14,38 @@ import ApiStatusPage from "./pages/ApiStatusPage";
 import ClassroomsPage from "./pages/ClassroomsPage";
 import ClassroomDetailsPage from "./pages/ClassroomDetailsPage";
 import ClassroomFormPage from "./pages/ClassroomFormPage";
+import GradebookPage from "./pages/GradebookPage";
+import AnalyticsPage from "./pages/AnalyticsPage";
+import LoginPage from "./pages/LoginPage";
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <Navbar />
+    <AuthProvider>
+      <BrowserRouter>
+        <Navbar />
 
-      <main>
-        <Routes>
-          <Route path="/" element={<Dashboard />} />
+        <main>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/login" element={<LoginPage />} />
 
-          <Route path="/students" element={<StudentsPage />} />
-          <Route path="/students/new" element={<StudentFormPage />} />
-          <Route path="/students/search" element={<SearchStudentsPage />} />
-          <Route path="/students/:id" element={<StudentDetailsPage />} />
-          <Route path="/students/:id/edit" element={<StudentFormPage />} />
+            <Route path="/students" element={<StudentsPage />} />
+            <Route path="/students/new" element={<RequireManager feature="Create Student"><StudentFormPage /></RequireManager>} />
+            <Route path="/students/search" element={<RequireManager feature="Search Students"><SearchStudentsPage /></RequireManager>} />
+            <Route path="/students/:id" element={<StudentDetailsPage />} />
+            <Route path="/students/:id/edit" element={<RequireManager feature="Edit Student"><StudentFormPage /></RequireManager>} />
 
-          <Route path="/classrooms" element={<ClassroomsPage />} />
-          <Route path="/classrooms/new" element={<ClassroomFormPage />} />
-          <Route path="/classrooms/:id" element={<ClassroomDetailsPage />} />
-          <Route path="/classrooms/:id/edit" element={<ClassroomFormPage />} />
+            <Route path="/classrooms" element={<ClassroomsPage />} />
+            <Route path="/classrooms/new" element={<RequireManager feature="Create Classroom"><ClassroomFormPage /></RequireManager>} />
+            <Route path="/classrooms/:id" element={<RequireManager feature="Classroom Details"><ClassroomDetailsPage /></RequireManager>} />
+            <Route path="/classrooms/:id/edit" element={<RequireManager feature="Edit Classroom"><ClassroomFormPage /></RequireManager>} />
 
-          <Route path="/api-status" element={<ApiStatusPage />} />
-        </Routes>
-      </main>
-    </BrowserRouter>
+            <Route path="/gradebook" element={<GradebookPage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/api-status" element={<ApiStatusPage />} />
+          </Routes>
+        </main>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }

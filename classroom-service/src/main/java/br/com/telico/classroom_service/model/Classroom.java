@@ -18,6 +18,7 @@ public class Classroom {
     private Integer schoolYear; // 2026
     private String shift; // Morning
     private Integer capacity;
+    private String schoolCode;
 
     public Classroom() {
 
@@ -78,5 +79,13 @@ public class Classroom {
 
     public void setCapacity(Integer capacity) {
         this.capacity = capacity;
+    }
+
+    public String getSchoolCode() {
+        return schoolCode;
+    }
+
+    public void setSchoolCode(String schoolCode) {
+        this.schoolCode = schoolCode;
     }
 }
