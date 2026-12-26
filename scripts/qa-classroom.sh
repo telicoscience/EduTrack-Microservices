@@ -50,4 +50,4 @@ for port in "${ports[@]}"; do
     sleep 1
   done
 done
-EDUTRACK_DISPOSABLE=yes node --test tests/classroom36.e2e.js
+EDUTRACK_DISPOSABLE=yes node --test "${1:-tests/classroom36.e2e.js}"
