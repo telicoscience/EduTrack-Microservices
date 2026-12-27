@@ -22,6 +22,8 @@ public class RecordGradeRequest {
     @DecimalMin(value = "0.00", message = "score must be >= 0.00")
     private BigDecimal score;
 
+    private Boolean excused;
+
     private GradeStatus status;
 
     @Size(max = 500, message = "feedback must have at most 500 characters")
@@ -52,6 +54,14 @@ public class RecordGradeRequest {
 
     public void setScore(BigDecimal score) {
         this.score = score;
+    }
+
+    public Boolean getExcused() {
+        return excused;
+    }
+
+    public void setExcused(Boolean excused) {
+        this.excused = excused;
     }
 
     public GradeStatus getStatus() {

@@ -48,6 +48,11 @@ public class GradeCalculationEngine {
                 draftCount++;
             }
 
+            if (grade.isExcused()) {
+                // Excused assessment: neither penalized as zero nor counted as missing/ungraded
+                continue;
+            }
+
             BigDecimal score = grade.getScore();
             if (score == null) {
                 missingCount++;

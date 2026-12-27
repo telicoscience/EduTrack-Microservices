@@ -129,6 +129,30 @@ public class GradeService {
 
     @Transactional
     public GradeResponse record(RecordGradeRequest request) {
+        return record(request, null);
+    }
+
+    @Transactional
+    public GradeResponse record(RecordGradeRequest request, String idempotencyKey) {
+        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
+        if (normalizedKey != null) {
+            Grade existingByKey = gradeRepository.findByIdempotencyKey(normalizedKey).orElse(null);
+            if (existingByKey != null) {
+                if (!existingByKey.getStudentId().equals(request.getStudentId())
+                        || !existingByKey.getActivityId().equals(request.getActivityId())) {
+                    throw new BusinessRuleException(
+                            "Idempotency-Key already used for a different student/activity combination"
+                    );
+                }
+                accessPolicy.assertCanWriteAcademicScope(
+                        existingByKey.getClassroomId(),
+                        existingByKey.getSubjectId(),
+                        existingByKey.getAcademicPeriodId()
+                );
+                return GradeResponse.from(existingByKey);
+            }
+        }
+
         studentServiceClient.getStudent(request.getStudentId());
         ActivitySummary activity = activityServiceClient.getActivity(request.getActivityId());
 
@@ -142,7 +166,8 @@ public class GradeService {
         if ("CANCELLED".equalsIgnoreCase(activity.status())) {
             throw new BusinessRuleException("Cannot record grades for a cancelled activity");
         }
-        validateScoreBounds(request.getScore(), activity.maxScore());
+        boolean excused = Boolean.TRUE.equals(request.getExcused());
+        validateExcusedAndScore(excused, request.getScore(), activity.maxScore());
 
         if (gradeRepository.existsByStudentIdAndActivityId(request.getStudentId(), request.getActivityId())) {
             throw new DuplicateResourceException(
@@ -165,6 +190,8 @@ public class GradeService {
         grade.setActivityMaxScore(activity.maxScore());
         grade.setActivityWeight(activity.weight() != null ? activity.weight() : BigDecimal.ONE);
         grade.setScore(request.getScore());
+        grade.setExcused(excused);
+        grade.setIdempotencyKey(normalizedKey);
         grade.setStatus(status);
         grade.setFeedback(trimToNull(request.getFeedback()));
         grade.setRecordedAt(now);
@@ -213,7 +240,8 @@ public class GradeService {
             );
         }
 
-        validateScoreBounds(request.getScore(), grade.getActivityMaxScore());
+        boolean excused = request.getExcused() != null ? request.getExcused() : grade.isExcused();
+        validateExcusedAndScore(excused, request.getScore(), grade.getActivityMaxScore());
 
         BigDecimal previousScore = grade.getScore();
         GradeStatus previousStatus = grade.getStatus();
@@ -221,6 +249,7 @@ public class GradeService {
         Instant now = Instant.now();
 
         grade.setScore(request.getScore());
+        grade.setExcused(excused);
         grade.setStatus(newStatus);
         grade.setFeedback(trimToNull(request.getFeedback()));
         grade.setUpdatedAt(now);
@@ -253,6 +282,21 @@ public class GradeService {
     private Grade findEntityById(Long id) {
         return gradeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Grade", id));
+    }
+
+    private void validateExcusedAndScore(boolean excused, BigDecimal score, BigDecimal maxScore) {
+        if (excused && score != null) {
+            throw new BusinessRuleException("Excused assessment cannot have a numeric score; leave score empty or set excused=false");
+        }
+        validateScoreBounds(score, maxScore);
+    }
+
+    private String normalizeIdempotencyKey(String value) {
+        String trimmed = trimToNull(value);
+        if (trimmed != null && trimmed.length() > 128) {
+            throw new BusinessRuleException("Idempotency-Key header must have at most 128 characters");
+        }
+        return trimmed;
     }
 
     private void validateScoreBounds(BigDecimal score, BigDecimal maxScore) {
