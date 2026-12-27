@@ -3,11 +3,12 @@ import assert from "node:assert/strict";
 import { createTeacher, getTeachers, getActiveTeachers, enroll, getRoster, withdraw } from "../src/api/AcademicApi.js";
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
-import { getActivities } from "../src/api/ActivitiesApi.js";
+import { getActivities, updateActivity, updateActivityStatus, cancelActivity } from "../src/api/ActivitiesApi.js";
 import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
 import { login, logout } from "../src/api/AuthApi.js";
 import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatchMakeUp } from "../src/api/CalendarApi.js";
 import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
+import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
 import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
@@ -213,4 +214,40 @@ test("attendance API targets daily roll call, single-day bulk mark, term grid an
 
   await getStudentAttendanceSummary(501, 31);
   assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/attendance/students/501/summary?academicPeriodId=31");
+});
+
+test("lesson journal and assessment lifecycle APIs target CRUD, copy preview/apply and status transitions", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await listLessonJournals(101, { includeCancelled: true });
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8082/lesson-journals/assignments/101?includeCancelled=true");
+
+  await createLessonJournal(101, { lessonDate: "2026-04-10", teachingPeriods: 2, topic: "Equations", contentSummary: "Intro" });
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8082/lesson-journals/assignments/101");
+  assert.equal(fetch.mock.calls[1].arguments[1].method, "POST");
+
+  await updateLessonJournal(50, { lessonDate: "2026-04-10", teachingPeriods: 2, topic: "Equations v2", contentSummary: "Updated" });
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8082/lesson-journals/50");
+  assert.equal(fetch.mock.calls[2].arguments[1].method, "PUT");
+
+  await previewCopyLessonJournal(50, { targets: [{ teachingAssignmentId: 102, lessonDate: "2026-04-13" }] });
+  assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/lesson-journals/50/copy/preview");
+
+  await applyCopyLessonJournal(50, { targets: [{ teachingAssignmentId: 102, lessonDate: "2026-04-13" }] });
+  assert.equal(fetch.mock.calls[4].arguments[0], "http://localhost:8082/lesson-journals/50/copy");
+
+  await cancelLessonJournal(50);
+  assert.equal(fetch.mock.calls[5].arguments[0], "http://localhost:8082/lesson-journals/50");
+  assert.equal(fetch.mock.calls[5].arguments[1].method, "DELETE");
+
+  await updateActivity(701, { title: "Midterm" });
+  assert.equal(fetch.mock.calls[6].arguments[0], "http://localhost:8083/activities/701");
+  assert.equal(fetch.mock.calls[6].arguments[1].method, "PUT");
+
+  await updateActivityStatus(701, "PUBLISHED");
+  assert.equal(fetch.mock.calls[7].arguments[0], "http://localhost:8083/activities/701/status");
+  assert.equal(fetch.mock.calls[7].arguments[1].method, "PATCH");
+
+  await cancelActivity(701);
+  assert.equal(fetch.mock.calls[8].arguments[0], "http://localhost:8083/activities/701");
+  assert.equal(fetch.mock.calls[8].arguments[1].method, "DELETE");
 });
