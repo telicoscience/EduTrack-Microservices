@@ -7,6 +7,7 @@ import { getActivities } from "../src/api/ActivitiesApi.js";
 import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
 import { login, logout } from "../src/api/AuthApi.js";
 import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatchMakeUp } from "../src/api/CalendarApi.js";
+import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
 import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
@@ -195,4 +196,21 @@ test("calendar API encodes filters, previews/applies batch make-ups, and soft-ca
   await cancelCalendarEvent(42);
   assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/calendar-events/42");
   assert.equal(fetch.mock.calls[3].arguments[1].method, "DELETE");
+});
+
+test("attendance API targets daily roll call, single-day bulk mark, term grid and student summary", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await getTermAttendanceGrid(101);
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8082/attendance/assignments/101/grid");
+
+  await saveDailyAttendance(101, { attendanceDate: "2026-04-10", teachingPeriods: 2, entries: [{ studentId: 501, status: "PRESENT" }] });
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8082/attendance/assignments/101/daily");
+  assert.equal(fetch.mock.calls[1].arguments[1].method, "PUT");
+
+  await bulkMarkDayAttendance(101, { attendanceDate: "2026-04-10", teachingPeriods: 2, defaultStatus: "PRESENT" });
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8082/attendance/assignments/101/daily/bulk");
+  assert.equal(fetch.mock.calls[2].arguments[1].method, "POST");
+
+  await getStudentAttendanceSummary(501, 31);
+  assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/attendance/students/501/summary?academicPeriodId=31");
 });
