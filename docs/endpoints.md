@@ -382,7 +382,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `GET /actuator/health` (public — container health probe)
 - `/api/auth/**` → `identity-service` (`:8085`)
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
-- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**`, `/api/lesson-journals/**` → `classroom-service` (`:8082`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**`, `/api/lesson-journals/**`, `/api/bncc-skills/**`, `/api/teaching-plans/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
 - `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
@@ -439,3 +439,13 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 - `DELETE /lesson-journals/{id}` — `MANAGER` or assigned active `TEACHER`. Soft-cancels (`CANCELLED`) while preserving history.
 - `POST /lesson-journals/{sourceId}/copy/preview` — `MANAGER` or assigned active `TEACHER`. Read-only dry run validating destination ownership, period dates, holidays and duplicates (defaults `targetStatus` to `DRAFT`).
 - `POST /lesson-journals/{sourceId}/copy` — `MANAGER` or assigned active `TEACHER`. Atomically copies reviewed lesson content into only chosen eligible destinations (`copiedFromEntryId` provenance preserved).
+
+---
+
+## 11) BNCC Skills & Reusable Teaching Plans (`classroom-service` `:8082` / `api-gateway` `:8080`) — Implemented (Sprint 21)
+
+- `GET /bncc-skills` (`?query=&subjectCode=&gradeLevel=`) — Authenticated search over curated BNCC curriculum skills.
+- `POST /bncc-skills` — `MANAGER` only. Adds a new BNCC/regional curriculum skill.
+- `GET /teaching-plans` (`?subjectId=&query=&includeArchived=false`) — `MANAGER` (all) or `TEACHER` (own + `sharedWithSchool=true`).
+- `POST /teaching-plans`, `PUT /teaching-plans/{id}`, `DELETE /teaching-plans/{id}` — `MANAGER` or owning `TEACHER`.
+- `POST /teaching-plans/{planId}/apply/preview` & `POST /teaching-plans/{planId}/apply` — Applies reusable plan to chosen classes/dates strictly as `DRAFT` lesson journal entries (`createsDraftOnly: true`, `recordsTaughtLesson: false`).
