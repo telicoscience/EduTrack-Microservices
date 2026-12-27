@@ -49,7 +49,7 @@ public class GatewayHealthController {
         return List.of(
                 routeEntry("identity-service", List.of("/api/auth/**"), serviceTargets.get("identity-service")),
                 routeEntry("student-service", List.of("/api/students/**", "/api/guardians/**", "/api/guardian-relationships/**"), serviceTargets.get("student-service")),
-                routeEntry("classroom-service", List.of("/api/classrooms/**", "/api/subjects/**", "/api/academic-periods/**", "/api/teachers/**", "/api/teaching-assignments/**", "/api/enrollments/**", "/api/calendar-events/**", "/api/attendance/**", "/api/lesson-journals/**", "/api/bncc-skills/**", "/api/teaching-plans/**", "/api/diary-closures/**"), serviceTargets.get("classroom-service")),
+                routeEntry("classroom-service", List.of("/api/classrooms/**", "/api/subjects/**", "/api/academic-periods/**", "/api/teachers/**", "/api/teaching-assignments/**", "/api/enrollments/**", "/api/calendar-events/**", "/api/attendance/**", "/api/lesson-journals/**", "/api/bncc-skills/**", "/api/teaching-plans/**", "/api/diary-closures/**", "/api/reports/**"), serviceTargets.get("classroom-service")),
                 routeEntry("activity-service", List.of("/api/activities/**"), serviceTargets.get("activity-service")),
                 routeEntry("grade-service", List.of("/api/grades/**", "/api/grading-policies/**", "/api/report-cards/**", "/api/analytics/**"), serviceTargets.get("grade-service")),
                 routeEntry("notification-service", List.of("/api/notifications/**"), serviceTargets.get("notification-service"))
