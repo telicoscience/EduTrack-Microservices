@@ -16,6 +16,7 @@ import { getAnalyticsOverview } from "../api/AnalyticsApi";
 import ClassGradeGrid from "../components/ClassGradeGrid";
 import ClassAttendancePanel from "../components/ClassAttendancePanel";
 import ClassLessonJournalPanel from "../components/ClassLessonJournalPanel";
+import ClassTeachingPlansPanel from "../components/ClassTeachingPlansPanel";
 import ClassAssessmentScheduler from "../components/ClassAssessmentScheduler";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
@@ -457,6 +458,17 @@ export default function TeacherWorkspacePage() {
 
               {state.activeModule === "journal" && (
                 <ClassLessonJournalPanel
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  assignments={assignments}
+                  lookups={lookups}
+                  activeContext={activeContext}
+                  onDirtyChange={handleGridDirtyChange}
+                />
+              )}
+
+              {state.activeModule === "plans" && (
+                <ClassTeachingPlansPanel
                   key={activeAssignment.id}
                   assignment={activeAssignment}
                   assignments={assignments}
