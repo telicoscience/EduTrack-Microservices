@@ -34,21 +34,14 @@ export function getNavigationItems(role) {
     case "TEACHER":
       return [
         { to: "/", label: "My Classes", end: true },
-        { to: "/workspace", label: "Workspace" },
+        { to: "/analytics", label: "Analytics" },
         { to: "/calendar", label: "Calendar" },
         { to: "/gradebook", label: "Gradebook" },
-        { to: "/analytics", label: "Analytics" },
       ];
     case "STUDENT":
-      return [
-        { to: "/", label: "My Progress", end: true },
-        { to: "/gradebook", label: "Gradebook" },
-        { to: "/analytics", label: "Analytics" },
-      ];
     case "GUARDIAN":
       return [
-        { to: "/", label: "My Dependents", end: true },
-        { to: "/gradebook", label: "Gradebook" },
+        { to: "/", label: role === "STUDENT" ? "My Grades" : "My Students", end: true },
         { to: "/analytics", label: "Analytics" },
       ];
     default:
@@ -57,11 +50,11 @@ export function getNavigationItems(role) {
 }
 
 export function getRouteTitle(pathname, role) {
-  if (pathname === "/") {
+  if (pathname === "/" || (pathname === "/gradebook" && ["STUDENT", "GUARDIAN"].includes(role))) {
     if (role === "MANAGER") return "School Operations Dashboard";
     if (role === "TEACHER") return "My Classes";
-    if (role === "STUDENT") return "My Progress";
-    if (role === "GUARDIAN") return "My Dependents";
+    if (role === "STUDENT") return "My Grades";
+    if (role === "GUARDIAN") return "My Students";
     return "Welcome";
   }
   if (pathname === "/login") return "Sign In";

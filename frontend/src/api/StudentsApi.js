@@ -9,3 +9,6 @@ export const searchStudentsByName = (name) =>
 export const createStudent = (data) => request(path, { method: "POST", data });
 export const updateStudent = (id, data) => request(`${path}/${id}`, { method: "PUT", data });
 export const deleteStudent = (id) => request(`${path}/${id}`, { method: "DELETE" });
+
+export const getMyProfile = signal => request(`${path}/me`, { signal });
+export const getMyDependents = signal => request(`${studentUrl}/guardians/me/students`, { signal });

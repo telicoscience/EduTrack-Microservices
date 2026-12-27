@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import "./App.css";
+import "./Orbit.css";
 
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/useAuth";
@@ -29,6 +30,8 @@ import LoginPage from "./pages/LoginPage";
 function AppShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const reader = ["STUDENT", "GUARDIAN"].includes(user?.role);
+  const portal = reader || user?.role === "TEACHER";
   const routeTitle = getRouteTitle(pathname, user?.role);
 
   useEffect(() => {
@@ -36,7 +39,7 @@ function AppShell() {
   }, [routeTitle]);
 
   return (
-    <>
+    <div className={portal ? "orbit" : undefined}>
       <Navbar />
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {routeTitle}
@@ -66,19 +69,19 @@ function AppShell() {
           <Route path="/workspace" element={<TeacherWorkspacePage />} />
           <Route path="/workspace/:assignmentId" element={<TeacherWorkspacePage />} />
           <Route path="/calendar" element={<CalendarPage />} />
-          <Route path="/gradebook" element={<GradebookPage />} />
+          <Route path="/gradebook" element={reader ? <Dashboard /> : <GradebookPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/api-status" element={<ApiStatusPage />} />
         </Routes>
       </main>
 
-      <footer className="site-footer">
+      {!portal && <footer className="site-footer">
         <div className="footer-inner">
           <span>EduTrack Academic Platform · Synthetic development data only</span>
           <Link to="/api-status">Operations: API Status</Link>
         </div>
-      </footer>
-    </>
+      </footer>}
+    </div>
   );
 }
 

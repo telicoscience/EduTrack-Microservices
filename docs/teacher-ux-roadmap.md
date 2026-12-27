@@ -90,3 +90,7 @@ Preserve confirmation and review steps when they prevent mistakes. A lower click
 2. Run automated tests plus a keyboard walkthrough. Record actual browser, screen reader, zoom and viewport checks. Mark anything untested explicitly. Include teachers and assistive technology users in usability sessions when available.
 3. Record completion, wrong-context attempts, data loss, recovery, clicks, elapsed time and teacher feedback separately. Capture participant measures only when observed. Keep identifying records out of public issues.
 4. Link defects and unresolved barriers to the sprint issue. Show the result, request feedback, commit the reviewed scope and wait for the project owner's direction before the next sprint.
+
+## After Sprint 23
+
+[Orbit](orbit.md) extends F05 with direct Grades and Attendance entry and retains F08 reports. Follow-up priorities are role walkthroughs, accessibility review and future localization.

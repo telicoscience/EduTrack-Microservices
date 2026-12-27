@@ -1,3 +1,4 @@
+import OrbitHeader from "../components/OrbitHeader";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -273,6 +274,13 @@ export default function TeacherWorkspacePage() {
 
   return (
     <section>
+      {user.role === "TEACHER" ? (
+        <>
+          <OrbitHeader role="Teacher" title={activeAssignment ? activeAssignment.subjectName || activeContext.subjectLabel : "My Classes"}
+            subtitle={activeAssignment ? [activeContext.classLabel, activeContext.periodLabel].join(" / ") : "Class workspace"} />
+          <Link to="/">← My Classes</Link>
+        </>
+      ) : (
       <div className="page-header">
         <div>
           <h1>Teacher Workspace</h1>
@@ -282,6 +290,7 @@ export default function TeacherWorkspacePage() {
         </div>
         <Link className="button secondary" to="/">Back to My Classes</Link>
       </div>
+      )}
 
       {loadingAssignments && <p role="status">Loading active teaching assignments…</p>}
       {assignmentsError && (

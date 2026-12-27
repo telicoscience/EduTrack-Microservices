@@ -769,3 +769,7 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **7 microsserviços backend**: **171/171 aprovados** (`identity` 6, `student` 27, `classroom` 72, `activity` 21, `grade` 30, `notification` 11, `api-gateway` 4).
   - **EduTrack Web**: ESLint 0 erros, **31/31 unitários**, build Vite limpo e **5/5 suítes Playwright E2E (Sprints 19–23)** aprovadas em Chromium real (0 `pageerror`, 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`).
   - **Boletim+ Mobile**: **11/11 aprovados**.
+
+## 2026-12-27 · Orbit role portals
+
+[Design and reproduction](orbit.md). The class list now opens existing grade and attendance modules directly. Readers use an English report flow scoped to the signed-in student or selected active dependent. The manager experience is unchanged. Local lint and build passed, as did 31 frontend tests. The initial browser run passed 8 of 10. Calendar and journal tests checked disabled state before the new preview arrived. Waiting for button actionability without submitting fixed both timing races. The second run passed 10 of 10, including the Sprint 23 mocked report flow. Six synthetic browser captures accompany the README.

@@ -4,7 +4,7 @@ EduTrack is an educational management and academic progress platform built with 
 
 ## Product vision
 
-**EduTrack Web** is the full workspace for managers and teachers. **Boletim+** supports quick classroom tasks and personal progress. The next web milestone is to let teachers start from an assigned class and complete grading on the web. Today the web gradebook starts with an individual student.
+**EduTrack Web** is the full workspace for managers and teachers. **Boletim+** supports quick classroom tasks and personal progress. Teachers start with an assigned class on the web. Students open their own grades and guardians choose a linked student. The individual gradebook remains available to staff.
 
 [Product direction](docs/product-vision.md) · [Role matrix and delivery order](docs/platform-capabilities.md) · [Acceptance journeys](docs/user-journeys.md) · [ADR 0001](docs/adr/0001-web-mobile-strategy.md)
 
@@ -31,6 +31,18 @@ Current target architecture for the EduTrack ecosystem.
 EduTrack Web and Boletim+ Mobile share the same academic services. Managers set up classes on the web. Teachers can record grades on either client.
 
 ## EduTrack Web — current implementation
+
+### Orbit · role-based navigation
+
+[![Teacher class list with direct Attendance and Grades links](screenshot/orbit/teacher.png)](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-3)
+
+| Start here | React browser captures | Editable Figma flow |
+| --- | --- | --- |
+| My Classes | [Teacher](screenshot/orbit/teacher.png) | [Grades and attendance](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-3) |
+| My Grades | [Subjects](screenshot/orbit/student.png) · [Activities](screenshot/orbit/activities.png) | [Student](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-184) |
+| My Students | [Guardian](screenshot/orbit/guardian.png) · [Mobile list](screenshot/orbit/guardian-mobile.png) · [Mobile report](screenshot/orbit/family-mobile.png) | [Switch students](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-286) |
+
+Captured with synthetic fixtures. See [Orbit design decisions, tests and follow-up](docs/orbit.md).
 
 Managers can open **Teachers → Add Teacher** (`/teachers/new`) and verify the saved record in the [teacher directory](docs/teacher-registration.md) (`/teachers`). Registration creates an academic record only. Sign-in accounts are managed separately.
 
@@ -64,7 +76,7 @@ The PNGs show the running web application with synthetic data. Figma contains ed
 | Academic periods | [Browser capture](screenshot/frontend-periods.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-594) |
 | Students | [Browser capture](screenshot/frontend-students.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-759) |
 | Edit student | [Browser capture](screenshot/frontend-student-edit.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-852) |
-| Teacher gradebook | [Browser capture](screenshot/frontend-gradebook.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-935) |
+| Individual gradebook (earlier layout) | [Browser capture](screenshot/frontend-gradebook.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-935) |
 | Classroom (360 px) | [Browser capture](screenshot/frontend-classroom-narrow.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1116) |
 | Service status | [Browser capture](screenshot/frontend-api-status.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1235) |
 
@@ -118,9 +130,9 @@ The school manager primarily uses **EduTrack Web** (`frontend/`) for administrat
 
 | User role | Primary interface | Current status |
 | --- | --- | --- |
-| Teacher | Web and mobile | Implemented in **Boletim+ Mobile** (classes, grade entry, class performance) + Web Gradebook; advanced teacher workflows scheduled for Sprints 15–23 |
-| Student | Mobile | Implemented in **Boletim+ Mobile** (own published subjects, averages, recovery & policy details; `403` isolation enforced server-side) |
-| Parent / Guardian | Mobile | Implemented in **Boletim+ Mobile** (active dependents list, dependent switcher with synchronous state clearing, read-only published report cards, immediate revocation enforcement) |
+| Teacher | Web and mobile | Implemented in **Boletim+ Mobile** (classes, grade entry, class performance) + Web My Classes, class workspace, reports and individual Gradebook |
+| Student | Web and mobile | Web My Grades and activity details.  Implemented in **Boletim+ Mobile** (own published subjects, averages, recovery & policy details; `403` isolation enforced server-side) |
+| Parent / Guardian | Web and mobile | Web My Students and published reports.  Implemented in **Boletim+ Mobile** (active dependents list, dependent switcher with synchronous state clearing, read-only published report cards, immediate revocation enforcement) |
 | School Manager | Web | Authenticated CRUD, Gradebook, **Learning Analytics (`/analytics`)** & 7-Service API Status available on **EduTrack Web** |
 
 Role and resource authorization, actor-attributed grade auditing, and LGPD CPF masking/redaction are enforced server-side across all five microservices (Sprint 9). Continue using synthetic data locally until HTTPS/TLS and gateway hardening are configured (Sprint 12).
