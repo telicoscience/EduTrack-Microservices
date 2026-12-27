@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { login as apiLogin, logout as apiLogout } from "../api/AuthApi";
-import { getAuthToken, getAuthUser } from "../api/client";
+import { getAuthToken, getAuthUser, isSharedDeviceMode } from "../api/client";
 import { AuthContext } from "./useAuth";
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => getAuthToken());
   const [user, setUser] = useState(() => getAuthUser());
+  const [sharedDevice, setSharedDevice] = useState(() => isSharedDeviceMode());
 
-  async function signIn(email, password) {
-    const session = await apiLogin(email, password);
+  async function signIn(email, password, options = {}) {
+    const session = await apiLogin(email, password, options);
     setToken(session.accessToken);
     setUser(session.user);
+    setSharedDevice(Boolean(options.sharedDevice));
     return session;
   }
 
@@ -18,10 +20,11 @@ export function AuthProvider({ children }) {
     apiLogout();
     setToken(null);
     setUser(null);
+    setSharedDevice(false);
   }
 
   return (
-    <AuthContext.Provider value={{ token, user, isAuthenticated: Boolean(token), signIn, signOut }}>
+    <AuthContext.Provider value={{ token, user, sharedDevice, isAuthenticated: Boolean(token), signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

@@ -1,12 +1,12 @@
 import { identityUrl, request, setAuthSession, clearAuthSession } from "./client.js";
 
-export async function login(email, password) {
+export async function login(email, password, { sharedDevice = false } = {}) {
   const session = await request(`${identityUrl}/auth/login`, {
     method: "POST",
     data: { email, password },
     skipAuth: true,
   });
-  setAuthSession(session);
+  setAuthSession({ ...session, sharedDevice });
   return session;
 }
 

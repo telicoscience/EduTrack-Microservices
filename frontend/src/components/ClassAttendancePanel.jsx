@@ -6,18 +6,21 @@ import {
 } from "../api/AttendanceApi.js";
 import { listCalendarEvents } from "../api/CalendarApi.js";
 
+const UNRECORDED = "UNRECORDED";
+
 const STATUS_OPTIONS = [
-  { value: "PRESENT", short: "P", label: "Present" },
-  { value: "ABSENT", short: "A", label: "Absent" },
-  { value: "EXCUSED", short: "E", label: "Excused" },
-  { value: "LATE", short: "L", label: "Late" },
+  { value: UNRECORDED, short: "—", label: "Sem registro" },
+  { value: "PRESENT", short: "P", label: "Presente" },
+  { value: "ABSENT", short: "F", label: "Falta" },
+  { value: "EXCUSED", short: "J", label: "Falta justificada" },
+  { value: "LATE", short: "A", label: "Atraso" },
 ];
 
 const SHORT_BY_STATUS = {
   PRESENT: "P",
-  ABSENT: "A",
-  EXCUSED: "E",
-  LATE: "L",
+  ABSENT: "F",
+  EXCUSED: "J",
+  LATE: "A",
 };
 
 function statusBadgeClass(status) {
@@ -40,6 +43,8 @@ export default function ClassAttendancePanel({
   activeContext,
   roster,
   studentsLookup,
+  sharedLessonDate = "",
+  onSelectLessonDate,
   onDirtyChange,
 }) {
   const [subMode, setSubMode] = useState("daily"); // "daily" | "grid"
@@ -50,10 +55,12 @@ export default function ClassAttendancePanel({
   const [reloadKey, setReloadKey] = useState(0);
 
   // Daily roll call form state
-  const [selectedDate, setSelectedDate] = useState("");
+  const [selectedDate, setSelectedDate] = useState(sharedLessonDate || "");
   const [teachingPeriods, setTeachingPeriods] = useState("2");
   const [notes, setNotes] = useState("");
   const [draftEntries, setDraftEntries] = useState({}); // { [studentId]: { status, justification } }
+  const [bulkPreviewOpen, setBulkPreviewOpen] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState({ message: "", error: "" });
@@ -87,18 +94,21 @@ export default function ClassAttendancePanel({
         setSelectedDate((prev) => {
           if (prev) return prev;
           const lastRecorded = gridData?.dates?.[gridData.dates.length - 1]?.attendanceDate;
-          return lastRecorded || defaultDateWithinPeriod(gridData?.periodStartDate, gridData?.periodEndDate);
+          const resolved = sharedLessonDate || lastRecorded || defaultDateWithinPeriod(gridData?.periodStartDate, gridData?.periodEndDate);
+          onSelectLessonDate?.(resolved);
+          return resolved;
         });
       })
       .catch((err) => {
         if (!controller.signal.aborted) {
-          setError(err.message || "Could not load attendance grid.");
+          setError(err.message || "Não foi possível carregar a grade de frequência.");
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [assignment.id, assignment.academicPeriodId, assignment.classroomId, reloadKey]);
 
   const calendarEventForDate = useMemo(
@@ -116,13 +126,13 @@ export default function ClassAttendancePanel({
       const st = studentsLookup[enr.studentId];
       return {
         studentId: enr.studentId,
-        name: st ? st.name : `Student #${enr.studentId}`,
+        name: st ? st.name : `Estudante #${enr.studentId}`,
         registration: st?.registration || "—",
       };
     });
   }, [roster, studentsLookup]);
 
-  // Effective entries for the selected date: local unsaved draft overrides server record, defaulting to PRESENT
+  // P0 IHC: Estudantes sem chamada gravada começam em UNRECORDED ("Sem registro"), jamais deduzidos como PRESENT.
   const dailyRows = useMemo(() => {
     const gridStudentsById = Object.fromEntries((grid?.students || []).map((s) => [s.studentId, s]));
     return orderedRoster.map((student) => {
@@ -133,7 +143,7 @@ export default function ClassAttendancePanel({
       return {
         ...student,
         sid,
-        status: draft?.status || serverCell?.status || "PRESENT",
+        status: draft?.status || serverCell?.status || UNRECORDED,
         justification: draft !== undefined ? draft.justification : (serverCell?.justification || ""),
         hasServerRecord: Boolean(serverCell),
         serverSummary: serverRow || null,
@@ -141,9 +151,28 @@ export default function ClassAttendancePanel({
     });
   }, [orderedRoster, grid, selectedDate, draftEntries]);
 
+  const rollCounts = useMemo(() => {
+    let unrecorded = 0;
+    let present = 0;
+    let absent = 0;
+    let excused = 0;
+    let late = 0;
+    for (const row of dailyRows) {
+      if (row.status === UNRECORDED) unrecorded++;
+      else if (row.status === "PRESENT") present++;
+      else if (row.status === "ABSENT") absent++;
+      else if (row.status === "EXCUSED") excused++;
+      else if (row.status === "LATE") late++;
+    }
+    return { unrecorded, present, absent, excused, late, marked: dailyRows.length - unrecorded };
+  }, [dailyRows]);
+
   function handleDateChange(nextDate) {
     setSelectedDate(nextDate);
+    onSelectLessonDate?.(nextDate);
     setDraftEntries({});
+    setBulkPreviewOpen(false);
+    setUndoSnapshot(null);
     setIsDirty(false);
     setFeedback({ message: "", error: "" });
     const existingCol = (grid?.dates || []).find((d) => d.attendanceDate === nextDate);
@@ -163,32 +192,61 @@ export default function ClassAttendancePanel({
     setDraftEntries((prev) => ({
       ...prev,
       [sid]: {
-        status: patch.status ?? prev[sid]?.status ?? current?.status ?? "PRESENT",
+        status: patch.status ?? prev[sid]?.status ?? current?.status ?? UNRECORDED,
         justification: patch.justification !== undefined
           ? patch.justification
           : (prev[sid]?.justification ?? current?.justification ?? ""),
       },
     }));
+    setUndoSnapshot(null);
     setIsDirty(true);
     setFeedback({ message: "", error: "" });
   }
 
-  function handleSetAllInForm(status) {
-    const next = {};
-    orderedRoster.forEach((s) => {
-      next[String(s.studentId)] = { status, justification: "" };
+  function handleApplyBulkPresentRemaining() {
+    const previousDrafts = { ...draftEntries };
+    const next = { ...draftEntries };
+    let filledCount = 0;
+    dailyRows.forEach((row) => {
+      if (row.status === UNRECORDED) {
+        next[row.sid] = { status: "PRESENT", justification: row.justification || "" };
+        filledCount++;
+      }
     });
+    setUndoSnapshot({ previousDrafts, wasDirty: isDirty });
     setDraftEntries(next);
+    setBulkPreviewOpen(false);
     setIsDirty(true);
-    setFeedback({ message: "", error: "" });
+    setFeedback({
+      message: `${filledCount} estudante(s) sem registro marcados como Presente. As ${rollCounts.marked} marcação(ões) já registradas foram preservadas.`,
+      error: "",
+    });
+  }
+
+  function handleUndoBulkPresent() {
+    if (!undoSnapshot) return;
+    setDraftEntries(undoSnapshot.previousDrafts);
+    setIsDirty(undoSnapshot.wasDirty);
+    setUndoSnapshot(null);
+    setFeedback({ message: "Ação coletiva desfeita. Marcações anteriores restauradas.", error: "" });
   }
 
   async function handleSaveDaily(event) {
     event?.preventDefault();
     if (!selectedDate) {
-      setFeedback({ message: "", error: "Select an attendance date within the academic period." });
+      setFeedback({ message: "", error: "Selecione uma data de aula dentro do período letivo." });
       return;
     }
+    const pendingRows = dailyRows.filter((row) => row.status === UNRECORDED);
+    if (pendingRows.length > 0) {
+      setFeedback({
+        message: "",
+        error: `Ainda há ${pendingRows.length} estudante(s) em "Sem registro". Marque cada estudante ou use "Marcar sem registro como Presente" antes de salvar.`,
+      });
+      rowSelectRefs.current[pendingRows[0].studentId]?.focus();
+      return;
+    }
+
     setSaving(true);
     setFeedback({ message: "", error: "" });
     try {
@@ -203,14 +261,18 @@ export default function ClassAttendancePanel({
         })),
       });
       setDraftEntries({});
+      setUndoSnapshot(null);
       setIsDirty(false);
       setFeedback({
-        message: `Attendance saved for ${saved.attendanceDate} (${saved.presentCount} present, ${saved.absentCount} absent, ${saved.excusedCount} excused, ${saved.lateCount} late).`,
+        message: `Chamada salva para ${saved.attendanceDate} (${saved.presentCount} presentes, ${saved.absentCount} faltas, ${saved.excusedCount} justificadas, ${saved.lateCount} atrasos).`,
         error: "",
       });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setFeedback({ message: "", error: err.message || "Could not save daily attendance. Your selections were preserved." });
+      setFeedback({
+        message: "",
+        error: err.message || "Não foi possível salvar a chamada. Suas marcações locais foram preservadas.",
+      });
     } finally {
       setSaving(false);
     }
@@ -228,39 +290,44 @@ export default function ClassAttendancePanel({
         notes: existingCol?.notes || notes.trim() || null,
       });
       setDraftEntries({});
+      setUndoSnapshot(null);
       setIsDirty(false);
       setFeedback({
-        message: `Bulk-marked ${saved.attendanceDate} as ${defaultStatus} (${saved.entries.length} students). Other dates unchanged.`,
+        message: `Chamada de ${saved.attendanceDate} registrada em lote (${saved.entries.length} estudantes). Outras datas não foram alteradas.`,
         error: "",
       });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setFeedback({ message: "", error: err.message || "Could not bulk-mark attendance day." });
+      setFeedback({ message: "", error: err.message || "Não foi possível aplicar a chamada em lote." });
     } finally {
       setSaving(false);
     }
   }
 
   async function handleGridCellToggle(studentId, dateCol, nextStatus) {
+    if (!nextStatus || nextStatus === UNRECORDED) return;
     const dateStr = dateCol.attendanceDate;
     setSaving(true);
     setFeedback({ message: "", error: "" });
     try {
-      const updatedEntries = (grid?.students || []).map((row) => {
-        const existingCell = row.recordsByDate?.[dateStr];
-        if (row.studentId === studentId) {
+      const updatedEntries = (grid?.students || [])
+        .map((row) => {
+          const existingCell = row.recordsByDate?.[dateStr];
+          if (row.studentId === studentId) {
+            return {
+              studentId: row.studentId,
+              status: nextStatus,
+              justification: existingCell?.justification || null,
+            };
+          }
+          if (!existingCell?.status) return null;
           return {
             studentId: row.studentId,
-            status: nextStatus,
-            justification: existingCell?.justification || null,
+            status: existingCell.status,
+            justification: existingCell.justification || null,
           };
-        }
-        return {
-          studentId: row.studentId,
-          status: existingCell?.status || "PRESENT",
-          justification: existingCell?.justification || null,
-        };
-      });
+        })
+        .filter(Boolean);
       await saveDailyAttendance(assignment.id, {
         attendanceDate: dateStr,
         teachingPeriods: dateCol.teachingPeriods,
@@ -268,12 +335,12 @@ export default function ClassAttendancePanel({
         entries: updatedEntries,
       });
       setFeedback({
-        message: `Updated ${studentsLookup[studentId]?.name || `Student #${studentId}`} on ${dateStr} to ${nextStatus}. Other dates unchanged.`,
+        message: `Frequência de ${studentsLookup[studentId]?.name || `Estudante #${studentId}`} atualizada em ${dateStr}. Demais datas preservadas.`,
         error: "",
       });
       setReloadKey((k) => k + 1);
     } catch (err) {
-      setFeedback({ message: "", error: err.message || "Could not update attendance cell." });
+      setFeedback({ message: "", error: err.message || "Não foi possível atualizar o registro na grade." });
     } finally {
       setSaving(false);
     }
@@ -284,13 +351,13 @@ export default function ClassAttendancePanel({
     if (key === "p") {
       event.preventDefault();
       updateRowEntry(studentId, { status: "PRESENT" });
-    } else if (key === "a") {
+    } else if (key === "f" || key === "a") {
       event.preventDefault();
       updateRowEntry(studentId, { status: "ABSENT" });
-    } else if (key === "e") {
+    } else if (key === "j" || key === "e") {
       event.preventDefault();
       updateRowEntry(studentId, { status: "EXCUSED" });
-    } else if (key === "l") {
+    } else if (key === "t" || key === "l") {
       event.preventDefault();
       updateRowEntry(studentId, { status: "LATE" });
     } else if (event.key === "ArrowDown" && orderedRoster[index + 1]) {
@@ -303,14 +370,13 @@ export default function ClassAttendancePanel({
   }
 
   return (
-    <section aria-label="Class attendance management">
+    <section aria-label="Gestão de frequência da turma">
       <div className="page-header" style={{ marginBottom: 14 }}>
         <div>
-          <h2>Attendance — {activeContext.subjectLabel}</h2>
+          <h2>Frequência — {activeContext.subjectLabel}</h2>
           <p className="hint" style={{ margin: 0 }}>
-            Rule: minimum <strong>{grid?.minimumAttendancePercentage ?? 75}%</strong> attendance · Denominator:{" "}
-            <strong>{grid?.denominatorUnit === "TEACHING_PERIODS" ? "Recorded teaching periods" : "Teaching periods"}</strong>.
-            {grid?.formulaDescription ? ` ${grid.formulaDescription}` : ""}
+            Mínimo exigido: <strong>{grid?.minimumAttendancePercentage ?? 75}%</strong> · Base de cálculo:{" "}
+            <strong>Aulas registradas (tempos)</strong>. Nunca deduzimos presença pela ausência de marcação.
           </p>
         </div>
         <div className="actions">
@@ -320,7 +386,7 @@ export default function ClassAttendancePanel({
             aria-pressed={subMode === "daily"}
             onClick={() => setSubMode("daily")}
           >
-            Daily Roll Call
+            Chamada do Dia
           </button>
           <button
             type="button"
@@ -328,17 +394,17 @@ export default function ClassAttendancePanel({
             aria-pressed={subMode === "grid"}
             onClick={() => setSubMode("grid")}
           >
-            Term Attendance Grid ({grid?.totalRecordedSessions ?? 0} days)
+            Grade do Período ({grid?.totalRecordedSessions ?? 0} aulas)
           </button>
         </div>
       </div>
 
-      {loading && <p role="status">Loading attendance records…</p>}
+      {loading && <p role="status">Carregando registros de frequência…</p>}
       {error && (
         <div className="error load-error" role="alert">
           <span>{error}</span>
           <button type="button" className="button secondary" onClick={() => setReloadKey((k) => k + 1)}>
-            Retry
+            Tentar novamente
           </button>
         </div>
       )}
@@ -351,7 +417,7 @@ export default function ClassAttendancePanel({
           <div className="card" style={{ marginBottom: 16 }}>
             <div className="form-grid" style={{ marginBottom: 12 }}>
               <label>
-                Attendance Date * ({grid?.periodStartDate} to {grid?.periodEndDate})
+                Data da Aula * ({grid?.periodStartDate} a {grid?.periodEndDate})
                 <input
                   name="attendanceDate"
                   type="date"
@@ -362,7 +428,7 @@ export default function ClassAttendancePanel({
                 />
               </label>
               <label>
-                Teaching Periods (1–12)
+                Tempos de Aula (1–12)
                 <input
                   name="attendancePeriods"
                   type="number"
@@ -373,12 +439,12 @@ export default function ClassAttendancePanel({
                 />
               </label>
               <label>
-                Session Note (optional)
+                Observação da aula (opcional)
                 <input
                   name="attendanceNotes"
                   value={notes}
                   onChange={(e) => { setNotes(e.target.value); setIsDirty(true); }}
-                  placeholder="e.g. Regular morning class"
+                  placeholder="Ex.: Aula regular da manhã"
                 />
               </label>
             </div>
@@ -389,46 +455,71 @@ export default function ClassAttendancePanel({
                 role="status"
                 style={{ marginTop: 0, marginBottom: 12 }}
               >
-                School calendar on {selectedDate}: <strong>{calendarEventForDate.eventType}</strong> — {calendarEventForDate.title}
-                {calendarEventForDate.teachingPeriods > 0 ? ` (${calendarEventForDate.teachingPeriods} scheduled teaching periods)` : " (non-instructional day)"}.
+                Calendário em {selectedDate}: <strong>{calendarEventForDate.eventType}</strong> — {calendarEventForDate.title}
+                {calendarEventForDate.replacesDate ? ` (repõe ${calendarEventForDate.replacesDate})` : ""}
+                {calendarEventForDate.teachingPeriods > 0 ? ` · ${calendarEventForDate.teachingPeriods} tempo(s) previsto(s)` : " · dia não letivo"}.
               </p>
             )}
 
+            <p className="hint" style={{ marginTop: 0, marginBottom: 12 }}>
+              Resumo da chamada: <strong>{rollCounts.present}</strong> presente(s) · <strong>{rollCounts.absent}</strong> falta(s) ·{" "}
+              <strong>{rollCounts.excused}</strong> justificada(s) · <strong>{rollCounts.late}</strong> atraso(s) ·{" "}
+              <strong>{rollCounts.unrecorded}</strong> sem registro.
+            </p>
+
             <div className="actions">
-              <button type="button" className="button secondary" onClick={() => handleSetAllInForm("PRESENT")}>
-                Set all Present
-              </button>
-              <button type="button" className="button secondary" onClick={() => handleSetAllInForm("ABSENT")}>
-                Set all Absent
-              </button>
               <button
                 type="button"
                 className="button secondary"
-                disabled={saving || !selectedDate}
-                onClick={() => handleBulkMarkDayServer(selectedDate, "PRESENT")}
+                disabled={rollCounts.unrecorded === 0}
+                onClick={() => setBulkPreviewOpen((prev) => !prev)}
               >
-                Quick Save: All Present ({selectedDate})
+                Marcar sem registro como Presente ({rollCounts.unrecorded})
               </button>
+              {undoSnapshot && (
+                <button type="button" className="button secondary" onClick={handleUndoBulkPresent}>
+                  Desfazer ação coletiva
+                </button>
+              )}
               <button type="submit" className="button" disabled={saving || orderedRoster.length === 0}>
-                {saving ? "Saving…" : serverSessionForDate ? "Update Daily Attendance" : "Save Daily Attendance"}
+                {saving ? "Salvando…" : serverSessionForDate ? "Atualizar Chamada" : "Salvar Chamada"}
               </button>
             </div>
+
+            {bulkPreviewOpen && (
+              <div className="conflict-box" role="region" aria-label="Prévia da ação coletiva de presença" style={{ marginTop: 12 }}>
+                <p style={{ margin: "0 0 8px" }}>
+                  <strong>Prévia antes de aplicar:</strong> <strong>{rollCounts.unrecorded}</strong> estudante(s) em{" "}
+                  <em>Sem registro</em> serão marcados como <strong>Presente</strong>.{" "}
+                  <strong>{rollCounts.marked}</strong> marcação(ões) já registradas (incluindo faltas) permanecerão intactas.
+                </p>
+                <div className="actions">
+                  <button type="button" className="button" onClick={handleApplyBulkPresentRemaining}>
+                    Confirmar presença coletiva ({rollCounts.unrecorded})
+                  </button>
+                  <button type="button" className="button secondary" onClick={() => setBulkPreviewOpen(false)}>
+                    Cancelar prévia
+                  </button>
+                </div>
+              </div>
+            )}
+
             <p className="hint" style={{ marginTop: 10, marginBottom: 0 }}>
-              Keyboard shortcuts on status selector: <strong>P</strong>=Present, <strong>A</strong>=Absent, <strong>E</strong>=Excused, <strong>L</strong>=Late, <strong>↑/↓</strong>=next student.
+              Atalhos no seletor de situação: <strong>P</strong>=Presente, <strong>F</strong>=Falta, <strong>J</strong>=Justificada, <strong>T</strong>=Atraso, <strong>↑/↓</strong>=próximo estudante.
             </p>
           </div>
 
           {orderedRoster.length === 0 ? (
-            <p>No active students enrolled in this class and period.</p>
+            <p>Nenhum estudante ativo matriculado nesta turma e período.</p>
           ) : (
             <div className="table-container">
               <table className="students-table">
                 <thead>
                   <tr>
-                    <th>Student</th>
-                    <th>Status</th>
-                    <th>Justification / Note</th>
-                    <th>Term Rate</th>
+                    <th>Estudante</th>
+                    <th>Situação</th>
+                    <th>Justificativa / Observação</th>
+                    <th>Frequência no Período</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -441,23 +532,25 @@ export default function ClassAttendancePanel({
                       <td>
                         <select
                           ref={(el) => { rowSelectRefs.current[row.studentId] = el; }}
-                          aria-label={`Attendance status for ${row.name} on ${selectedDate}`}
+                          aria-label={`Frequência de ${row.name} em ${selectedDate}`}
                           value={row.status}
                           onChange={(e) => updateRowEntry(row.studentId, { status: e.target.value })}
                           onKeyDown={(e) => handleDailyRowKeyDown(e, idx, row.studentId)}
                         >
                           {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>{opt.label} ({opt.short})</option>
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}{opt.value !== UNRECORDED ? ` (${opt.short})` : ""}
+                            </option>
                           ))}
                         </select>
                       </td>
                       <td>
                         <input
                           type="text"
-                          aria-label={`Justification for ${row.name} on ${selectedDate}`}
+                          aria-label={`Justificativa de ${row.name} em ${selectedDate}`}
                           value={row.justification}
                           onChange={(e) => updateRowEntry(row.studentId, { justification: e.target.value })}
-                          placeholder="Optional note or medical excuse"
+                          placeholder="Atestado ou observação opcional"
                         />
                       </td>
                       <td>
@@ -468,12 +561,12 @@ export default function ClassAttendancePanel({
                             </span>
                             {row.serverSummary.belowThreshold && (
                               <div className="field-error" style={{ marginTop: 4 }}>
-                                Below {grid?.minimumAttendancePercentage}%
+                                Abaixo de {grid?.minimumAttendancePercentage}%
                               </div>
                             )}
                           </div>
                         ) : (
-                          <span className="badge badge-muted">No sessions</span>
+                          <span className="badge badge-muted">Sem chamadas</span>
                         )}
                       </td>
                     </tr>
@@ -486,51 +579,51 @@ export default function ClassAttendancePanel({
       )}
 
       {!loading && !error && subMode === "grid" && (
-        <section aria-label="Term attendance grid">
+        <section aria-label="Grade de frequência do período">
           {(grid?.dates || []).length === 0 ? (
             <div className="card">
-              <h3>No attendance days recorded yet</h3>
-              <p>Switch to <strong>Daily Roll Call</strong> to record the first class session for this assignment.</p>
+              <h3>Nenhuma aula com chamada registrada ainda</h3>
+              <p>Use <strong>Chamada do Dia</strong> para registrar a primeira aula desta turma.</p>
             </div>
           ) : (
             <>
               <p className="hint" style={{ marginTop: 0 }}>
-                Total recorded: <strong>{grid.totalRecordedSessions} session(s)</strong> ·{" "}
-                <strong>{grid.totalRecordedPeriods} teaching period(s)</strong>. Click or change any cell to update only that student and date without affecting other days.
+                Total registrado: <strong>{grid.totalRecordedSessions} aula(s)</strong> ·{" "}
+                <strong>{grid.totalRecordedPeriods} tempo(s)</strong>. Alterar uma célula atualiza apenas aquele estudante e aquela data.
               </p>
               <div className="attendance-grid-wrap">
                 <table className="students-table attendance-term-table">
                   <thead>
                     <tr>
-                      <th className="attendance-sticky-col">Student</th>
+                      <th className="attendance-sticky-col">Estudante</th>
                       {grid.dates.map((col) => (
                         <th key={col.attendanceDate}>
                           <div><strong>{col.attendanceDate}</strong></div>
-                          <div className="hint">{col.teachingPeriods}p</div>
+                          <div className="hint">{col.teachingPeriods}t</div>
                           <button
                             type="button"
                             className="button secondary attendance-col-btn"
-                            aria-label={`Mark all present on ${col.attendanceDate}`}
+                            aria-label={`Marcar todos como presentes em ${col.attendanceDate}`}
                             disabled={saving}
                             onClick={() => handleBulkMarkDayServer(col.attendanceDate, "PRESENT")}
                           >
-                            All P
+                            Todos P
                           </button>
                         </th>
                       ))}
-                      <th>Rate &amp; Status</th>
+                      <th>Taxa &amp; Situação</th>
                     </tr>
                   </thead>
                   <tbody>
                     {grid.students.map((row) => {
                       const st = studentsLookup[row.studentId];
-                      const studentName = st ? st.name : `Student #${row.studentId}`;
+                      const studentName = st ? st.name : `Estudante #${row.studentId}`;
                       return (
                         <tr key={row.studentId}>
                           <td className="attendance-sticky-col">
                             <strong>{studentName}</strong>
                             <div className="hint">
-                              P:{row.presentPeriods} A:{row.absentPeriods} E:{row.excusedPeriods} L:{row.latePeriods}
+                              P:{row.presentPeriods} F:{row.absentPeriods} J:{row.excusedPeriods} A:{row.latePeriods}
                             </div>
                           </td>
                           {grid.dates.map((col) => {
@@ -540,13 +633,13 @@ export default function ClassAttendancePanel({
                               <td key={`${row.studentId}-${col.attendanceDate}`}>
                                 <select
                                   className="attendance-cell-select"
-                                  aria-label={`Grid attendance for ${studentName} on ${col.attendanceDate}`}
+                                  aria-label={`Frequência na grade de ${studentName} em ${col.attendanceDate}`}
                                   disabled={saving}
                                   value={currentStatus}
                                   onChange={(e) => handleGridCellToggle(row.studentId, col, e.target.value)}
                                 >
                                   {!currentStatus && <option value="">—</option>}
-                                  {STATUS_OPTIONS.map((opt) => (
+                                  {STATUS_OPTIONS.filter((o) => o.value !== UNRECORDED).map((opt) => (
                                     <option key={opt.value} value={opt.value}>{opt.short}</option>
                                   ))}
                                 </select>

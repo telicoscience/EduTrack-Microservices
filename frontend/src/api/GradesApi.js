@@ -33,8 +33,15 @@ export const getStudentReportCard = (studentId, { academicPeriodId, publishedOnl
 export const getStudentGradeHistory = (studentId, signal) =>
   request(`${gradeUrl}/grades/student/${studentId}/history`, { signal });
 
-export const recordGrade = (data) =>
-  request(`${gradeUrl}/grades`, { method: "POST", data });
+export const recordGrade = (data, { idempotencyKey } = {}) =>
+  request(`${gradeUrl}/grades`, {
+    method: "POST",
+    data,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
 
 export const updateGrade = (id, data) =>
   request(`${gradeUrl}/grades/${id}`, { method: "PUT", data });
+
+export const recordGradesBatch = (items) =>
+  request(`${gradeUrl}/grades/batch`, { method: "POST", data: { items } });

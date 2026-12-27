@@ -36,8 +36,8 @@ test("formatAssignmentContext disambiguates two schools with identical 8o A and 
 
   assert.notEqual(northMath.optionLabel, southMath.optionLabel);
   assert.notEqual(northMath.optionLabel, northScience.optionLabel);
-  assert.match(northMath.optionLabel, /School NORTH/);
-  assert.match(southMath.optionLabel, /School SOUTH/);
+  assert.match(northMath.optionLabel, /Escola NORTH/);
+  assert.match(southMath.optionLabel, /Escola SOUTH/);
   assert.match(northScience.optionLabel, /Science \(SCI-101\)/);
 });
 
@@ -119,4 +119,18 @@ test("unsaved edits guard holds pending switch until Stay or Discard is chosen",
   assert.equal(state.pendingSwitchAssignmentId, null);
   assert.equal(state.isDirty, false);
   assert.equal(state.loading, true);
+});
+
+test("selectedLessonDate stays synced across Attendance and Journal tabs and resets on class switch", () => {
+  let state = createInitialWorkspaceState(10, "attendance");
+  state = teacherWorkspaceReducer(state, { type: "SET_LESSON_DATE", lessonDate: "2026-11-03" });
+  assert.equal(state.selectedLessonDate, "2026-11-03");
+
+  state = teacherWorkspaceReducer(state, { type: "SET_MODULE", module: "journal" });
+  assert.equal(state.activeModule, "journal");
+  assert.equal(state.selectedLessonDate, "2026-11-03");
+
+  state = teacherWorkspaceReducer(state, { type: "REQUEST_SWITCH_CLASS", assignmentId: 20 });
+  assert.equal(state.activeAssignmentId, 20);
+  assert.equal(state.selectedLessonDate, "");
 });
