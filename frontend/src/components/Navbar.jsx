@@ -1,13 +1,16 @@
+import { useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getNavigationItems } from "../navigation/roleNavigation";
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
+  const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const items = getNavigationItems(user?.role);
 
   function handleSignOut() {
+    setOpen(false);
     signOut();
     navigate("/login");
   }
@@ -19,10 +22,16 @@ export default function Navbar() {
       </a>
       <nav aria-label="Main navigation">
         <div className="nav-inner">
-          <Link to="/" className="brand">EduTrack</Link>
-          <div className="nav-links">
+          <Link to="/" onClick={() => setOpen(false)} className="brand">EduTrack</Link>
+          {user?.role === "MANAGER" && (
+            <button className="school-menu" type="button" aria-expanded={open}
+              aria-controls="school-links" onClick={() => setOpen(!open)}>
+              {open ? "Close" : "Menu"}
+            </button>
+          )}
+          <div id="school-links" className={open ? "nav-links expanded" : "nav-links"}>
             {items.map((item) => (
-              <NavLink key={item.to} to={item.to} end={item.end}>
+              <NavLink onClick={() => setOpen(false)} key={item.to} to={item.to} end={item.end}>
                 {item.label}
               </NavLink>
             ))}

@@ -50,7 +50,7 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
   } catch (error) {
     if (signal?.aborted) throw error;
     throw new ApiError(
-      "Não foi possível conectar ao servidor. Verifique se os microsserviços estão ativos e o endereço da API está correto.",
+      "Could not connect to the server. Check your connection and API settings.",
       { status: 0, code: "NETWORK_ERROR" }
     );
   }
@@ -59,18 +59,18 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
     const problem = await response.json().catch(() => null);
     if (response.status === 401) {
       throw new ApiError(
-        problem?.message || "Sessão expirada ou credenciais inválidas. Faça login novamente.",
+        problem?.message || "Session expired or invalid credentials. Sign in again.",
         { status: 401, code: "UNAUTHORIZED" }
       );
     }
     if (response.status === 403) {
       throw new ApiError(
-        problem?.message || "Você não tem permissão para acessar este recurso. Caso o vínculo tenha sido revogado, contate a escola.",
+        problem?.message || "Access denied. Contact your school if a student link has changed.",
         { status: 403, code: "FORBIDDEN" }
       );
     }
     if (response.status === 404) {
-      throw new ApiError(problem?.message || "Registro não encontrado.", { status: 404, code: "NOT_FOUND" });
+      throw new ApiError(problem?.message || "Record not found.", { status: 404, code: "NOT_FOUND" });
     }
     if (response.status === 400) {
       const fieldErrors = problem?.fields ?? null;
@@ -78,23 +78,23 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
         ? Object.entries(fieldErrors).map(([field, msg]) => `${field}: ${msg}`).join(". ")
         : "";
       throw new ApiError(
-        details || problem?.message || "Verifique os dados informados e tente novamente.",
+        details || problem?.message || "Check your details and try again.",
         { status: 400, code: "BAD_REQUEST", fields: fieldErrors }
       );
     }
     if (response.status === 409) {
       throw new ApiError(
-        problem?.message || "Conflito de versão ou registro duplicado. Atualize a tela e tente novamente.",
+        problem?.message || "Duplicate record or version conflict. Refresh and try again.",
         { status: 409, code: "CONFLICT" }
       );
     }
     if (response.status === 503) {
       throw new ApiError(
-        problem?.message || "Um serviço dependente está temporariamente indisponível. Tente novamente em instantes.",
+        problem?.message || "A service is temporarily unavailable. Try again shortly.",
         { status: 503, code: "SERVICE_UNAVAILABLE" }
       );
     }
-    throw new ApiError(`Falha na requisição (HTTP ${response.status}). Tente novamente.`, {
+    throw new ApiError(`Request failed (HTTP ${response.status}). Try again.`, {
       status: response.status,
       code: "HTTP_ERROR",
     });

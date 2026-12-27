@@ -50,18 +50,17 @@ export function GuardianReportScreen({
       .catch((err) => {
         dispatch({
           type: "LOAD_ERROR",
-          error: err.message || "Não foi possível carregar o boletim deste dependente.",
+          error: err.message || "Could not load this report card.",
           requestToken: reqToken,
         });
       });
   }
 
   useEffect(() => {
-    if (initialDependent) {
-      selectDependent(initialDependent);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialDependent?.studentId]);
+    if (!initialDependent) return;
+    const task = setTimeout(() => selectDependent(initialDependent), 0);
+    return () => clearTimeout(task);
+  }, [initialDependent]);
 
   const activeDep = state.selectedDependent || initialDependent;
   const subjects = state.reportCard?.subjects || [];
@@ -72,25 +71,25 @@ export function GuardianReportScreen({
       <BoletimHeader role="GUARDIAN" onBack={onBack} onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          {activeDep?.studentName || "Dependente"}
+          {activeDep?.studentName || "Student"}
         </Text>
         <Text style={styles.subtitle}>
-          {[activeDep?.grade, activeDep?.classGroup].filter(Boolean).join(" • ") || "Consulta somente leitura"}
+          {[activeDep?.grade, activeDep?.classGroup].filter(Boolean).join(" • ") || "Read only"}
         </Text>
 
         <View style={styles.pillRow}>
-          <Pill label={activeDep?.studentName || "Estudante ativo"} tone="info" />
+          <Pill label={activeDep?.studentName || "Current student"} tone="info" />
           <Pill
-            label={allDependents.length > 1 ? "Trocar aluno" : "Voltar aos dependentes"}
+            label={allDependents.length > 1 ? "Switch student" : "Back to My Students"}
             tone="info"
             onPress={() => (allDependents.length > 1 ? setShowSwitcher((v) => !v) : onBack())}
-            accessibilityLabel="Trocar estudante dependente"
+            accessibilityLabel="Change student"
           />
         </View>
 
         {showSwitcher && allDependents.length > 1 ? (
           <View style={styles.switcherCard}>
-            <Text style={styles.switcherTitle}>Selecionar outro dependente vinculado:</Text>
+            <Text style={styles.switcherTitle}>Select a linked student</Text>
             {allDependents.map((dep) => {
               const isSelected = dep.studentId === activeDep?.studentId;
               return (
@@ -102,7 +101,7 @@ export function GuardianReportScreen({
                   accessibilityState={{ selected: isSelected }}
                 >
                   <Text style={styles.switcherOptionText}>
-                    {dep.studentName} {isSelected ? "(ativo)" : ""}
+                    {dep.studentName} {isSelected ? "(current)" : ""}
                   </Text>
                 </Pressable>
               );
@@ -110,12 +109,12 @@ export function GuardianReportScreen({
           </View>
         ) : null}
 
-        {state.loading ? <LoadingBlock message={`Carregando boletim de ${activeDep?.studentName}…`} /> : null}
+        {state.loading ? <LoadingBlock message={`Loading report for ${activeDep?.studentName}…`} /> : null}
 
         {!state.loading && state.error ? (
           <View>
-            <Banner title="Não foi possível exibir o boletim" message={state.error} tone="danger" role="alert" />
-            <PrimaryButton label="Voltar aos dependentes" onPress={onBack} secondary />
+            <Banner title="Report unavailable" message={state.error} tone="danger" role="alert" />
+            <PrimaryButton label="Back to My Students" onPress={onBack} secondary />
           </View>
         ) : null}
 
@@ -123,22 +122,22 @@ export function GuardianReportScreen({
           <>
             {recoverySubject ? (
               <Banner
-                title={`${subjectNames.get(recoverySubject.subjectId) || `Disciplina #${recoverySubject.subjectId}`} • Média ${formatScore(recoverySubject.finalAverage, 1)}`}
-                message="Recuperação necessária segundo a política de aprovação configurada."
+                title={`${subjectNames.get(recoverySubject.subjectId) || `Subject #${recoverySubject.subjectId}`} • Average ${formatScore(recoverySubject.finalAverage, 1)}`}
+                message="Recovery is required under the school’s grading policy."
                 tone="warning"
               />
             ) : null}
 
             {subjects.length === 0 ? (
               <Banner
-                title="Sem notas publicadas"
-                message="Este dependente ainda não possui notas publicadas no período atual."
+                title="No published grades"
+                message="This student has no published grades for the current term."
                 tone="info"
               />
             ) : (
               subjects.map((entry) => {
-                const subjectName = subjectNames.get(entry.subjectId) || `Disciplina #${entry.subjectId}`;
-                const periodLabel = periodNames.get(entry.academicPeriodId) || `Período #${entry.academicPeriodId}`;
+                const subjectName = subjectNames.get(entry.subjectId) || `Subject #${entry.subjectId}`;
+                const periodLabel = periodNames.get(entry.academicPeriodId) || `Period #${entry.academicPeriodId}`;
                 const res = translateAcademicResult(entry.academicResult);
 
                 return (
@@ -155,7 +154,7 @@ export function GuardianReportScreen({
                     }
                     style={({ pressed }) => [styles.subjectCard, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${subjectName}, média ${formatScore(entry.finalAverage, 1)}, ${res.label}`}
+                    accessibilityLabel={`${subjectName}, average ${formatScore(entry.finalAverage, 1)}, ${res.label}`}
                   >
                     <View style={styles.cardHeader}>
                       <Text style={styles.subjectName}>{subjectName}</Text>
@@ -170,7 +169,7 @@ export function GuardianReportScreen({
                       </Text>
                     </View>
                     <Text style={styles.cardMeta}>
-                      Média: {formatScore(entry.finalAverage, 1)} • {periodLabel}
+                      Average: {formatScore(entry.finalAverage, 1)} • {periodLabel}
                     </Text>
                   </Pressable>
                 );
@@ -180,15 +179,15 @@ export function GuardianReportScreen({
             {recoverySubject ? (
               <View style={{ marginTop: SPACING.sm }}>
                 <PrimaryButton
-                  label={`Ver detalhes de ${subjectNames.get(recoverySubject.subjectId) || "disciplina"}`}
+                  label={`View details for ${subjectNames.get(recoverySubject.subjectId) || "subject"}`}
                   onPress={() =>
                     onOpenSubject({
                       studentName: activeDep?.studentName || state.reportCard.studentName,
                       periodLabel:
                         periodNames.get(recoverySubject.academicPeriodId) ||
-                        `Período #${recoverySubject.academicPeriodId}`,
+                        `Period #${recoverySubject.academicPeriodId}`,
                       subjectName:
-                        subjectNames.get(recoverySubject.subjectId) || `Disciplina #${recoverySubject.subjectId}`,
+                        subjectNames.get(recoverySubject.subjectId) || `Subject #${recoverySubject.subjectId}`,
                       entry: recoverySubject,
                       activeDependent: activeDep,
                     })
@@ -208,8 +207,8 @@ export function GuardianReportScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 540, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 10, marginBottom: SPACING.md },
   switcherCard: {
     backgroundColor: COLORS.cardBg,
@@ -219,7 +218,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  switcherTitle: { fontSize: 13, fontWeight: "700", color: COLORS.textMuted, marginBottom: 8 },
+  switcherTitle: { fontSize: 13, fontFamily: "DMSans_700Bold", color: COLORS.textMuted, marginBottom: 8 },
   switcherOption: {
     minHeight: TOUCH_TARGET.minHeight,
     justifyContent: "center",
@@ -231,7 +230,7 @@ const styles = StyleSheet.create({
   switcherSelected: {
     backgroundColor: COLORS.primarySoftBg,
   },
-  switcherOptionText: { fontSize: 15, fontWeight: "700", color: COLORS.textPrimary },
+  switcherOptionText: { fontSize: 15, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary },
   subjectCard: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -244,7 +243,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.78 },
   cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
-  subjectName: { fontSize: 17, fontWeight: "700", color: COLORS.textPrimary, flex: 1 },
-  statusLabel: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
-  cardMeta: { fontSize: 13, color: COLORS.textMuted },
+  subjectName: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary, flex: 1 },
+  statusLabel: { fontSize: 13, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  cardMeta: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted },
 });

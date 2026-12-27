@@ -34,6 +34,21 @@ EDUTRACK_DISPOSABLE=yes ORBIT_CAPTURE=../screenshot/orbit node --test --test-con
 
 Remove ORBIT_CAPTURE to leave captures untouched. The Orbit scenario uses real test sign-in and mocked academic responses. The local run used precompiled Java test services with in-memory H2 and synthetic fixtures. Sprint 23 report requests were mocked. This verifies browser behavior, not a live PostgreSQL or production rollout.
 
+## School management and Boletim+
+
+The next four editable [Orbit frames](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=23-2) cover sign-in, the manager dashboard, Boletim+ login and My Classes. The sign-in hotspots illustrate a sample role. Only the applications perform authentication.
+
+- **School access.** Sign in with the school account. In local development, the demo roles fill the form without submitting it. Email validation, password visibility and return navigation remain available.
+- **Manager.** Dashboard opens three live directories and five shortcuts. Menu exposes all eleven destinations at widths up to 1100 px. The mobile manager notice directs administrative work to the web.
+- **Boletim+.** Space Grotesk and DM Sans load from packaged assets. The app uses cobalt, mint and amber, English UI and dot-decimal display. Both comma and period remain valid grade input. School records and server messages retain their source language.
+
+After pulling, run `npm ci` inside both frontend and mobile before restarting the clients. With synthetic test services and Vite running, use `EDUTRACK_DISPOSABLE=yes node --test tests/school.e2e.js` from frontend. To regenerate mobile captures:
+
+1. From mobile run `npm run export:web` then `python3 -m http.server 8088 --bind 127.0.0.1 --directory dist`.
+2. In a second terminal, from frontend with Playwright Chromium installed, run `EDUTRACK_DISPOSABLE=yes ORBIT_CAPTURE=../screenshot/boletim-plus-app node --test tests/boletim-orbit.e2e.js`.
+
+Local validation passed 31 React tests, 11 mobile tests, 14 web browser scenarios and one Expo Web journey covering the three mobile roles. The Chromium runs used isolated H2 services and synthetic fixtures. Physical Android and iOS verification remains open. The JavaScript mobile project has no TypeScript configuration.
+
 ## Backlog after this delivery
 
 1. **Next review** — Observe one teacher entering grades, one student finding feedback and one guardian switching children. Record wrong turns, keyboard barriers and narrow-screen issues before expanding the theme.

@@ -46,7 +46,7 @@ test("Orbit role journeys and published report isolation", { skip: env.EDUTRACK_
   });
   async function login(role) {
     await page.goto(base + "/login");
-    await page.getByText("Fill " + role, { exact: true }).click();
+    await page.getByRole("button", { name: "Fill " + role, exact: true }).click();
     await page.locator("form button[type=submit]").click();
     await page.waitForURL(base + "/");
   }

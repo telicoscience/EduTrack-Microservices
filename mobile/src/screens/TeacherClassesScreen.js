@@ -19,14 +19,15 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
       const list = await getMyTeachingAssignments();
       setAssignments(list);
     } catch (err) {
-      setError(err.message || "Não foi possível carregar suas atribuições docentes.");
+      setError(err.message || "Could not load your assignments.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadAssignments();
+    const task = setTimeout(loadAssignments, 0);
+    return () => clearTimeout(task);
   }, [loadAssignments]);
 
   return (
@@ -34,16 +35,16 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
       <BoletimHeader role="TEACHER" onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          Minhas turmas
+          My Classes
         </Text>
         <Text style={styles.subtitle}>{user?.fullName || user?.email}</Text>
 
-        {loading ? <LoadingBlock message="Carregando suas turmas atribuídas…" /> : null}
+        {loading ? <LoadingBlock message="Loading your classes…" /> : null}
 
         {!loading && error ? (
           <View>
-            <Banner title="Erro ao carregar turmas" message={error} tone="danger" role="alert" />
-            <PrimaryButton label="Tentar novamente" onPress={loadAssignments} secondary />
+            <Banner title="Class list unavailable" message={error} tone="danger" role="alert" />
+            <PrimaryButton label="Try again" onPress={loadAssignments} secondary />
           </View>
         ) : null}
 
@@ -51,41 +52,41 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
           <>
             {assignments.length === 0 ? (
               <Banner
-                title="Nenhuma atribuição ativa encontrada"
-                message="Solicite à coordenação o vínculo da sua conta docente a uma turma, disciplina e período letivo no classroom-service."
+                title="No active classes"
+                message="Ask your school to assign a class, subject and term to your account."
                 tone="warning"
               />
             ) : (
               assignments.map((assignment) => (
                 <View key={assignment.id} style={styles.card}>
                   <View style={styles.pillRow}>
-                    <Pill label={assignment.academicPeriodCode || `Período #${assignment.academicPeriodId}`} />
+                    <Pill label={assignment.academicPeriodCode || `Period #${assignment.academicPeriodId}`} />
                     {assignment.schoolCode ? <Pill label={assignment.schoolCode} /> : null}
                   </View>
 
                   <Text style={styles.cardTitle}>
-                    Turma {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
-                    {assignment.subjectName || assignment.subjectCode || `Disciplina #${assignment.subjectId}`}
+                    Class {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
+                    {assignment.subjectName || assignment.subjectCode || `Subject #${assignment.subjectId}`}
                   </Text>
                   <Text style={styles.cardMeta}>
-                    {assignment.academicPeriodName || `Período #${assignment.academicPeriodId}`}
-                    {assignment.weeklyHours ? ` • ${assignment.weeklyHours}h/semana` : ""}
+                    {assignment.academicPeriodName || `Period #${assignment.academicPeriodId}`}
+                    {assignment.weeklyHours ? ` • ${assignment.weeklyHours}h/week` : ""}
                   </Text>
 
                   <View style={styles.buttonRow}>
                     <View style={styles.buttonHalf}>
                       <PrimaryButton
-                        label="Lançar notas"
+                        label="Grades"
                         onPress={() => onOpenGrades(assignment)}
-                        accessibilityHint="Abre o lançamento de notas para esta turma e disciplina"
+                        accessibilityHint="Enter grades for this class and subject"
                       />
                     </View>
                     <View style={styles.buttonHalf}>
                       <PrimaryButton
-                        label="Desempenho"
+                        label="Performance"
                         onPress={() => onOpenPerformance(assignment)}
                         secondary
-                        accessibilityHint="Visualiza média parcial e pendências da turma"
+                        accessibilityHint="View the class average and pending grades"
                       />
                     </View>
                   </View>
@@ -93,7 +94,7 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
               ))
             )}
 
-            <PrimaryButton label="Atualizar turmas" onPress={loadAssignments} secondary />
+            <PrimaryButton label="Refresh classes" onPress={loadAssignments} secondary />
           </>
         ) : null}
 
@@ -106,8 +107,8 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 560, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -117,8 +118,8 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: SPACING.sm },
-  cardTitle: { fontSize: 17, fontWeight: "700", color: COLORS.textPrimary },
-  cardMeta: { fontSize: 13, color: COLORS.textMuted, marginTop: 3, marginBottom: SPACING.md },
-  buttonRow: { flexDirection: "row", gap: 10 },
-  buttonHalf: { flex: 1 },
+  cardTitle: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary },
+  cardMeta: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted, marginTop: 3, marginBottom: SPACING.md },
+  buttonRow: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
+  buttonHalf: { flexGrow: 1, flexBasis: 136 },
 });

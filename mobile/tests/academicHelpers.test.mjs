@@ -23,8 +23,8 @@ test("parseGradeInput preserves blank as null distinctly from explicit zero", ()
 test("formatScore formats explicit zero distinctly from pending null", () => {
   assert.equal(formatScore(null, 1), "—");
   assert.equal(formatScore(undefined, 1), "—");
-  assert.equal(formatScore(0, 1), "0,0");
-  assert.equal(formatScore(7.5, 2), "7,50");
+  assert.equal(formatScore(0, 1), "0.0");
+  assert.equal(formatScore(7.5, 2), "7.50");
 });
 
 test("guardianReportReducer clears cached report on dependent switch and ignores stale responses", () => {

@@ -1,3 +1,7 @@
+import { useFonts } from "expo-font";
+import { DMSans_400Regular } from "@expo-google-fonts/dm-sans/400Regular";
+import { DMSans_700Bold } from "@expo-google-fonts/dm-sans/700Bold";
+import { SpaceGrotesk_700Bold } from "@expo-google-fonts/space-grotesk/700Bold";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -21,17 +25,17 @@ function ManagerNoticeScreen({ user, onSignOut }) {
       <BoletimHeader role="MANAGER" onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.managerContent}>
         <Text style={styles.title} accessibilityRole="header">
-          Painel do Gestor
+          School management
         </Text>
         <Text style={styles.subtitle}>
           {user.fullName} ({user.email})
         </Text>
         <Banner
-          title="Gestão administrativa no EduTrack Web"
-          message="O Boletim+ Mobile atende os fluxos móveis de Professor, Estudante e Responsável. Para gerenciar cadastros, matrículas, turmas, vínculos de responsáveis e políticas de avaliação, utilize o EduTrack Web (http://localhost:5173)."
+          title="Open EduTrack Web"
+          message="Use EduTrack Web for enrollment, classrooms, family links and grading policies. Boletim+ supports teachers, students and guardians."
           tone="info"
         />
-        <PrimaryButton label="Trocar de conta" onPress={onSignOut} />
+        <PrimaryButton label="Switch account" onPress={onSignOut} />
         <FooterNote />
       </ScrollView>
     </View>
@@ -157,6 +161,9 @@ function AuthenticatedApp() {
 }
 
 export default function App() {
+  const [ready, error] = useFonts({ DMSans_400Regular, DMSans_700Bold, SpaceGrotesk_700Bold });
+  if (!ready && !error) return null;
+
   return (
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
@@ -173,6 +180,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.headerBg },
   container: { flex: 1, backgroundColor: COLORS.canvasBg },
   managerContent: { padding: SPACING.md, maxWidth: 520, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
 });

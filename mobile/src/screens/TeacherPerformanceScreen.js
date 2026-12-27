@@ -42,14 +42,15 @@ export function TeacherPerformanceScreen({ assignment, onBack, onSignOut }) {
       const activeActivities = activities.filter((a) => a.status !== "CANCELLED");
       setSummary(summarizeClassPerformance(enrollments, studentsById, grades, activeActivities.length));
     } catch (err) {
-      setError(err.message || "Não foi possível calcular o desempenho da turma.");
+      setError(err.message || "Could not calculate class performance.");
     } finally {
       setLoading(false);
     }
   }, [assignment]);
 
   useEffect(() => {
-    loadPerformance();
+    const task = setTimeout(loadPerformance, 0);
+    return () => clearTimeout(task);
   }, [loadPerformance]);
 
   return (
@@ -57,39 +58,39 @@ export function TeacherPerformanceScreen({ assignment, onBack, onSignOut }) {
       <BoletimHeader role="TEACHER" onBack={onBack} onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          Desempenho da turma
+          Class performance
         </Text>
         <Text style={styles.subtitle}>
-          Turma {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
+          Class {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
           {assignment.subjectName || assignment.subjectCode} •{" "}
           {assignment.academicPeriodName || assignment.academicPeriodCode}
         </Text>
 
-        {loading ? <LoadingBlock message="Consolidando desempenho da turma…" /> : null}
+        {loading ? <LoadingBlock message="Calculating class results…" /> : null}
 
         {!loading && error ? (
           <View>
-            <Banner title="Erro ao carregar desempenho" message={error} tone="danger" role="alert" />
-            <PrimaryButton label="Tentar novamente" onPress={loadPerformance} secondary />
+            <Banner title="Results unavailable" message={error} tone="danger" role="alert" />
+            <PrimaryButton label="Try again" onPress={loadPerformance} secondary />
           </View>
         ) : null}
 
         {!loading && !error && summary ? (
           <>
             <View style={styles.pillRow}>
-              <Pill label={assignment.academicPeriodCode || "Período ativo"} />
-              <Pill label={summary.isProvisional ? "Parcial" : "Consolidado"} tone={summary.isProvisional ? "info" : "success"} />
+              <Pill label={assignment.academicPeriodCode || "Current term"} />
+              <Pill label={summary.isProvisional ? "Provisional" : "Final"} tone={summary.isProvisional ? "info" : "success"} />
             </View>
 
             <View style={styles.metricCard} accessibilityRole="summary">
               <Text style={styles.metricLabel}>
-                {summary.isProvisional ? "Média parcial da turma" : "Média consolidada da turma"}
+                {summary.isProvisional ? "Provisional class average" : "Final class average"}
               </Text>
               <Text style={styles.bigMetric}>{formatScore(summary.classAverage, 1)}</Text>
               <Text style={styles.metricSub}>
                 {summary.isProvisional
-                  ? `Resultado provisório • ${summary.studentsWithPendingGrades} estudante(s) com notas pendentes`
-                  : "Todas as avaliações registradas"}
+                  ? `Provisional • ${summary.studentsWithPendingGrades} students with pending grades`
+                  : "All grades recorded"}
               </Text>
             </View>
 
@@ -101,22 +102,22 @@ export function TeacherPerformanceScreen({ assignment, onBack, onSignOut }) {
                 </View>
                 <Text style={styles.studentMeta}>
                   {row.hasPendingGrades
-                    ? `Faltam notas (${row.missingCount} pendente(s)) • Resultado parcial`
-                    : `Média registrada: ${formatScore(row.average, 1)} • ${row.gradedCount} avaliação(ões)`}
-                  {row.zeroCount > 0 ? ` • ${row.zeroCount} nota(s) zero` : ""}
+                    ? `Missing grades (${row.missingCount} pending) • Provisional`
+                    : `Average: ${formatScore(row.average, 1)} • ${row.gradedCount} assessments`}
+                  {row.zeroCount > 0 ? ` • ${row.zeroCount} zero scores` : ""}
                 </Text>
               </View>
             ))}
 
             {summary.isProvisional ? (
               <Banner
-                title="Resultado provisório"
-                message="A situação final só é definida quando todas as avaliações do período forem lançadas e publicadas."
+                title="Provisional result"
+                message="Final results require all assessments to be graded and published."
                 tone="info"
               />
             ) : null}
 
-            <PrimaryButton label="Atualizar desempenho" onPress={loadPerformance} secondary />
+            <PrimaryButton label="Refresh performance" onPress={loadPerformance} secondary />
           </>
         ) : null}
 
@@ -129,8 +130,8 @@ export function TeacherPerformanceScreen({ assignment, onBack, onSignOut }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 560, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: SPACING.md },
   metricCard: {
     backgroundColor: COLORS.cardBg,
@@ -140,9 +141,9 @@ const styles = StyleSheet.create({
     padding: SPACING.md + 2,
     marginBottom: SPACING.md,
   },
-  metricLabel: { fontSize: 13, color: COLORS.textMuted, fontWeight: "600" },
-  bigMetric: { fontSize: 38, fontWeight: "800", color: COLORS.primary, marginVertical: 4 },
-  metricSub: { fontSize: 13, color: COLORS.textMuted },
+  metricLabel: { fontSize: 13, color: COLORS.textMuted, fontFamily: "DMSans_700Bold" },
+  bigMetric: { fontSize: 38, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.primary, marginVertical: 4 },
+  metricSub: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted },
   studentCard: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.sm + 2,
   },
   rowHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 4 },
-  studentName: { fontSize: 16, fontWeight: "700", color: COLORS.textPrimary, flex: 1 },
-  studentAvg: { fontSize: 16, fontWeight: "800", color: COLORS.primary },
-  studentMeta: { fontSize: 13, color: COLORS.textMuted },
+  studentName: { fontSize: 16, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary, flex: 1 },
+  studentAvg: { fontSize: 16, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  studentMeta: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted },
 });

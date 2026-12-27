@@ -60,14 +60,14 @@ Managers can create shared **Subjects** and **Academic Periods** directly from t
 
 ### Web gallery
 
-[Open all 13 editable screens in Figma](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr) · [Regenerate the browser captures](docs/academic-setup.md#refresh-the-gallery)
+[Open the editable design file](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr) · [Regenerate the browser captures](docs/academic-setup.md#refresh-the-gallery)
 
-The PNGs show the running web application with synthetic data. Figma contains editable design counterparts. The isolated status example intentionally runs five services without the gateway or notification service.
+The PNGs show the running web application with synthetic data. Login and Dashboard link to the new Orbit designs. The other Figma frames document the original layouts. The isolated status example intentionally runs five services without the gateway or notification service.
 
 | Screen | Running application | Figma |
 | --- | --- | --- |
-| Sign in | [Browser capture](screenshot/frontend-login.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-3) |
-| Dashboard | [Browser capture](screenshot/frontend-dashboard.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-62) |
+| Sign in | [Browser capture](screenshot/frontend-login.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=23-2) |
+| Dashboard | [Browser capture](screenshot/frontend-dashboard.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=23-14) |
 | Classrooms | [Browser capture](screenshot/frontend-classrooms.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-136) |
 | Classroom details | [Browser capture](screenshot/frontend-classroom-details.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-220) |
 | Teacher directory | [Browser capture](screenshot/frontend-teachers.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-339) |
@@ -76,7 +76,7 @@ The PNGs show the running web application with synthetic data. Figma contains ed
 | Academic periods | [Browser capture](screenshot/frontend-periods.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-594) |
 | Students | [Browser capture](screenshot/frontend-students.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-759) |
 | Edit student | [Browser capture](screenshot/frontend-student-edit.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-852) |
-| Individual gradebook (earlier layout) | [Browser capture](screenshot/frontend-gradebook.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-935) |
+| Individual gradebook | [Browser capture](screenshot/frontend-gradebook.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-935) |
 | Classroom (360 px) | [Browser capture](screenshot/frontend-classroom-narrow.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1116) |
 | Service status | [Browser capture](screenshot/frontend-api-status.png) | [Editable frame](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=1-1235) |
 
@@ -86,7 +86,9 @@ See [product vision, personas and interaction journeys](docs/product-discovery.m
 
 **Boletim+ Mobile** (`mobile/`) is now implemented in **React Native + Expo** (supporting Android, iOS, and Expo Web at `http://localhost:8088`), authenticated against `identity-service` (`POST /auth/login`) and connected to all five microservices. See [docs/boletim-plus-mobile.md](docs/boletim-plus-mobile.md) and [mobile/README.md](mobile/README.md).
 
-### Implemented Boletim+ Mobile screenshots (390×844 viewport, synthetic data)
+### Boletim+ Orbit · Expo Web (390×844, synthetic API fixtures)
+
+[Mobile sign-in](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=25-2) · [Teacher classes](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=25-34) · [Capture instructions](docs/orbit.md#school-management-and-boletim)
 
 <p align="center">
   <img src="screenshot/boletim-plus-app/login.png" alt="Boletim+ Mobile real login screen" width="200">

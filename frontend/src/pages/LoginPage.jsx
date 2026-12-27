@@ -1,3 +1,4 @@
+import OrbitHeader from "../components/OrbitHeader";
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
@@ -77,15 +78,12 @@ export default function LoginPage() {
   }
 
   return (
-    <section>
-      <div className="page-header">
-        <div>
-          <h1>Sign In</h1>
-          <p className="hint">
-            Authenticate with EduTrack Identity Service to open your role-specific workspace.
-          </p>
-        </div>
-      </div>
+    <section className="access-layout">
+      <OrbitHeader heading="p" role="School portal" title="Welcome to EduTrack"
+        subtitle="Your classes, grades and school records in one place." />
+      <div className="access-form">
+      <h1>Sign In</h1>
+      <p id="login-email-hint">Use your school email and password.</p>
 
       {user && !submitting && (
         <div className="card" style={{ marginBottom: 20 }}>
@@ -124,9 +122,6 @@ export default function LoginPage() {
                 if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
               }}
             />
-            <span id="login-email-hint" className="field-hint">
-              Use your school account email (synthetic accounts only in local dev).
-            </span>
             {fieldErrors.email && (
               <span id="login-email-error" className="field-error" role="alert">
                 {fieldErrors.email}
@@ -183,11 +178,9 @@ export default function LoginPage() {
         </div>
       </form>
 
-      <section className="card" style={{ marginTop: 20 }} aria-labelledby="dev-accounts-heading">
-        <h2 id="dev-accounts-heading">Synthetic Development Accounts</h2>
-        <p className="hint">
-          For local development and authorization testing only (seeded when <code>identity_db</code> is empty).
-        </p>
+      <section className="demo" aria-labelledby="dev-accounts-heading">
+        <h2 id="dev-accounts-heading">Demo accounts</h2>
+        <p>Choose a role to fill the form with sample credentials.</p>
         <div className="actions">
           {SYNTHETIC_DEV_ACCOUNTS.map((acc) => (
             <button
@@ -195,12 +188,15 @@ export default function LoginPage() {
               type="button"
               className="button secondary"
               onClick={() => fillSyntheticAccount(acc)}
+              aria-label={`Fill ${acc.role}`}
             >
-              Fill {acc.role}
+
+              {acc.role}
             </button>
           ))}
         </div>
       </section>
+      </div>
     </section>
   );
 }
