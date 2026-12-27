@@ -34,7 +34,8 @@ for (const { title, path, fields, change } of cases) {
     await page.locator('input[name="email"]').fill("manager@edutrack.local");
     await page.locator('input[name="password"]').fill("Manager123!");
     await button("Sign in").click();
-    await page.getByRole("button", { name: "Sign out" }).waitFor();
+    await page.waitForURL("http://localhost:5173/");
+    await button("Sign out").waitFor();
 
     await page.goto(path);
     await link("Add " + title).click();

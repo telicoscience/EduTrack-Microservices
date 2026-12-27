@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import "./App.css";
 import "./Orbit.css";
+import "./School.css";
 
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/useAuth";
@@ -39,7 +40,7 @@ function AppShell() {
   }, [routeTitle]);
 
   return (
-    <div className={portal ? "orbit" : undefined}>
+    <div className={portal ? "orbit" : user ? "orbit school manager" : "orbit school guest"}>
       <Navbar />
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {routeTitle}
@@ -78,7 +79,7 @@ function AppShell() {
       {!portal && <footer className="site-footer">
         <div className="footer-inner">
           <span>EduTrack Academic Platform · Synthetic development data only</span>
-          <Link to="/api-status">Operations: API Status</Link>
+          {user && <Link to="/api-status">Operations: API Status</Link>}
         </div>
       </footer>}
     </div>
