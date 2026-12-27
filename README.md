@@ -210,7 +210,7 @@ The service boundaries and delivery status are shown below (see editable Mermaid
 | --- | --- | --- | --- |
 | `identity-service` | `8085` | Implemented (Sprint 9) | User accounts, BCrypt password hashing, roles (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`), and HS256 JWT issuance (`identity_db`) |
 | `student-service` | `8081` | Implemented (Sprints 1–6, 9, 11) | Student directory, guardian profiles, N:M guardian-student links, LGPD CPF projection, and `student.created` RabbitMQ producer (`student_db`) |
-| `classroom-service` | `8082` | Implemented (Sprints 4, 6, 9, 18–20) | Classrooms, subjects, academic periods, teachers, teaching assignments (`/teachers/me/assignments`), enrollments, school calendar (`/calendar-events`), attendance (`/attendance`), and lesson journals (`/lesson-journals`) (`classroom_db`) |
+| `classroom-service` | `8082` | Implemented (Sprints 4, 6, 9, 18–23) | Classrooms, subjects, academic periods, teachers, teaching assignments, enrollments, school calendar, attendance, lesson journals, BNCC teaching plans, diary closure & accessible reports (`classroom_db`) |
 | `activity-service` | `8083` | Implemented (Sprints 7, 9, 11) | Assessments/activities lifecycle (`DRAFT`/`PUBLISHED`/`CLOSED`/`CANCELLED`), teacher scope validation, and `activity.created` RabbitMQ producer (`activity_db`) |
 | `grade-service` | `8084` | Implemented (Sprints 8, 9, 11) | Versioned grading policies, grades (`@Version`), actor-attributed `GradeHistory`, report cards, and `grade.created` / `grade.published` RabbitMQ producer (`grade_db`) |
 | `notification-service` | `8086` | Implemented (Sprint 11) | RabbitMQ consumer (`edutrack.notifications.queue`), `eventId` idempotency, exponential retry + DLQ (`edutrack.notifications.dlq`), and JWT-authorized notifications API (`notification_db`) |
@@ -260,7 +260,7 @@ The project currently includes:
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
 - OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
-- 170 backend tests, 30 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + Sprints 15–22 teacher workflows)
+- 171 backend tests, 31 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + complete Sprints 15–23 teacher workflows)
 
 ---
 
@@ -901,7 +901,7 @@ Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-
 - [x] [Sprint 20 — Lesson Journal and Assessment Scheduling](https://github.com/telicoscience/EduTrack-Microservices/issues/17) ([validation evidence](docs/sprint-20-lesson-journal.md))
 - [x] [Sprint 21 — Reusable Teaching Plans and BNCC Skills](https://github.com/telicoscience/EduTrack-Microservices/issues/18) ([validation evidence](docs/sprint-21-teaching-plans.md))
 - [x] [Sprint 22 — Class Diary Closure and Actionable Reminders](https://github.com/telicoscience/EduTrack-Microservices/issues/19) ([validation evidence](docs/sprint-22-diary-closure.md))
-- [ ] [Sprint 23 — Accessible Attendance and Diary Reports](https://github.com/telicoscience/EduTrack-Microservices/issues/20)
+- [x] [Sprint 23 — Accessible Attendance and Diary Reports](https://github.com/telicoscience/EduTrack-Microservices/issues/20) ([validation evidence](docs/sprint-23-reports.md))
 
 ---
 

@@ -382,7 +382,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `GET /actuator/health` (public — container health probe)
 - `/api/auth/**` → `identity-service` (`:8085`)
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
-- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**`, `/api/lesson-journals/**`, `/api/bncc-skills/**`, `/api/teaching-plans/**`, `/api/diary-closures/**` → `classroom-service` (`:8082`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**`, `/api/lesson-journals/**`, `/api/bncc-skills/**`, `/api/teaching-plans/**`, `/api/diary-closures/**`, `/api/reports/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
 - `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
@@ -459,3 +459,10 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 - `POST /diary-closures/assignments/{assignmentId}/submit` — `MANAGER` or assigned `TEACHER` (requires zero blockers; locks teacher writes).
 - `POST /diary-closures/assignments/{assignmentId}/close` — `MANAGER` only. Finalizes and locks the class diary.
 - `POST /diary-closures/assignments/{assignmentId}/reopen` — `MANAGER` only. Reopens to `OPEN` with mandatory audit reason.
+
+---
+
+## 13) Accessible Attendance & Diary Reports (`classroom-service` `:8082` / `api-gateway` `:8080/api/reports`) — Implemented (Sprint 23)
+
+- `GET /reports/assignments/{assignmentId}/diary` (`?includeDraftJournals=false`) — `MANAGER` or assigned `TEACHER`. Structured LGPD-minimized preview of attendance, recorded lessons, calendar context, and closure status.
+- `GET /reports/assignments/{assignmentId}/diary/export?format=csv|html` — Downloads UTF-8 CSV (with BOM and formula-injection neutralization) or semantic WCAG 2.2 AA HTML (`<caption>`, `<th scope="col">`, HTML-escaped).
