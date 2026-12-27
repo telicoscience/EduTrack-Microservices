@@ -19,6 +19,7 @@ import ClassLessonJournalPanel from "../components/ClassLessonJournalPanel";
 import ClassTeachingPlansPanel from "../components/ClassTeachingPlansPanel";
 import ClassAssessmentScheduler from "../components/ClassAssessmentScheduler";
 import ClassDiaryClosurePanel from "../components/ClassDiaryClosurePanel";
+import ClassReportsPanel from "../components/ClassReportsPanel";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
@@ -533,6 +534,15 @@ export default function TeacherWorkspacePage() {
                   grades={state.grades}
                   isManager={user.role === "MANAGER"}
                   onNavigateModule={handleSelectModule}
+                />
+              )}
+
+              {state.activeModule === "reports" && (
+                <ClassReportsPanel
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  activeContext={activeContext}
+                  studentsLookup={lookups.students}
                 />
               )}
 

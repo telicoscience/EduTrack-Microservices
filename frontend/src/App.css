@@ -442,3 +442,16 @@ input[aria-invalid="true"] { border-color: #ac2032; background: #fff7f7; }
   min-height: 36px;
   padding: 4px 6px;
 }
+@media print {
+  header, nav, footer, .workspace-tabs, .workspace-context-bar, .no-print {
+    display: none !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  .report-preview-document {
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

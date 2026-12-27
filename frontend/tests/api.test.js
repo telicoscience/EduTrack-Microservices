@@ -11,6 +11,7 @@ import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGr
 import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
 import { applyTeachingPlan, archiveTeachingPlan, createTeachingPlan, listTeachingPlans, previewApplyTeachingPlan, searchBnccSkills } from "../src/api/TeachingPlanApi.js";
 import { finalizeDiaryClosure, getDiaryClosureStatus, listMyDiaryReminders, reopenDiaryClosure, submitDiaryClosure } from "../src/api/DiaryClosureApi.js";
+import { downloadDiaryReport, getDiaryReportPreview } from "../src/api/ReportsApi.js";
 import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
@@ -293,4 +294,21 @@ test("diary closure APIs target readiness status, reminders, submit, close and r
 
   await reopenDiaryClosure(101, "Medical certificate");
   assert.equal(fetch.mock.calls[4].arguments[0], "http://localhost:8082/diary-closures/assignments/101/reopen");
+});
+
+test("reports API fetches diary report preview and CSV/HTML exports", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async url =>
+    url.includes("/export") ? new Response("Section,Field1\n", { status: 200 }) : Response.json({}));
+  await getDiaryReportPreview(101, { includeDraftJournals: true });
+  assert.equal(
+    fetch.mock.calls[0].arguments[0],
+    "http://localhost:8082/reports/assignments/101/diary?includeDraftJournals=true"
+  );
+
+  const exported = await downloadDiaryReport(101, "csv");
+  assert.equal(
+    fetch.mock.calls[1].arguments[0],
+    "http://localhost:8082/reports/assignments/101/diary/export?format=csv"
+  );
+  assert.equal(exported.filename, "edutrack-diary-report-101.csv");
 });

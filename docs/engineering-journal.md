@@ -759,3 +759,13 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **Checklist vivo no servidor**: bloqueadores (sem chamada, rascunhos `DRAFT` pendentes no diário de aulas, zero aulas registradas) impedem submissão (`400`); alertas de frequência abaixo do mínimo e datas sem diário orientam a revisão antes do fechamento.
   - **Trava server-side**: `AttendanceService` e `LessonJournalService` consultam `ClassDiaryClosureRepository` e bloqueiam alterações em diários `CLOSED` (ou `SUBMITTED` para professores).
 - **Testes executados**: `classroom-service` **71/71**, `api-gateway` **4/4**, `frontend` ESLint 0 erros + **30/30 unitários** + build Vite + Playwright E2E `sprint22-diary-closure.e2e.js` em Chromium real (0 `pageerror`, 0 overflow).
+
+---
+
+## 2026-12-27 — Sprint 23: Relatórios Acessíveis de Frequência e Diário de Classe (Issue #20 / F08)
+
+- **Problema resolvido**: Concluir o roadmap de 23 sprints com visualização prévia verificada antes da exportação (`F08`), exportação em **CSV UTF-8 seguro contra formula injection** e **HTML semântico acessível** (`<caption>`, `<th scope="col">`, escape XSS), impressão limpa (`@media print`) e minimização LGPD (sem CPF, endereço, telefone ou PII de responsáveis).
+- **Testes executados (regressão total da plataforma)**:
+  - **7 microsserviços backend**: **171/171 aprovados** (`identity` 6, `student` 27, `classroom` 72, `activity` 21, `grade` 30, `notification` 11, `api-gateway` 4).
+  - **EduTrack Web**: ESLint 0 erros, **31/31 unitários**, build Vite limpo e **5/5 suítes Playwright E2E (Sprints 19–23)** aprovadas em Chromium real (0 `pageerror`, 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`).
+  - **Boletim+ Mobile**: **11/11 aprovados**.
