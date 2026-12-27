@@ -238,6 +238,7 @@ test("sprint 20 lesson journal, reviewed copy F04 with conflict skip, and assess
   const confirmCopyBtn = page.getByRole("button", { name: "Confirm copy (1 entries)" });
   assert.equal(await confirmCopyBtn.isDisabled(), true);
   await page.getByLabel("Skip conflicting destinations and copy only to eligible classes").check();
+  await confirmCopyBtn.click({ trial: true }); // Wait for the updated preview to enable confirmation.
   assert.equal(await confirmCopyBtn.isDisabled(), false);
   await confirmCopyBtn.click();
   await page.getByText(/Copied "Linear Equations" to 1 destination\(s\) as DRAFT \(1 skipped\)/).waitFor();

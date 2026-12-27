@@ -67,7 +67,7 @@ test("sprint 15 accessible web navigation, keyboard flow and sign-in", { skip: !
   assert.equal(await page.title(), "My Classes — EduTrack");
 
   const teacherNavLinks = await page.locator("nav a").allTextContents();
-  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Workspace", "Calendar", "Gradebook", "Analytics"]);
+  assert.deepEqual(teacherNavLinks, ["EduTrack", "My Classes", "Analytics", "Calendar", "Gradebook"]);
 
   // Genuine keyboard navigation (Tab until Gradebook, verify visible focus outline, then Enter)
   const gradebookLink = page.getByRole("navigation").getByRole("link", { name: "Gradebook", exact: true });
@@ -99,15 +99,15 @@ test("sprint 15 accessible web navigation, keyboard flow and sign-in", { skip: !
   await page.getByRole("button", { name: "Fill STUDENT", exact: true }).click();
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(base + "/");
-  await page.getByRole("heading", { name: "My Progress", level: 1 }).waitFor();
-  assert.deepEqual(await page.locator("nav a").allTextContents(), ["EduTrack", "My Progress", "Gradebook", "Analytics"]);
+  await page.getByRole("heading", { name: "My Grades", level: 1 }).waitFor();
+  assert.deepEqual(await page.locator("nav a").allTextContents(), ["EduTrack", "My Grades", "Analytics"]);
 
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await page.getByRole("button", { name: "Fill GUARDIAN", exact: true }).click();
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(base + "/");
-  await page.getByRole("heading", { name: "My Dependents", level: 1 }).waitFor();
-  assert.deepEqual(await page.locator("nav a").allTextContents(), ["EduTrack", "My Dependents", "Gradebook", "Analytics"]);
+  await page.getByRole("heading", { name: "My Students", level: 1 }).waitFor();
+  assert.deepEqual(await page.locator("nav a").allTextContents(), ["EduTrack", "My Students", "Analytics"]);
 
   // 5. Return-to-destination after manager sign-in from protected route
   await page.getByRole("button", { name: "Sign out", exact: true }).click();

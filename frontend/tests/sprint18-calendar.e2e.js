@@ -187,6 +187,7 @@ test("sprint 18 school calendar batch make-up preview, conflict handling and tea
 
   // 3. Check skip conflicts -> Confirm becomes enabled -> creates 2 NORTH events cleanly
   await page.getByLabel("Skip conflicting classrooms and create only eligible targets").check();
+  await confirmBtn.click({ trial: true }); // Wait for the updated preview to enable confirmation.
   assert.equal(await confirmBtn.isDisabled(), false);
   await confirmBtn.click();
   await page.getByText(/Created 2 calendar event\(s\) \(1 skipped\)/).waitFor();
