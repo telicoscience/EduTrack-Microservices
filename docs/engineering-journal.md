@@ -773,3 +773,19 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
 ## 2026-12-27 · Orbit role portals
 
 [Design and reproduction](orbit.md). The class list now opens existing grade and attendance modules directly. Readers use an English report flow scoped to the signed-in student or selected active dependent. The manager experience is unchanged. Local lint and build passed, as did 31 frontend tests. The initial browser run passed 8 of 10. Calendar and journal tests checked disabled state before the new preview arrived. Waiting for button actionability without submitting fixed both timing races. The second run passed 10 of 10, including the Sprint 23 mocked report flow. Six synthetic browser captures accompany the README.
+
+---
+
+## 2026-12-27 — Boletim+ IHC Hardening (P0/P1) e Evolução de Contratos de Backend (`feat/ihc-boletim-plus-hardening`)
+
+- **Problema resolvido**: Incorporar no código real do EduTrack os achados P0/P1 da auditoria de IHC do Boletim+ (prevenção de presença falsa por padrão, sincronização de data entre Frequência e Conteúdos, resumo de erros focável padrão GOV.UK, modo computador compartilhado, supervisão somente leitura, transparência no cálculo da média e unificação em `pt-BR`) junto com as evoluções de contrato em `classroom-service`, `grade-service` e `api-gateway`.
+- **Decisões arquiteturais**:
+  - **`classroom-service`**: adicionados `referenceWeekday`, `replacesDate` e chave única ativa `activeReplacesKey` em `SchoolCalendarEvent` (impedindo duplicidade de reposições da mesma data sem apagar histórico ao cancelar), além de `GET /reports/supervision/overview` restrito a `MANAGER` sob `@Transactional(readOnly = true)`.
+  - **`grade-service` + `api-gateway`**: adicionados `excused` (ausência justificada na avaliação, distinta de `null` pendente e de `0,00`, excluída do denominador da média mesmo quando `missingGradeAsZero=true`), cabeçalho `Idempotency-Key` em `POST /grades` (liberado no CORS do serviço e do gateway) e `GradeBatchService` (`POST /grades/batch`, sem transação global compartilhada, retornando `207 Multi-Status` em sucesso parcial para preservar todas as notas confirmadas).
+  - **`frontend`**: `ClassAttendancePanel` agora inicia alunos sem chamada em `UNRECORDED` (*Sem registro*) com prévia + desfazer na ação coletiva; `TeacherWorkspacePage` compartilha `selectedLessonDate` entre Frequência e Conteúdos; `ClassGradeGrid` exibe 4 contadores de persistência, resumo de erros focável com links âncora `#score-{id}`, envio em lote com `Idempotency-Key`, ausência justificada e colagem por matrícula; `LoginPage` + `client.js` implementam modo *Computador compartilhado* (0 gravações em `localStorage`); `Dashboard` adiciona o painel read-only de Supervisão; `Portal` e `GradebookPage` adicionam *"Como minha média foi calculada?"*; interface principal unificada em `pt-BR`.
+- **Testes executados**:
+  - `classroom-service`: **74/74 aprovados** (+2 novos testes de integração: reposição `referenceWeekday`/`replacesDate` com bloqueio de duplicidade e supervisão read-only com 0 escritas de frequência).
+  - `grade-service`: **32/32 aprovados** (+2 novos testes: `excused` no motor de cálculo, idempotência via `Idempotency-Key` e lote parcial `207 Multi-Status`).
+  - `api-gateway`: **4/4 aprovados**.
+  - `frontend`: `eslint .` (0 erros/warnings), **34/34 testes unitários** aprovados e `vite build` concluído com sucesso.
+- **Ressalvas honestas**: validação em PostgreSQL real, suítes Playwright completas com backend em execução, testes em leitor de tela real (NVDA/VoiceOver) e sessões moderadas com usuários humanos permanecem como validação complementar pendente.

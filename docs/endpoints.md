@@ -253,8 +253,9 @@ Swagger UI: `http://localhost:8084/swagger-ui/index.html` · OpenAPI JSON: `http
 - `GET /grades/student/{studentId}/average` (`?academicPeriodId=&subjectId=&publishedOnly=true|false`)
 - `GET /grades/{id}/history`
 - `GET /grades/student/{studentId}/history`
-- `POST /grades` (validates `studentId` in `student-service` and `activityId` in `activity-service`; rejects cancelled activity or `score > maxScore` with `400`, duplicate `(studentId, activityId)` with `409`, unreachable dependencies with `503`)
-- `PUT /grades/{id}` (records `GradeHistory` audit entry; enforces optional `expectedVersion` optimistic lock returning `409 Conflict` on stale writes)
+- `POST /grades` (validates `studentId` in `student-service` and `activityId` in `activity-service`; supports optional `Idempotency-Key` header for retry deduplication and optional `excused: boolean` flag for excused assessments excluded from average denominator; rejects `excused=true` with numeric score, cancelled activity, or `score > maxScore` with `400`, duplicate `(studentId, activityId)` with `409`, unreachable dependencies with `503`)
+- `POST /grades/batch` (processes a batch of up to 200 grade creations/updates item-by-item without a shared rollback; returns `200 OK` when all succeed or `207 Multi-Status` with `{ totalCount, savedCount, failedCount, partialSuccess, saved, failed }` when some fail so confirmed entries stay persisted)
+- `PUT /grades/{id}` (records `GradeHistory` audit entry; supports `excused: boolean` and enforces optional `expectedVersion` optimistic lock returning `409 Conflict` on stale writes)
 
 ### Report Cards (Implemented — Sprint 8)
 - `GET /report-cards/student/{studentId}` (`?academicPeriodId=&publishedOnly=true|false`)
@@ -412,7 +413,7 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/calendar-events
 
 - `GET /calendar-events` (`?academicPeriodId=&classroomId=&schoolCode=&fromDate=&toDate=&includeInactive=false`) — Authenticated (`MANAGER`, `TEACHER`, `STUDENT`, `GUARDIAN`); filtering by `classroomId` includes inherited school-wide events for that classroom's school.
 - `GET /calendar-events/{id}` — Authenticated.
-- `POST /calendar-events` — `MANAGER` only. Creates a single school-wide or classroom-specific event (`INSTRUCTIONAL_DAY`, `MAKE_UP_SATURDAY`, `HOLIDAY`, `RECESS`, `PEDAGOGICAL_MEETING`, `EXAM_WINDOW`).
+- `POST /calendar-events` — `MANAGER` only. Creates a single school-wide or classroom-specific event (`INSTRUCTIONAL_DAY`, `MAKE_UP_SATURDAY`, `HOLIDAY`, `RECESS`, `PEDAGOGICAL_MEETING`, `EXAM_WINDOW`). Instructional events support optional `referenceWeekday` (e.g., `MONDAY` on a Tuesday make-up) and `replacesDate` with active uniqueness protection (`409 Conflict` on duplicate make-up for the same replaced date).
 - `POST /calendar-events/batch-makeup/preview` — `MANAGER` only. Read-only dry run returning `eligibleTargets`, `conflicts` (duplicates, school/year mismatch, or active school-wide `HOLIDAY`/`RECESS`), and `canApply`.
 - `POST /calendar-events/batch-makeup` — `MANAGER` only. Atomically creates make-up / instructional Saturday events for selected classrooms (`skipConflicts=false` blocks partial writes with `409`; `skipConflicts=true` applies only eligible targets).
 - `DELETE /calendar-events/{id}` — `MANAGER` only. Soft-cancels (`active=false`) while preserving historical record.
@@ -464,5 +465,6 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 
 ## 13) Accessible Attendance & Diary Reports (`classroom-service` `:8082` / `api-gateway` `:8080/api/reports`) — Implemented (Sprint 23)
 
+- `GET /reports/supervision/overview` (`?academicPeriodId=&schoolCode=`) — `MANAGER` only. Strictly read-only (`readOnly: true`, zero attendance writes) supervision overview comparing `plannedPeriods`, `recordedPeriods`, `makeupPeriods`, `unrecordedPeriods`, `recordedJournals`, `diaryStatus` and actionable `attentionReasons` per active assignment.
 - `GET /reports/assignments/{assignmentId}/diary` (`?includeDraftJournals=false`) — `MANAGER` or assigned `TEACHER`. Structured LGPD-minimized preview of attendance, recorded lessons, calendar context, and closure status.
 - `GET /reports/assignments/{assignmentId}/diary/export?format=csv|html` — Downloads UTF-8 CSV (with BOM and formula-injection neutralization) or semantic WCAG 2.2 AA HTML (`<caption>`, `<th scope="col">`, HTML-escaped).
