@@ -10,6 +10,7 @@ import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatch
 import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
 import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
 import { applyTeachingPlan, archiveTeachingPlan, createTeachingPlan, listTeachingPlans, previewApplyTeachingPlan, searchBnccSkills } from "../src/api/TeachingPlanApi.js";
+import { finalizeDiaryClosure, getDiaryClosureStatus, listMyDiaryReminders, reopenDiaryClosure, submitDiaryClosure } from "../src/api/DiaryClosureApi.js";
 import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
@@ -274,4 +275,22 @@ test("teaching plan and BNCC APIs support search, CRUD and draft-only plan appli
   await archiveTeachingPlan(5);
   assert.equal(fetch.mock.calls[5].arguments[0], "http://localhost:8082/teaching-plans/5");
   assert.equal(fetch.mock.calls[5].arguments[1].method, "DELETE");
+});
+
+test("diary closure APIs target readiness status, reminders, submit, close and reopen", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json({}));
+  await getDiaryClosureStatus(101);
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8082/diary-closures/assignments/101");
+
+  await listMyDiaryReminders();
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8082/diary-closures/reminders/me");
+
+  await submitDiaryClosure(101, "Ready");
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8082/diary-closures/assignments/101/submit");
+
+  await finalizeDiaryClosure(101, "Approved");
+  assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/diary-closures/assignments/101/close");
+
+  await reopenDiaryClosure(101, "Medical certificate");
+  assert.equal(fetch.mock.calls[4].arguments[0], "http://localhost:8082/diary-closures/assignments/101/reopen");
 });

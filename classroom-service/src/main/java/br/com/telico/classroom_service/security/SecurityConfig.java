@@ -56,7 +56,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/enrollments/**", "/attendance/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/attendance/**").hasAnyRole("MANAGER", "TEACHER")
                         .requestMatchers(HttpMethod.PUT, "/attendance/**").hasAnyRole("MANAGER", "TEACHER")
-                        .requestMatchers("/lesson-journals/**", "/teaching-plans/**").hasAnyRole("MANAGER", "TEACHER")
+                        .requestMatchers("/lesson-journals/**", "/teaching-plans/**", "/diary-closures/**").hasAnyRole("MANAGER", "TEACHER")
                         .requestMatchers(HttpMethod.POST, "/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.PUT, "/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.PATCH, "/**").hasRole("MANAGER")

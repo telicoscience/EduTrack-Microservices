@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,6 +32,7 @@ import br.com.telico.classroom_service.model.AttendanceRecord;
 import br.com.telico.classroom_service.model.AttendanceSession;
 import br.com.telico.classroom_service.model.AttendanceStatus;
 import br.com.telico.classroom_service.model.Classroom;
+import br.com.telico.classroom_service.model.DiaryClosureStatus;
 import br.com.telico.classroom_service.model.Enrollment;
 import br.com.telico.classroom_service.model.EnrollmentStatus;
 import br.com.telico.classroom_service.model.SchoolCalendarEvent;
@@ -38,6 +40,7 @@ import br.com.telico.classroom_service.model.SchoolCalendarEventType;
 import br.com.telico.classroom_service.model.TeachingAssignment;
 import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
 import br.com.telico.classroom_service.repository.AttendanceSessionRepository;
+import br.com.telico.classroom_service.repository.ClassDiaryClosureRepository;
 import br.com.telico.classroom_service.repository.EnrollmentRepository;
 import br.com.telico.classroom_service.repository.SchoolCalendarEventRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
@@ -56,6 +59,7 @@ public class AttendanceService {
     private final EnrollmentRepository enrollmentRepository;
     private final SchoolCalendarEventRepository calendarEventRepository;
     private final ClassroomAccessPolicy accessPolicy;
+    private final ClassDiaryClosureRepository diaryClosureRepository;
     private final BigDecimal minimumAttendancePercentage;
 
     public AttendanceService(
@@ -64,6 +68,20 @@ public class AttendanceService {
             EnrollmentRepository enrollmentRepository,
             SchoolCalendarEventRepository calendarEventRepository,
             ClassroomAccessPolicy accessPolicy,
+            BigDecimal minimumAttendancePercentage
+    ) {
+        this(sessionRepository, assignmentRepository, enrollmentRepository, calendarEventRepository,
+                accessPolicy, null, minimumAttendancePercentage);
+    }
+
+    @Autowired
+    public AttendanceService(
+            AttendanceSessionRepository sessionRepository,
+            TeachingAssignmentRepository assignmentRepository,
+            EnrollmentRepository enrollmentRepository,
+            SchoolCalendarEventRepository calendarEventRepository,
+            ClassroomAccessPolicy accessPolicy,
+            ClassDiaryClosureRepository diaryClosureRepository,
             @Value("${edutrack.attendance.minimum-percentage:75.00}") BigDecimal minimumAttendancePercentage
     ) {
         this.sessionRepository = sessionRepository;
@@ -71,6 +89,7 @@ public class AttendanceService {
         this.enrollmentRepository = enrollmentRepository;
         this.calendarEventRepository = calendarEventRepository;
         this.accessPolicy = accessPolicy;
+        this.diaryClosureRepository = diaryClosureRepository;
         this.minimumAttendancePercentage = minimumAttendancePercentage.setScale(2, RoundingMode.HALF_UP);
     }
 
@@ -415,6 +434,16 @@ public class AttendanceService {
         }
         if (assignment.getAcademicPeriod().getStatus() == AcademicPeriodStatus.CLOSED) {
             throw new BusinessRuleException("Cannot record or modify attendance in a CLOSED academic period");
+        }
+        if (diaryClosureRepository != null) {
+            diaryClosureRepository.findByTeachingAssignmentId(assignment.getId()).ifPresent(closure -> {
+                if (closure.getStatus() == DiaryClosureStatus.CLOSED) {
+                    throw new BusinessRuleException("Class diary is CLOSED — ask a school manager to reopen before editing attendance");
+                }
+                if (closure.getStatus() == DiaryClosureStatus.SUBMITTED && user != null && !user.isManager()) {
+                    throw new BusinessRuleException("Class diary is SUBMITTED for closure — ask a school manager to reopen before editing attendance");
+                }
+            });
         }
         return assignment;
     }

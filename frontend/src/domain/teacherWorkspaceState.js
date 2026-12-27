@@ -5,6 +5,7 @@ export const WORKSPACE_MODULES = [
   { id: "journal", label: "Lesson Journal" },
   { id: "plans", label: "Teaching Plans" },
   { id: "activities", label: "Activities" },
+  { id: "closure", label: "Diary Closure" },
   { id: "analytics", label: "Analytics" },
 ];
 

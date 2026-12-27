@@ -7,6 +7,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,12 +23,14 @@ import br.com.telico.classroom_service.exception.ResourceNotFoundException;
 import br.com.telico.classroom_service.model.AcademicPeriod;
 import br.com.telico.classroom_service.model.AcademicPeriodStatus;
 import br.com.telico.classroom_service.model.Classroom;
+import br.com.telico.classroom_service.model.DiaryClosureStatus;
 import br.com.telico.classroom_service.model.LessonJournalEntry;
 import br.com.telico.classroom_service.model.LessonJournalStatus;
 import br.com.telico.classroom_service.model.SchoolCalendarEvent;
 import br.com.telico.classroom_service.model.SchoolCalendarEventType;
 import br.com.telico.classroom_service.model.TeachingAssignment;
 import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
+import br.com.telico.classroom_service.repository.ClassDiaryClosureRepository;
 import br.com.telico.classroom_service.repository.LessonJournalRepository;
 import br.com.telico.classroom_service.repository.SchoolCalendarEventRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
@@ -41,6 +44,7 @@ public class LessonJournalService {
     private final TeachingAssignmentRepository assignmentRepository;
     private final SchoolCalendarEventRepository calendarEventRepository;
     private final ClassroomAccessPolicy accessPolicy;
+    private final ClassDiaryClosureRepository diaryClosureRepository;
 
     public LessonJournalService(
             LessonJournalRepository journalRepository,
@@ -48,10 +52,22 @@ public class LessonJournalService {
             SchoolCalendarEventRepository calendarEventRepository,
             ClassroomAccessPolicy accessPolicy
     ) {
+        this(journalRepository, assignmentRepository, calendarEventRepository, accessPolicy, null);
+    }
+
+    @Autowired
+    public LessonJournalService(
+            LessonJournalRepository journalRepository,
+            TeachingAssignmentRepository assignmentRepository,
+            SchoolCalendarEventRepository calendarEventRepository,
+            ClassroomAccessPolicy accessPolicy,
+            ClassDiaryClosureRepository diaryClosureRepository
+    ) {
         this.journalRepository = journalRepository;
         this.assignmentRepository = assignmentRepository;
         this.calendarEventRepository = calendarEventRepository;
         this.accessPolicy = accessPolicy;
+        this.diaryClosureRepository = diaryClosureRepository;
     }
 
     @Transactional(readOnly = true)
@@ -357,7 +373,21 @@ public class LessonJournalService {
         if (assignment.getAcademicPeriod().getStatus() == AcademicPeriodStatus.CLOSED) {
             throw new BusinessRuleException("Cannot record lesson journal in a CLOSED academic period");
         }
+        assertDiaryOpenForWrite(assignment, user);
         return assignment;
+    }
+
+    private void assertDiaryOpenForWrite(TeachingAssignment assignment, AuthenticatedUser user) {
+        if (diaryClosureRepository != null) {
+            diaryClosureRepository.findByTeachingAssignmentId(assignment.getId()).ifPresent(closure -> {
+                if (closure.getStatus() == DiaryClosureStatus.CLOSED) {
+                    throw new BusinessRuleException("Class diary is CLOSED — ask a school manager to reopen before editing lessons");
+                }
+                if (closure.getStatus() == DiaryClosureStatus.SUBMITTED && user != null && !user.isManager()) {
+                    throw new BusinessRuleException("Class diary is SUBMITTED for closure — ask a school manager to reopen before editing lessons");
+                }
+            });
+        }
     }
 
     private String checkDateValidity(TeachingAssignment assignment, LocalDate lessonDate) {
