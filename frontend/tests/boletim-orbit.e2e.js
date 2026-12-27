@@ -31,7 +31,7 @@ test("Boletim+ Orbit role screens", { skip: env.EDUTRACK_DISPOSABLE !== "yes" },
     data["/report-cards/student/" + g.studentId] = { studentId: g.studentId, subjects: [{
       subjectId: 1, academicPeriodId: 1, publicationStatus: "FINAL", academicResult: "APPROVED",
       regularAverage: g.score, finalAverage: g.score, gradedCount: 1, missingCount: 0, zeroCount: 0,
-      grades: [g], policy: { passingScore: 6, roundingScale: 1, roundingStrategy: "HALF_UP", averageStrategy: "MEAN" },
+      grades: [g], policy: { name: "Semester grading", code: "SG", policyVersion: 1, passingScore: 6, roundingScale: 2, roundingStrategy: "HALF_UP", averageStrategy: "MEAN" },
     }] };
   }
   await page.route(/^http:\/\/localhost:808[1-6]\//, async route => {
