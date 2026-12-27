@@ -382,7 +382,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `GET /actuator/health` (public — container health probe)
 - `/api/auth/**` → `identity-service` (`:8085`)
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
-- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**` → `classroom-service` (`:8082`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
 - `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
@@ -418,3 +418,13 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/calendar-events
 - `DELETE /calendar-events/{id}` — `MANAGER` only. Soft-cancels (`active=false`) while preserving historical record.
 
 All calendar responses explicitly expose `countsAsAttendance: false` and `countsAsLessonJournal: false`.
+
+---
+
+## 9) Daily Attendance & Term Grid (`classroom-service` `:8082` / `api-gateway` `:8080/api/attendance`) — Implemented (Sprint 19)
+
+- `PUT /attendance/assignments/{assignmentId}/daily` — `MANAGER` or assigned active `TEACHER`. Upserts attendance for a single date without modifying other dates; validates period range, active enrollment, and school-wide holidays/recesses.
+- `POST /attendance/assignments/{assignmentId}/daily/bulk` — `MANAGER` or assigned active `TEACHER`. Marks all actively enrolled students for a single date (`PRESENT`, `ABSENT`, `EXCUSED`, `LATE`) without affecting other dates.
+- `GET /attendance/assignments/{assignmentId}/daily?date=YYYY-MM-DD` — `MANAGER` or assigned active `TEACHER`.
+- `GET /attendance/assignments/{assignmentId}/grid` — `MANAGER` or assigned active `TEACHER`. Returns term matrix (students × dates), configurable `minimumAttendancePercentage` (default `75.00%`), `denominatorUnit: "TEACHING_PERIODS"`, and per-student threshold flags.
+- `GET /attendance/students/{studentId}/summary` (`?academicPeriodId=`) — Authenticated with server-side Student/Guardian ownership and active-link checks (`403` otherwise).
