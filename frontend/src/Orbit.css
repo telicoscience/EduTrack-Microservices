@@ -1,0 +1,101 @@
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource-variable/space-grotesk";
+
+.orbit {
+  --accent: #214cdb;
+  --muted: #536488;
+  --line: #e3e8f2;
+  --display: "Space Grotesk Variable", sans-serif;
+  font: 1rem/1.5 "DM Sans Variable", sans-serif;
+  color: #14234a;
+  background: #f6f8fc;
+  min-height: 100vh;
+  padding-bottom: 32px;
+}
+
+.orbit :is(main, .nav-inner) { width: min(1080px, 92%); }
+.orbit :is(nav, .nav-signout, .nav-role-badge) { background: white; color: var(--muted); border: none; }
+.orbit .nav-inner { min-height: 80px; justify-content: space-between; }
+.orbit .nav-links { flex: 0 1 auto; }
+.orbit .nav-role-badge { text-transform: lowercase; font-size: 1rem; font-weight: 500; }
+.orbit .nav-role-badge::first-letter { text-transform: uppercase; }
+.orbit nav a { color: var(--muted); padding: 10px 16px; border-radius: 24px; }
+.orbit nav .brand { width: auto; padding-left: 0; font: 700 1.65rem var(--display); color: #14234a; }
+.orbit .brand::before {
+  content: ""; width: 8px; height: 27px; margin: 0 24px 0 12px; background: #0c987a;
+  border-radius: 6px; transform: skew(-14deg);
+  box-shadow: -11px 4px 0 -1px var(--accent), 11px -3px 0 var(--accent);
+}
+.orbit nav :is(.active, a:hover, button:hover), .orbit .workspace-tab, .orbit-actions a {
+  background: #edf2ff; color: var(--accent); text-decoration: none;
+}
+.orbit .nav-signout { color: var(--accent); font-weight: 700; }
+.orbit :focus-visible { outline: 3px solid #1646ad; outline-offset: 3px; }
+.orbit main:has(.orbit-portal, .orbit-hero) {
+  padding: 0; margin-top: 40px; background: none; border: 0; box-shadow: none;
+}
+.orbit :is(h1, h2) { font-family: var(--display); }
+.orbit-hero {
+  position: relative; isolation: isolate; overflow: hidden; border-radius: 30px;
+  background: var(--accent); color: white; padding: 32px 38px; min-height: 194px; margin-bottom: 30px;
+}
+.orbit-hero div { width: 60%; }
+.orbit-hero svg { position: absolute; right: 0; top: 0; z-index: -1; max-width: 45%; }
+.orbit-hero strong { color: #cbf9ef; text-transform: uppercase; font-size: .875rem; letter-spacing: .06em; }
+.orbit-hero h1 { font-size: clamp(2rem, 4vw, 3.1rem); line-height: 1.15; margin: 6px 0 14px; }
+.orbit-hero p { font-size: 1.125rem; color: white; }
+.orbit-portal h2 { margin: 22px 0 18px; font-size: 1.625rem; }
+.orbit-back { display: inline-block; margin: 0 12px; }
+.orbit-list { list-style: none; margin: 0; padding: 0 28px; background: white; border-radius: 24px; }
+.orbit-list li + li { border-top: 1px solid var(--line); }
+.orbit-row {
+  display: flex; align-items: center; gap: 24px; min-height: 109px; padding-block: 18px;
+  color: inherit; text-decoration: none; font-weight: 400;
+}
+a.orbit-row:hover .orbit-copy strong { color: var(--accent); text-decoration: underline; }
+.orbit-icon {
+  display: grid; place-items: center; flex: none; width: 58px; height: 58px; border-radius: 19px;
+  font: 700 1.2rem var(--display); text-transform: uppercase; background: #e5edff;
+}
+.orbit-list li:nth-child(3n+2) .orbit-icon { background: #ccf6e9; }
+.orbit-list li:nth-child(3n) .orbit-icon { background: #fff0cf; }
+.orbit-copy { flex: 1; min-width: 0; }
+.orbit-row strong { font: 700 1.375rem var(--display); }
+.orbit-copy small { display: block; color: var(--muted); font-size: 1rem; }
+.orbit-actions { display: flex; gap: 12px; }
+.orbit-actions a, .orbit-cta, .orbit .workspace-tab {
+  display: inline-flex; justify-content: center; align-items: center;
+  min-height: 46px; padding: 10px 24px; font-weight: 700; border: none; border-radius: 26px;
+}
+.orbit-actions a:last-child, .orbit-cta, .orbit .workspace-tab.active { background: var(--accent); color: white; }
+.orbit-actions a:hover, a:hover .orbit-cta { background: #1536a4; color: white; }
+.orbit-score { color: var(--accent); min-width: 150px; text-align: right; }
+.orbit meter { width: 23%; height: 16px; accent-color: var(--accent); }
+.orbit meter::-webkit-meter-bar { background: #eaf0fc; border: 0; }
+.orbit meter::-webkit-meter-optimum-value { background: var(--accent); border-radius: 10px; }
+.orbit .workspace-tabs { border: none; }
+.orbit .workspace-context-bar { margin-top: 18px; background: white; border-radius: 20px; }
+.orbit .workspace-tab { padding-inline: 14px; }
+.orbit [role="tabpanel"] { background: white; border-radius: 20px; padding: 16px; }
+@media (max-width: 960px) {
+  .orbit .nav-links { order: 3; width: 100%; gap: 4px; }
+  .orbit nav a:not(.brand) { padding-inline: 10px; }
+}
+@media (max-width: 700px) {
+  .orbit .nav-role-badge, .orbit meter { display: none; }
+  .orbit main:has(.orbit-hero) { margin-top: 20px; }
+  .orbit-hero { padding: 22px; min-height: 155px; border-radius: 22px; }
+  .orbit-hero svg { right: -12px; top: -9px; height: auto; max-width: 38%; }
+  .orbit-hero div { width: 100%; }
+  .orbit-hero h1 { margin-top: 14px; }
+  .orbit-hero p { font-size: 1rem; }
+  .orbit-list { padding: 0 14px; }
+  .orbit-row { gap: 12px; flex-wrap: wrap; }
+  .orbit-row strong { font-size: 1.1rem; }
+  .orbit-icon { width: 42px; height: 42px; border-radius: 14px; font-size: 1rem; }
+  .orbit-score { min-width: auto; }
+  .orbit-actions { width: 100%; gap: 6px; }
+  .orbit-actions a, .orbit-cta { padding-inline: 12px; font-size: .9rem; flex: 1; }
+  .orbit-copy { min-width: 105px; }
+  .orbit .workspace-switcher-row, .orbit .workspace-switcher-label { min-width: 0; max-width: 100%; }
+}
