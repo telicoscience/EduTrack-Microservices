@@ -107,6 +107,13 @@ public class ClassroomAccessPolicy {
         throw new AccessDeniedException("Only managers and the assigned teacher can access this class record");
     }
 
+    public Long resolveCurrentTeacherIdOrNull(AuthenticatedUser user) {
+        if (user == null || !user.isTeacher()) {
+            return null;
+        }
+        return resolveActiveTeacher(user).getId();
+    }
+
     private Teacher resolveActiveTeacher(AuthenticatedUser user) {
         Optional<Teacher> teacherOpt = teacherRepository.findByIdentityUserId(user.userId());
         if (teacherOpt.isEmpty() && user.linkedEntityId() != null) {
