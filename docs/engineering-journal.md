@@ -749,3 +749,13 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **Catálogo BNCC idempotente (`BnccCatalogSeeder`)**: semeia 14 habilidades reais da BNCC no startup do `classroom-service` sem duplicar em reinícios e permite ampliação por `MANAGER`.
   - **Invariante de domínio**: `POST /teaching-plans/{planId}/apply` gera exclusivamente entradas `DRAFT` (`createsDraftOnly: true`, `recordsTaughtLesson: false`) validando ownership em cada atribuição de destino (`403` para turma de outro docente).
 - **Testes executados**: `classroom-service` **70/70**, `api-gateway` **4/4**, `frontend` ESLint 0 erros + **29/29 unitários** + build Vite + Playwright E2E `sprint21-teaching-plans.e2e.js` em Chromium real (0 `pageerror`, 0 overflow).
+
+---
+
+## 2026-12-27 — Sprint 22: Fechamento do Diário de Classe e Lembretes Acionáveis (Issue #19 / CW05)
+
+- **Problema resolvido**: Implementar o fluxo explícito de fechamento do diário de classe (`OPEN -> SUBMITTED -> CLOSED`), bloqueio de escrita pós-fechamento, reabertura auditada pelo diretor com justificativa obrigatória e lembretes acionáveis com navegação direta para a aba correspondente (`R07`/`CW05`).
+- **Decisões arquiteturais**:
+  - **Checklist vivo no servidor**: bloqueadores (sem chamada, rascunhos `DRAFT` pendentes no diário de aulas, zero aulas registradas) impedem submissão (`400`); alertas de frequência abaixo do mínimo e datas sem diário orientam a revisão antes do fechamento.
+  - **Trava server-side**: `AttendanceService` e `LessonJournalService` consultam `ClassDiaryClosureRepository` e bloqueiam alterações em diários `CLOSED` (ou `SUBMITTED` para professores).
+- **Testes executados**: `classroom-service` **71/71**, `api-gateway` **4/4**, `frontend` ESLint 0 erros + **30/30 unitários** + build Vite + Playwright E2E `sprint22-diary-closure.e2e.js` em Chromium real (0 `pageerror`, 0 overflow).

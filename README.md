@@ -260,7 +260,7 @@ The project currently includes:
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
 - OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
-- 169 backend tests, 29 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + Sprints 15–21 teacher workflows)
+- 170 backend tests, 30 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + Sprints 15–22 teacher workflows)
 
 ---
 
@@ -900,7 +900,7 @@ Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-
 - [x] [Sprint 19 — Daily Attendance and Term Grid](https://github.com/telicoscience/EduTrack-Microservices/issues/16) ([validation evidence](docs/sprint-19-attendance.md))
 - [x] [Sprint 20 — Lesson Journal and Assessment Scheduling](https://github.com/telicoscience/EduTrack-Microservices/issues/17) ([validation evidence](docs/sprint-20-lesson-journal.md))
 - [x] [Sprint 21 — Reusable Teaching Plans and BNCC Skills](https://github.com/telicoscience/EduTrack-Microservices/issues/18) ([validation evidence](docs/sprint-21-teaching-plans.md))
-- [ ] [Sprint 22 — Class Diary Closure and Actionable Reminders](https://github.com/telicoscience/EduTrack-Microservices/issues/19)
+- [x] [Sprint 22 — Class Diary Closure and Actionable Reminders](https://github.com/telicoscience/EduTrack-Microservices/issues/19) ([validation evidence](docs/sprint-22-diary-closure.md))
 - [ ] [Sprint 23 — Accessible Attendance and Diary Reports](https://github.com/telicoscience/EduTrack-Microservices/issues/20)
 
 ---
