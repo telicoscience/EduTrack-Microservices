@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.dto;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -35,6 +36,10 @@ public class BatchMakeUpRequest {
 
     @NotEmpty(message = "Select at least one classroom")
     private List<Long> classroomIds;
+
+    private DayOfWeek referenceWeekday;
+
+    private LocalDate replacesDate;
 
     private boolean skipConflicts = false;
 
@@ -100,5 +105,21 @@ public class BatchMakeUpRequest {
 
     public void setSkipConflicts(boolean skipConflicts) {
         this.skipConflicts = skipConflicts;
+    }
+
+    public DayOfWeek getReferenceWeekday() {
+        return referenceWeekday;
+    }
+
+    public void setReferenceWeekday(DayOfWeek referenceWeekday) {
+        this.referenceWeekday = referenceWeekday;
+    }
+
+    public LocalDate getReplacesDate() {
+        return replacesDate;
+    }
+
+    public void setReplacesDate(LocalDate replacesDate) {
+        this.replacesDate = replacesDate;
     }
 }

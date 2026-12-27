@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import br.com.telico.classroom_service.dto.ClassDiaryReportResponse;
+import br.com.telico.classroom_service.dto.SupervisionOverviewResponse;
 import br.com.telico.classroom_service.exception.BusinessRuleException;
 import br.com.telico.classroom_service.security.AuthenticatedUser;
 import br.com.telico.classroom_service.service.ClassReportService;
@@ -29,6 +30,16 @@ public class ClassReportController {
 
     public ClassReportController(ClassReportService reportService) {
         this.reportService = reportService;
+    }
+
+    @GetMapping("/supervision/overview")
+    @Operation(summary = "Read-only supervision overview comparing planned, recorded, make-up and unrecorded teaching periods (MANAGER only)")
+    public SupervisionOverviewResponse getSupervisionOverview(
+            @RequestParam(required = false) Long academicPeriodId,
+            @RequestParam(required = false) String schoolCode,
+            @AuthenticationPrincipal AuthenticatedUser user
+    ) {
+        return reportService.buildSupervisionOverview(academicPeriodId, schoolCode, user);
     }
 
     @GetMapping("/assignments/{assignmentId}/diary")

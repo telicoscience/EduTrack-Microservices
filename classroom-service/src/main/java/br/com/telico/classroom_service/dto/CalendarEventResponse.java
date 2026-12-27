@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.dto;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -19,6 +20,8 @@ public record CalendarEventResponse(
         String title,
         String description,
         Integer teachingPeriods,
+        DayOfWeek referenceWeekday,
+        LocalDate replacesDate,
         boolean active,
         boolean countsAsAttendance,
         boolean countsAsLessonJournal,

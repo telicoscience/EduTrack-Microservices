@@ -98,7 +98,14 @@ public class SchoolCalendarService {
     @Transactional
     public CalendarEventResponse createEvent(CalendarEventRequest request) {
         AcademicPeriod period = requireEditablePeriod(request.getAcademicPeriodId());
-        validateDateAndType(period, request.getEventDate(), request.getEventType(), request.getTeachingPeriods());
+        validateDateAndType(
+                period,
+                request.getEventDate(),
+                request.getEventType(),
+                request.getTeachingPeriods(),
+                request.getReferenceWeekday(),
+                request.getReplacesDate()
+        );
 
         Classroom classroom = null;
         String resolvedSchoolCode = normalizeCode(request.getSchoolCode());
@@ -133,6 +140,17 @@ public class SchoolCalendarService {
                     "An active " + request.getEventType() + " event already exists for this scope on " + request.getEventDate());
         }
 
+        String replacesKey = SchoolCalendarEvent.buildActiveReplacesKey(
+                period.getId(),
+                classroom != null ? classroom.getId() : null,
+                resolvedSchoolCode,
+                request.getReplacesDate()
+        );
+        if (replacesKey != null && calendarEventRepository.existsByActiveReplacesKey(replacesKey)) {
+            throw new DuplicateResourceException(
+                    "An active make-up event replacing " + request.getReplacesDate() + " already exists for this scope");
+        }
+
         SchoolCalendarEvent event = buildEvent(
                 period,
                 classroom,
@@ -142,7 +160,10 @@ public class SchoolCalendarService {
                 request.getTitle().trim(),
                 trimOrNull(request.getDescription()),
                 request.getTeachingPeriods(),
-                scopeKey
+                request.getReferenceWeekday(),
+                request.getReplacesDate(),
+                scopeKey,
+                replacesKey
         );
         return toResponse(calendarEventRepository.save(event));
     }
@@ -158,7 +179,14 @@ public class SchoolCalendarService {
             throw new BusinessRuleException(
                     "Batch make-up scheduling only supports MAKE_UP_SATURDAY or INSTRUCTIONAL_DAY event types");
         }
-        validateDateAndType(period, request.getEventDate(), eventType, request.getTeachingPeriods());
+        validateDateAndType(
+                period,
+                request.getEventDate(),
+                eventType,
+                request.getTeachingPeriods(),
+                request.getReferenceWeekday(),
+                request.getReplacesDate()
+        );
 
         List<SchoolCalendarEvent> periodEvents = calendarEventRepository.findAllByOrderByEventDateAscIdAsc().stream()
                 .filter(SchoolCalendarEvent::isActive)
@@ -201,6 +229,16 @@ public class SchoolCalendarService {
                 continue;
             }
 
+            String replacesKey = SchoolCalendarEvent.buildActiveReplacesKey(
+                    period.getId(), classroom.getId(), resolvedSchool, request.getReplacesDate());
+            if (replacesKey != null && calendarEventRepository.existsByActiveReplacesKey(replacesKey)) {
+                conflicts.add(new BatchMakeUpPreviewResponse.ConflictItem(
+                        classroomId,
+                        label,
+                        "Already has an active make-up event replacing " + request.getReplacesDate()));
+                continue;
+            }
+
             SchoolCalendarEvent blockingNonInstructional = periodEvents.stream()
                     .filter(e -> e.getClassroom() == null)
                     .filter(e -> e.getEventType() == SchoolCalendarEventType.HOLIDAY
@@ -236,6 +274,8 @@ public class SchoolCalendarService {
                 eventType,
                 request.getTitle().trim(),
                 request.getTeachingPeriods(),
+                request.getReferenceWeekday(),
+                request.getReplacesDate(),
                 false,
                 false,
                 canApply,
@@ -275,6 +315,8 @@ public class SchoolCalendarService {
                     .orElseThrow(() -> new ResourceNotFoundException("Classroom not found with id: " + target.classroomId()));
             String scopeKey = SchoolCalendarEvent.buildActiveScopeKey(
                     period.getId(), classroom.getId(), target.schoolCode(), request.getEventDate(), eventType);
+            String replacesKey = SchoolCalendarEvent.buildActiveReplacesKey(
+                    period.getId(), classroom.getId(), target.schoolCode(), request.getReplacesDate());
             SchoolCalendarEvent event = buildEvent(
                     period,
                     classroom,
@@ -284,7 +326,10 @@ public class SchoolCalendarService {
                     title,
                     description,
                     request.getTeachingPeriods(),
-                    scopeKey
+                    request.getReferenceWeekday(),
+                    request.getReplacesDate(),
+                    scopeKey,
+                    replacesKey
             );
             created.add(toResponse(calendarEventRepository.save(event)));
         }
@@ -311,6 +356,7 @@ public class SchoolCalendarService {
         }
         event.setActive(false);
         event.setActiveScopeKey(null);
+        event.setActiveReplacesKey(null);
         event.setUpdatedAt(Instant.now());
         return toResponse(calendarEventRepository.save(event));
     }
@@ -328,7 +374,9 @@ public class SchoolCalendarService {
             AcademicPeriod period,
             LocalDate eventDate,
             SchoolCalendarEventType eventType,
-            Integer teachingPeriods
+            Integer teachingPeriods,
+            DayOfWeek referenceWeekday,
+            LocalDate replacesDate
     ) {
         if (eventDate.isBefore(period.getStartDate()) || eventDate.isAfter(period.getEndDate())) {
             throw new BusinessRuleException(
@@ -350,6 +398,19 @@ public class SchoolCalendarService {
         } else if (eventType == SchoolCalendarEventType.HOLIDAY || eventType == SchoolCalendarEventType.RECESS) {
             if (teachingPeriods != null && teachingPeriods > 0) {
                 throw new BusinessRuleException(eventType + " events must have 0 teaching periods");
+            }
+            if (referenceWeekday != null || replacesDate != null) {
+                throw new BusinessRuleException(eventType + " events cannot specify referenceWeekday or replacesDate");
+            }
+        }
+        if (replacesDate != null) {
+            if (replacesDate.equals(eventDate)) {
+                throw new BusinessRuleException("replacesDate must be different from eventDate");
+            }
+            if (replacesDate.isBefore(period.getStartDate()) || replacesDate.isAfter(period.getEndDate())) {
+                throw new BusinessRuleException(
+                        "replacesDate " + replacesDate + " must be within academic period range ["
+                                + period.getStartDate() + " to " + period.getEndDate() + "]");
             }
         }
     }
@@ -385,7 +446,10 @@ public class SchoolCalendarService {
             String title,
             String description,
             Integer teachingPeriods,
-            String scopeKey
+            DayOfWeek referenceWeekday,
+            LocalDate replacesDate,
+            String scopeKey,
+            String replacesKey
     ) {
         Instant now = Instant.now();
         SchoolCalendarEvent event = new SchoolCalendarEvent();
@@ -397,8 +461,11 @@ public class SchoolCalendarService {
         event.setTitle(title);
         event.setDescription(description);
         event.setTeachingPeriods(teachingPeriods);
+        event.setReferenceWeekday(referenceWeekday);
+        event.setReplacesDate(replacesDate);
         event.setActive(true);
         event.setActiveScopeKey(scopeKey);
+        event.setActiveReplacesKey(replacesKey);
         event.setCreatedAt(now);
         event.setUpdatedAt(now);
         return event;
@@ -420,6 +487,8 @@ public class SchoolCalendarService {
                 event.getTitle(),
                 event.getDescription(),
                 event.getTeachingPeriods(),
+                event.getReferenceWeekday(),
+                event.getReplacesDate(),
                 event.isActive(),
                 false,
                 false,

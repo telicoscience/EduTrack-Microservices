@@ -10,5 +10,7 @@ public interface SchoolCalendarEventRepository extends JpaRepository<SchoolCalen
 
     boolean existsByActiveScopeKey(String activeScopeKey);
 
+    boolean existsByActiveReplacesKey(String activeReplacesKey);
+
     List<SchoolCalendarEvent> findAllByOrderByEventDateAscIdAsc();
 }
