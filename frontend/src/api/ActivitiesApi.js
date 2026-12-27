@@ -18,3 +18,7 @@ export const getActivitiesFiltered = (filters = {}, signal) =>
   request(`${path}${buildQuery(filters)}`, { signal });
 export const getActivityById = (id, signal) => request(`${path}/${id}`, { signal });
 export const createActivity = (data) => request(path, { method: "POST", data });
+export const updateActivity = (id, data) => request(`${path}/${id}`, { method: "PUT", data });
+export const updateActivityStatus = (id, status) =>
+  request(`${path}/${id}/status`, { method: "PATCH", data: { status } });
+export const cancelActivity = (id) => request(`${path}/${id}`, { method: "DELETE" });
