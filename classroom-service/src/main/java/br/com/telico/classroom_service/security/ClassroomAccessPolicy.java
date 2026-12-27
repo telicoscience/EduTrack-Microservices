@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.telico.classroom_service.client.StudentServiceClient;
 import br.com.telico.classroom_service.dto.TeachingAssignmentResponse;
 import br.com.telico.classroom_service.model.Teacher;
+import br.com.telico.classroom_service.model.TeachingAssignment;
 import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
 import br.com.telico.classroom_service.repository.TeacherRepository;
 import br.com.telico.classroom_service.service.TeachingAssignmentService;
@@ -85,6 +86,25 @@ public class ClassroomAccessPolicy {
 
     public Set<Long> getAllowedGuardianStudentIds(AuthenticatedUser user) {
         return studentServiceClient.getCurrentGuardianActiveStudentIds();
+    }
+
+    public void assertCanAccessTeachingAssignment(TeachingAssignment assignment, AuthenticatedUser user) {
+        if (user == null) {
+            throw new AccessDeniedException("Authentication required");
+        }
+        if (user.isManager()) {
+            return;
+        }
+        if (user.isTeacher()) {
+            Teacher teacher = resolveActiveTeacher(user);
+            if (!assignment.getTeacher().getId().equals(teacher.getId())) {
+                throw new AccessDeniedException(
+                        "Teachers can only access attendance and journals for their own active teaching assignments"
+                );
+            }
+            return;
+        }
+        throw new AccessDeniedException("Only managers and the assigned teacher can access this class record");
     }
 
     private Teacher resolveActiveTeacher(AuthenticatedUser user) {

@@ -708,3 +708,19 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - `api-gateway`: **4/4 aprovados** (incluindo `/api/calendar-events`).
   - `frontend`: ESLint limpo, **26/26 testes unitários**, build Vite limpo e **4/4 testes Playwright E2E em Chromium real** (`sprint15`–`sprint18`, 0 `pageerror`, 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`).
 - **Conhecimentos para entrevistas técnicas**: dry-run/preview APIs para operações em lote seguras, atomicidade transacional contra gravações parciais, herança hierárquica (escola -> turma) em consultas REST e cancelamento lógico com chave única parcial lógica.
+
+---
+
+## 2026-12-27 — Sprint 19: Chamada Diária e Grade de Frequência por Período (Issue #16)
+
+- **Problema resolvido**: Implementar controle de frequência diária (`F01`) e grade de frequência do período letivo (`F02`) integrados ao Teacher Workspace (`/workspace`), com isolamento por atribuição docente, bloqueio em feriados/períodos fechados, cálculo determinístico no servidor por aulas ministradas (`TEACHING_PERIODS`) e resumo autorizado para estudantes e responsáveis.
+- **Decisões arquiteturais**:
+  - **Co-localização no `classroom-service`**: `AttendanceSession` e `AttendanceRecord` ficam em `classroom_db` junto de `TeachingAssignment`, `Enrollment` e `SchoolCalendarEvent`, validando matrículas ativas e feriados localmente em uma única transação sem acoplamento síncrono extra.
+  - **Regra configurável no servidor**: percentual mínimo (`edutrack.attendance.minimum-percentage`, padrão `75.00%`), unidade do denominador (`TEACHING_PERIODS`) e fórmula explícita são retornados na API — nunca hard-coded na interface.
+  - **Isolamento estrito por data**: `PUT /attendance/assignments/{id}/daily` e `POST .../daily/bulk` atualizam somente o dia alvo, preservando as demais datas intactas.
+  - **Segurança granular (`ClassroomAccessPolicy.assertCanAccessTeachingAssignment`)**: apenas `MANAGER` e o `TEACHER` titular da atribuição acessam/editam a chamada; `GET /attendance/students/{id}/summary` aplica isolamento de estudante e responsável ativo (`403` fora do escopo).
+- **Testes executados**:
+  - `classroom-service`: **66/66 aprovados** (+3 novos testes em `AttendanceServiceTest` e `AttendanceIntegrationTest`).
+  - `api-gateway`: **4/4 aprovados** (incluindo `/api/attendance/**`).
+  - `frontend`: ESLint limpo, **27/27 unitários**, build Vite limpo e Playwright E2E `sprint19-attendance.e2e.js` aprovado em Chromium real com 0 `pageerror` e 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`.
+- **Conhecimentos para entrevistas técnicas**: modelagem mestre-detalhe com upsert idempotente evitando violações de unique constraint no flush do Hibernate, cálculo de frequência baseado em períodos letivos vs dias, e tabelas 2D acessíveis com coluna sticky contida sem overflow de página.
