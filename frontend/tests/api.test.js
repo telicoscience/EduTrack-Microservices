@@ -9,6 +9,7 @@ import { login, logout } from "../src/api/AuthApi.js";
 import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatchMakeUp } from "../src/api/CalendarApi.js";
 import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
 import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
+import { applyTeachingPlan, archiveTeachingPlan, createTeachingPlan, listTeachingPlans, previewApplyTeachingPlan, searchBnccSkills } from "../src/api/TeachingPlanApi.js";
 import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
@@ -250,4 +251,27 @@ test("lesson journal and assessment lifecycle APIs target CRUD, copy preview/app
   await cancelActivity(701);
   assert.equal(fetch.mock.calls[8].arguments[0], "http://localhost:8083/activities/701");
   assert.equal(fetch.mock.calls[8].arguments[1].method, "DELETE");
+});
+
+test("teaching plan and BNCC APIs support search, CRUD and draft-only plan application", async t => {
+  const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
+  await searchBnccSkills({ query: "EF08MA07" });
+  assert.equal(fetch.mock.calls[0].arguments[0], "http://localhost:8082/bncc-skills?query=EF08MA07");
+
+  await listTeachingPlans({ subjectId: 21 });
+  assert.equal(fetch.mock.calls[1].arguments[0], "http://localhost:8082/teaching-plans?subjectId=21");
+
+  await createTeachingPlan({ subjectId: 21, title: "Plan", gradeLevel: "8th Grade", contentOutline: "Outline" });
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8082/teaching-plans");
+  assert.equal(fetch.mock.calls[2].arguments[1].method, "POST");
+
+  await previewApplyTeachingPlan(5, { targets: [{ teachingAssignmentId: 101, lessonDate: "2026-04-15" }] });
+  assert.equal(fetch.mock.calls[3].arguments[0], "http://localhost:8082/teaching-plans/5/apply/preview");
+
+  await applyTeachingPlan(5, { targets: [{ teachingAssignmentId: 101, lessonDate: "2026-04-15" }] });
+  assert.equal(fetch.mock.calls[4].arguments[0], "http://localhost:8082/teaching-plans/5/apply");
+
+  await archiveTeachingPlan(5);
+  assert.equal(fetch.mock.calls[5].arguments[0], "http://localhost:8082/teaching-plans/5");
+  assert.equal(fetch.mock.calls[5].arguments[1].method, "DELETE");
 });
