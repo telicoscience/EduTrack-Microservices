@@ -64,7 +64,8 @@ public class GatewayRoutesConfig {
                         "/api/teaching-assignments", "/api/teaching-assignments/**",
                         "/api/enrollments", "/api/enrollments/**",
                         "/api/calendar-events", "/api/calendar-events/**",
-                        "/api/attendance", "/api/attendance/**"
+                        "/api/attendance", "/api/attendance/**",
+                        "/api/lesson-journals", "/api/lesson-journals/**"
                 )
         );
 

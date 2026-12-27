@@ -724,3 +724,18 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - `api-gateway`: **4/4 aprovados** (incluindo `/api/attendance/**`).
   - `frontend`: ESLint limpo, **27/27 unitários**, build Vite limpo e Playwright E2E `sprint19-attendance.e2e.js` aprovado em Chromium real com 0 `pageerror` e 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`.
 - **Conhecimentos para entrevistas técnicas**: modelagem mestre-detalhe com upsert idempotente evitando violações de unique constraint no flush do Hibernate, cálculo de frequência baseado em períodos letivos vs dias, e tabelas 2D acessíveis com coluna sticky contida sem overflow de página.
+
+---
+
+## 2026-12-27 — Sprint 20: Diário de Aulas, Cópia Revisada (`F04`) e Agendamento de Avaliações (`CW04`) (Issue #17)
+
+- **Problema resolvido**: Completar o fluxo diário docente no Teacher Workspace com registro/edição de diário de aulas (`DRAFT`/`RECORDED`), cópia revisada de conteúdos para turmas e datas escolhidas com pré-visualização de conflitos (`F04`) e agendamento completo de avaliações (`DRAFT` → `PUBLISHED` → `CLOSED` / cancelamento lógico com confirmação) integrado ao calendário escolar (`CW04`/`R06`).
+- **Decisões arquiteturais**:
+  - **Cópia segura como `DRAFT` por padrão**: `POST /lesson-journals/{sourceId}/copy/preview` e `/copy` gravam cópias como `DRAFT` (com rastreabilidade `copiedFromEntryId`) para garantir que copiar um plano nunca registre silenciosamente uma aula não ministrada.
+  - **Autorização em cada destino**: a cópia verifica `ClassroomAccessPolicy.assertCanAccessTeachingAssignment` tanto na origem quanto em cada turma de destino (`403` se um docente tentar copiar para turma de outro professor).
+  - **Integração entre microsserviços sem acoplamento de banco**: o diário de aulas permanece no `classroom-service` (`classroom_db`), enquanto o agendamento de avaliações no Teacher Workspace consome diretamente `POST/PUT/PATCH/DELETE /activities` do `activity-service` (`:8083`) e exibe alertas do calendário escolar (`classroom-service`) para a data de entrega selecionada.
+- **Testes executados**:
+  - `classroom-service`: **69/69 aprovados** (+3 novos testes em `LessonJournalServiceTest` e `LessonJournalIntegrationTest`).
+  - `api-gateway`: **4/4 aprovados** (`Map.ofEntries` cobrindo 11 rotas incluindo `/api/lesson-journals/**`).
+  - `frontend`: ESLint limpo, **28/28 unitários**, build Vite limpo e Playwright E2E (`sprint19-attendance.e2e.js` + `sprint20-journal-scheduling.e2e.js`) em Chromium real com 0 `pageerror` e 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`.
+- **Conhecimentos para entrevistas técnicas**: rastreabilidade de cópia (`copiedFromEntryId`), dry-run de operações em lote com verificação de ownership por item, orquestração client-side entre domínios independentes (`classroom-service` + `activity-service`) e separação estrita entre rascunho de planejamento e aula efetivamente ministrada.

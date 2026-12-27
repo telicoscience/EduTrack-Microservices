@@ -10,11 +10,13 @@ import {
 } from "../api/AcademicApi";
 import { getClassrooms } from "../api/ClassroomsApi";
 import { getStudents } from "../api/StudentsApi";
-import { createActivity, getActivitiesFiltered } from "../api/ActivitiesApi";
+import { getActivitiesFiltered } from "../api/ActivitiesApi";
 import { getGradesFiltered } from "../api/GradesApi";
 import { getAnalyticsOverview } from "../api/AnalyticsApi";
 import ClassGradeGrid from "../components/ClassGradeGrid";
 import ClassAttendancePanel from "../components/ClassAttendancePanel";
+import ClassLessonJournalPanel from "../components/ClassLessonJournalPanel";
+import ClassAssessmentScheduler from "../components/ClassAssessmentScheduler";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
@@ -48,24 +50,8 @@ export default function TeacherWorkspacePage() {
     createInitialWorkspaceState(routeAssignmentId, initialModule)
   );
 
-  // Local activity creation draft (guarded by state.isDirty before class switches)
-  const [activityTitle, setActivityTitle] = useState("");
-  const [activityType, setActivityType] = useState("EXAM");
-  const [activityMaxScore, setActivityMaxScore] = useState("10");
-  const [activityDueDate, setActivityDueDate] = useState("");
-  const [activitySaving, setActivitySaving] = useState(false);
-  const [activityFeedback, setActivityFeedback] = useState({ message: "", error: "" });
-
   const switcherRef = useRef(null);
   const stayButtonRef = useRef(null);
-
-  const resetLocalDrafts = () => {
-    setActivityTitle("");
-    setActivityType("EXAM");
-    setActivityMaxScore("10");
-    setActivityDueDate("");
-    setActivityFeedback({ message: "", error: "" });
-  };
 
   const handleGridDirtyChange = useCallback((dirty) => {
     dispatch({ type: "SET_DIRTY", dirty });
@@ -240,7 +226,6 @@ export default function TeacherWorkspacePage() {
     const nextId = Number(nextIdValue);
     if (!nextId || nextId === state.activeAssignmentId) return;
     if (!state.isDirty) {
-      resetLocalDrafts();
       navigate(`/workspace/${nextId}?module=${state.activeModule}`, { replace: true });
     }
     dispatch({ type: "REQUEST_SWITCH_CLASS", assignmentId: nextId });
@@ -253,7 +238,6 @@ export default function TeacherWorkspacePage() {
     } catch {
       // ignore storage errors
     }
-    resetLocalDrafts();
     dispatch({ type: "CONFIRM_DISCARD_AND_SWITCH" });
     if (nextId) {
       navigate(`/workspace/${nextId}?module=${state.activeModule}`, { replace: true });
@@ -278,38 +262,6 @@ export default function TeacherWorkspacePage() {
     const nextModule = WORKSPACE_MODULES[nextIndex].id;
     handleSelectModule(nextModule);
     document.getElementById(`workspace-tab-${nextModule}`)?.focus();
-  }
-
-  async function handleCreateActivity(event) {
-    event.preventDefault();
-    if (!activeAssignment || !activityTitle.trim() || !activityDueDate) {
-      setActivityFeedback({ message: "", error: "Enter an activity title and due date." });
-      return;
-    }
-    setActivitySaving(true);
-    setActivityFeedback({ message: "", error: "" });
-    try {
-      await createActivity({
-        title: activityTitle.trim(),
-        type: activityType,
-        status: "PUBLISHED",
-        classroomId: activeAssignment.classroomId,
-        subjectId: activeAssignment.subjectId,
-        academicPeriodId: activeAssignment.academicPeriodId,
-        teachingAssignmentId: activeAssignment.id,
-        maxScore: Number(activityMaxScore || 10),
-        weight: 1,
-        dueDate: activityDueDate,
-      });
-      resetLocalDrafts();
-      dispatch({ type: "SET_DIRTY", dirty: false });
-      dispatch({ type: "START_REFRESH" });
-      setActivityFeedback({ message: "Activity scheduled for this class.", error: "" });
-    } catch (err) {
-      setActivityFeedback({ message: "", error: err.message || "Could not create activity." });
-    } finally {
-      setActivitySaving(false);
-    }
   }
 
   const gradebookDrilldownUrl = activeAssignment
@@ -503,6 +455,17 @@ export default function TeacherWorkspacePage() {
                 />
               )}
 
+              {state.activeModule === "journal" && (
+                <ClassLessonJournalPanel
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  assignments={assignments}
+                  lookups={lookups}
+                  activeContext={activeContext}
+                  onDirtyChange={handleGridDirtyChange}
+                />
+              )}
+
               {state.activeModule === "roster" && (
                 <>
                   <h2>Active Roster ({state.roster?.length ?? 0})</h2>
@@ -539,101 +502,14 @@ export default function TeacherWorkspacePage() {
               )}
 
               {state.activeModule === "activities" && (
-                <>
-                  <h2>Class Activities ({state.activities?.length ?? 0})</h2>
-                  <form className="card" style={{ marginBottom: 20 }} onSubmit={handleCreateActivity}>
-                    <h3>Schedule Activity in {activeContext.subjectLabel}</h3>
-                    <div className="form-grid">
-                      <label>
-                        Title *
-                        <input
-                          name="activityTitle"
-                          value={activityTitle}
-                          onChange={(e) => {
-                            setActivityTitle(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                          placeholder="e.g. Midterm Exam"
-                        />
-                      </label>
-                      <label>
-                        Type
-                        <select
-                          value={activityType}
-                          onChange={(e) => {
-                            setActivityType(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        >
-                          <option value="EXAM">EXAM</option>
-                          <option value="ASSIGNMENT">ASSIGNMENT</option>
-                          <option value="PROJECT">PROJECT</option>
-                          <option value="QUIZ">QUIZ</option>
-                          <option value="PARTICIPATION">PARTICIPATION</option>
-                          <option value="RECOVERY">RECOVERY</option>
-                        </select>
-                      </label>
-                      <label>
-                        Max score
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0.01"
-                          value={activityMaxScore}
-                          onChange={(e) => {
-                            setActivityMaxScore(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        />
-                      </label>
-                      <label>
-                        Due date *
-                        <input
-                          type="date"
-                          value={activityDueDate}
-                          onChange={(e) => {
-                            setActivityDueDate(e.target.value);
-                            dispatch({ type: "SET_DIRTY", dirty: true });
-                          }}
-                        />
-                      </label>
-                    </div>
-                    {activityFeedback.error && <p className="error" role="alert">{activityFeedback.error}</p>}
-                    {activityFeedback.message && <p className="success" role="status">{activityFeedback.message}</p>}
-                    <button type="submit" className="button" disabled={activitySaving}>
-                      {activitySaving ? "Scheduling…" : "Schedule Activity"}
-                    </button>
-                  </form>
-
-                  {(state.activities || []).length === 0 ? (
-                    <p>No activities scheduled yet for this class assignment.</p>
-                  ) : (
-                    <div className="table-container">
-                      <table className="students-table">
-                        <thead>
-                          <tr>
-                            <th>Title</th>
-                            <th>Type</th>
-                            <th>Max Score</th>
-                            <th>Due Date</th>
-                            <th>Status</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {(state.activities || []).map((act) => (
-                            <tr key={act.id}>
-                              <td>{act.title}</td>
-                              <td>{act.type}</td>
-                              <td>{formatScore(act.maxScore)}</td>
-                              <td>{act.dueDate}</td>
-                              <td><span className="badge">{act.status}</span></td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
+                <ClassAssessmentScheduler
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  activeContext={activeContext}
+                  activities={state.activities}
+                  onDirtyChange={handleGridDirtyChange}
+                  onChanged={() => dispatch({ type: "START_REFRESH" })}
+                />
               )}
 
               {state.activeModule === "analytics" && (

@@ -2,6 +2,7 @@ export const WORKSPACE_MODULES = [
   { id: "grades", label: "Grades" },
   { id: "roster", label: "Roster" },
   { id: "attendance", label: "Attendance" },
+  { id: "journal", label: "Lesson Journal" },
   { id: "activities", label: "Activities" },
   { id: "analytics", label: "Analytics" },
 ];

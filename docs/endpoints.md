@@ -382,7 +382,7 @@ Centralized Spring Cloud Gateway Server WebMVC entry point forwarding `/api/*` (
 - `GET /actuator/health` (public — container health probe)
 - `/api/auth/**` → `identity-service` (`:8085`)
 - `/api/students/**`, `/api/guardians/**`, `/api/guardian-relationships/**` → `student-service` (`:8081`)
-- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**` → `classroom-service` (`:8082`)
+- `/api/classrooms/**`, `/api/subjects/**`, `/api/academic-periods/**`, `/api/teachers/**`, `/api/teaching-assignments/**`, `/api/enrollments/**`, `/api/calendar-events/**`, `/api/attendance/**`, `/api/lesson-journals/**` → `classroom-service` (`:8082`)
 - `/api/activities/**` → `activity-service` (`:8083`)
 - `/api/grades/**`, `/api/grading-policies/**`, `/api/report-cards/**`, `/api/analytics/**` → `grade-service` (`:8084`)
 - `/api/notifications/**` → `notification-service` (`:8086`)
@@ -428,3 +428,14 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 - `GET /attendance/assignments/{assignmentId}/daily?date=YYYY-MM-DD` — `MANAGER` or assigned active `TEACHER`.
 - `GET /attendance/assignments/{assignmentId}/grid` — `MANAGER` or assigned active `TEACHER`. Returns term matrix (students × dates), configurable `minimumAttendancePercentage` (default `75.00%`), `denominatorUnit: "TEACHING_PERIODS"`, and per-student threshold flags.
 - `GET /attendance/students/{studentId}/summary` (`?academicPeriodId=`) — Authenticated with server-side Student/Guardian ownership and active-link checks (`403` otherwise).
+
+---
+
+## 10) Lesson Journals & Reviewed Multi-Class Copy (`classroom-service` `:8082` / `api-gateway` `:8080/api/lesson-journals`) — Implemented (Sprint 20)
+
+- `GET /lesson-journals/assignments/{assignmentId}` (`?includeCancelled=false`) — `MANAGER` or assigned active `TEACHER`.
+- `POST /lesson-journals/assignments/{assignmentId}` — `MANAGER` or assigned active `TEACHER`. Creates a `DRAFT` or `RECORDED` lesson entry with period range, holiday and active-date uniqueness validation.
+- `PUT /lesson-journals/{id}` — `MANAGER` or assigned active `TEACHER`. Updates content/metadata or promotes `DRAFT -> RECORDED`.
+- `DELETE /lesson-journals/{id}` — `MANAGER` or assigned active `TEACHER`. Soft-cancels (`CANCELLED`) while preserving history.
+- `POST /lesson-journals/{sourceId}/copy/preview` — `MANAGER` or assigned active `TEACHER`. Read-only dry run validating destination ownership, period dates, holidays and duplicates (defaults `targetStatus` to `DRAFT`).
+- `POST /lesson-journals/{sourceId}/copy` — `MANAGER` or assigned active `TEACHER`. Atomically copies reviewed lesson content into only chosen eligible destinations (`copiedFromEntryId` provenance preserved).
