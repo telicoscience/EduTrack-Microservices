@@ -739,3 +739,13 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - `api-gateway`: **4/4 aprovados** (`Map.ofEntries` cobrindo 11 rotas incluindo `/api/lesson-journals/**`).
   - `frontend`: ESLint limpo, **28/28 unitários**, build Vite limpo e Playwright E2E (`sprint19-attendance.e2e.js` + `sprint20-journal-scheduling.e2e.js`) em Chromium real com 0 `pageerror` e 0 overflow em `320px`, `360px`, `1015×954` e `1366×768`.
 - **Conhecimentos para entrevistas técnicas**: rastreabilidade de cópia (`copiedFromEntryId`), dry-run de operações em lote com verificação de ownership por item, orquestração client-side entre domínios independentes (`classroom-service` + `activity-service`) e separação estrita entre rascunho de planejamento e aula efetivamente ministrada.
+
+---
+
+## 2026-12-27 — Sprint 21: Planos de Ensino Reutilizáveis e Catálogo BNCC (Issue #18)
+
+- **Problema resolvido**: Disponibilizar busca estruturada de habilidades da BNCC (`/bncc-skills`) e planos de aula reutilizáveis (`/teaching-plans`, privados ou compartilhados com a escola) integrados ao Teacher Workspace, garantindo que aplicar um plano em turmas/datas crie **somente rascunhos (`DRAFT`)** no diário de aulas.
+- **Decisões arquiteturais**:
+  - **Catálogo BNCC idempotente (`BnccCatalogSeeder`)**: semeia 14 habilidades reais da BNCC no startup do `classroom-service` sem duplicar em reinícios e permite ampliação por `MANAGER`.
+  - **Invariante de domínio**: `POST /teaching-plans/{planId}/apply` gera exclusivamente entradas `DRAFT` (`createsDraftOnly: true`, `recordsTaughtLesson: false`) validando ownership em cada atribuição de destino (`403` para turma de outro docente).
+- **Testes executados**: `classroom-service` **70/70**, `api-gateway` **4/4**, `frontend` ESLint 0 erros + **29/29 unitários** + build Vite + Playwright E2E `sprint21-teaching-plans.e2e.js` em Chromium real (0 `pageerror`, 0 overflow).
