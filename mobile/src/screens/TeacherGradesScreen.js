@@ -46,7 +46,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       const studentMap = new Map(allStudents.map((s) => [s.id, s]));
       const roster = enrollments.map((e) => ({
         studentId: e.studentId,
-        name: studentMap.get(e.studentId)?.name || `Estudante #${e.studentId}`,
+        name: studentMap.get(e.studentId)?.name || `Student #${e.studentId}`,
       }));
       const activeActivities = contextActivities.filter((a) => a.status !== "CANCELLED");
 
@@ -59,22 +59,19 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
         return activeActivities[0] || null;
       });
     } catch (err) {
-      setError(err.message || "Não foi possível carregar estudantes e avaliações da turma.");
+      setError(err.message || "Could not load students and assessments.");
     } finally {
       setLoading(false);
     }
   }, [assignment]);
 
   useEffect(() => {
-    loadContext();
+    const task = setTimeout(loadContext, 0);
+    return () => clearTimeout(task);
   }, [loadContext]);
 
   const loadGradesForActivity = useCallback(async (activity) => {
-    if (!activity) {
-      setExistingGradesByStudent(new Map());
-      setInputs({});
-      return;
-    }
+    if (!activity) return;
     try {
       const grades = await getGrades({ activityId: activity.id });
       const byStudent = new Map(grades.map((g) => [g.studentId, g]));
@@ -87,14 +84,14 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       setFieldErrors({});
       setHasUnsaved(false);
     } catch (err) {
-      setError(err.message || "Não foi possível carregar notas desta avaliação.");
+      setError(err.message || "Could not load grades for this assessment.");
     }
   }, []);
 
   useEffect(() => {
-    if (selectedActivity) {
-      loadGradesForActivity(selectedActivity);
-    }
+    if (!selectedActivity) return;
+    const task = setTimeout(() => loadGradesForActivity(selectedActivity), 0);
+    return () => clearTimeout(task);
   }, [selectedActivity, loadGradesForActivity]);
 
   function handleChangeScore(studentId, text) {
@@ -132,11 +129,11 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
 
     if (Object.keys(validationErrors).length > 0) {
       setFieldErrors(validationErrors);
-      setError("Corrija os campos destacados antes de salvar.");
+      setError("Check the highlighted fields before saving.");
       return;
     }
     if (pendingSaves.length === 0) {
-      setSuccessMsg("Nenhuma alteração pendente para salvar.");
+      setSuccessMsg("No changes to save.");
       setHasUnsaved(false);
       return;
     }
@@ -150,7 +147,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
           await updateGrade(item.existing.id, {
             score: item.score,
             status: item.status,
-            reason: publish ? "Publicado via Boletim+ Mobile" : "Atualizado via Boletim+ Mobile",
+            reason: publish ? "Published via Boletim+ Mobile" : "Updated via Boletim+ Mobile",
             expectedVersion: item.existing.version,
           });
         } else {
@@ -159,16 +156,16 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
             activityId: selectedActivity.id,
             score: item.score,
             status: item.status,
-            reason: "Lançamento via Boletim+ Mobile",
+            reason: "Recorded via Boletim+ Mobile",
           });
         }
       }
       await loadGradesForActivity(selectedActivity);
-      setSuccessMsg(`${pendingSaves.length} registro(s) salvo(s) com sucesso.`);
+      setSuccessMsg(`${pendingSaves.length} records saved.`);
       setHasUnsaved(false);
     } catch (err) {
       setError(
-        `${err.message} Seus valores digitados permanecem na tela para que você possa tentar novamente.`
+        `${err.message} Your entries are still here. Try again.`
       );
     } finally {
       setSaving(false);
@@ -185,31 +182,31 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       <BoletimHeader role="TEACHER" onBack={onBack} onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
-          Lançar notas
+          Grades
         </Text>
         <Text style={styles.subtitle}>
-          Turma {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
+          Class {assignment.classroomName || `#${assignment.classroomId}`} •{" "}
           {assignment.subjectName || assignment.subjectCode} •{" "}
           {assignment.academicPeriodName || assignment.academicPeriodCode}
         </Text>
 
         <View style={styles.pillRow}>
-          <Pill label={`${gradedCount}/${students.length} notas`} />
-          <Pill label={hasUnsaved ? "Alterações não salvas" : "Sincronizado"} tone={hasUnsaved ? "warning" : "success"} />
+          <Pill label={`${gradedCount}/${students.length} grades`} />
+          <Pill label={hasUnsaved ? "Unsaved changes" : "Synced"} tone={hasUnsaved ? "warning" : "success"} />
         </View>
 
-        {loading ? <LoadingBlock message="Carregando diário da turma…" /> : null}
+        {loading ? <LoadingBlock message="Loading gradebook…" /> : null}
 
         {!loading && error ? (
-          <Banner title="Atenção ao salvar/carregar" message={error} tone="danger" role="alert" />
+          <Banner title="Gradebook error" message={error} tone="danger" role="alert" />
         ) : null}
 
-        {!loading && successMsg ? <Banner title="Salvo" message={successMsg} tone="success" /> : null}
+        {!loading && successMsg ? <Banner title="Saved" message={successMsg} tone="success" /> : null}
 
         {!loading && activities.length === 0 ? (
           <Banner
-            title="Nenhuma avaliação cadastrada"
-            message="Cadastre uma atividade para esta turma/disciplina no EduTrack Web ou via activity-service antes de lançar notas."
+            title="No assessments yet"
+            message="Create an activity in EduTrack Web before entering grades."
             tone="warning"
           />
         ) : null}
@@ -217,7 +214,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
         {!loading && activities.length > 0 ? (
           <>
             <View style={styles.card}>
-              <Text style={styles.sectionHeading}>Avaliação selecionada</Text>
+              <Text style={styles.sectionHeading}>Selected assessment</Text>
               <View style={styles.activityList}>
                 {activities.map((act) => {
                   const selected = selectedActivity?.id === act.id;
@@ -230,7 +227,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
                       accessibilityState={{ selected }}
                     >
                       <Text style={[styles.activityChipText, selected && styles.activityChipTextSelected]}>
-                        {act.title} (máx. {formatScore(act.maxScore, 1)})
+                        {act.title} (max. {formatScore(act.maxScore, 1)})
                       </Text>
                     </Pressable>
                   );
@@ -240,12 +237,12 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
 
             <View style={styles.card}>
               <View style={styles.tableHeader}>
-                <Text style={styles.tableHeaderText}>Estudante</Text>
-                <Text style={[styles.tableHeaderText, { color: COLORS.primary }]}>Nota</Text>
+                <Text style={styles.tableHeaderText}>Student</Text>
+                <Text style={[styles.tableHeaderText, { color: COLORS.primary }]}>Grade</Text>
               </View>
 
               {students.length === 0 ? (
-                <Text style={styles.emptyText}>Nenhum estudante matriculado nesta turma/período.</Text>
+                <Text style={styles.emptyText}>No students enrolled for this term.</Text>
               ) : (
                 students.map((stu, idx) => {
                   const errMsg = fieldErrors[stu.studentId];
@@ -255,7 +252,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
                       <View style={styles.studentInfo}>
                         <Text style={styles.studentName}>{stu.name}</Text>
                         <Text style={styles.studentStatus}>
-                          {existing ? `${existing.status}` : "Pendente (—)"}
+                          {existing ? `${existing.status}` : "Pending (—)"}
                         </Text>
                         {errMsg ? <Text style={styles.fieldError}>{errMsg}</Text> : null}
                       </View>
@@ -266,8 +263,8 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
                         placeholderTextColor={COLORS.textMuted}
                         keyboardType="decimal-pad"
                         style={[styles.scoreInput, errMsg && styles.scoreInputError]}
-                        accessibilityLabel={`Nota de ${stu.name}`}
-                        accessibilityHint={`Digite um valor entre 0 e ${selectedActivity?.maxScore ?? 10}, ou deixe vazio para pendente`}
+                        accessibilityLabel={`Grade for ${stu.name}`}
+                        accessibilityHint={`Enter a score between 0 and ${selectedActivity?.maxScore ?? 10}, or leave blank for pending`}
                       />
                     </View>
                   );
@@ -276,19 +273,19 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
             </View>
 
             <Banner
-              title={`Notas de 0,0 a ${formatScore(selectedActivity?.maxScore ?? 10, 1)}`}
-              message="Campos vazios permanecem pendentes (—) e NÃO são considerados zero."
+              title={`Grades from 0 to ${formatScore(selectedActivity?.maxScore ?? 10, 1)}`}
+              message="Blank fields stay pending (—). Enter 0 to record a zero."
               tone="info"
             />
 
             <View style={styles.actionStack}>
               <PrimaryButton
-                label={saving ? "Salvando…" : "Salvar notas (rascunho/atual)"}
+                label={saving ? "Saving…" : "Save grades"}
                 onPress={() => handleSaveAll(false)}
                 disabled={saving || students.length === 0}
               />
               <PrimaryButton
-                label={saving ? "Publicando…" : "Salvar e publicar no boletim"}
+                label={saving ? "Publishing…" : "Save and publish"}
                 onPress={() => handleSaveAll(true)}
                 disabled={saving || students.length === 0}
                 secondary
@@ -306,8 +303,8 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 560, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: SPACING.md },
   card: {
     backgroundColor: COLORS.cardBg,
@@ -317,7 +314,7 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
-  sectionHeading: { fontSize: 14, fontWeight: "700", color: COLORS.textMuted, marginBottom: 8 },
+  sectionHeading: { fontSize: 14, fontFamily: "DMSans_700Bold", color: COLORS.textMuted, marginBottom: 8 },
   activityList: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   activityChip: {
     minHeight: TOUCH_TARGET.minHeight,
@@ -332,8 +329,8 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primarySoftBg,
     borderColor: COLORS.primary,
   },
-  activityChipText: { fontSize: 13, fontWeight: "600", color: COLORS.textPrimary },
-  activityChipTextSelected: { color: COLORS.primarySoftText, fontWeight: "700" },
+  activityChipText: { fontSize: 13, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary },
+  activityChipTextSelected: { color: COLORS.primarySoftText, fontFamily: "DMSans_700Bold" },
   tableHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -341,7 +338,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.divider,
   },
-  tableHeaderText: { fontSize: 13, fontWeight: "700", color: COLORS.textMuted },
+  tableHeaderText: { fontSize: 13, fontFamily: "DMSans_700Bold", color: COLORS.textMuted },
   studentRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -350,9 +347,9 @@ const styles = StyleSheet.create({
   },
   rowBorder: { borderTopWidth: 1, borderTopColor: COLORS.divider },
   studentInfo: { flex: 1, paddingRight: 12 },
-  studentName: { fontSize: 15, fontWeight: "700", color: COLORS.textPrimary },
-  studentStatus: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  fieldError: { fontSize: 12, color: COLORS.dangerText, marginTop: 3, fontWeight: "600" },
+  studentName: { fontSize: 15, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary },
+  studentStatus: { fontFamily: "DMSans_400Regular", fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  fieldError: { fontSize: 12, color: COLORS.dangerText, marginTop: 3, fontFamily: "DMSans_700Bold" },
   scoreInput: {
     width: 82,
     minHeight: TOUCH_TARGET.minHeight,
@@ -361,11 +358,11 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
     textAlign: "center",
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
     color: COLORS.primary,
     backgroundColor: COLORS.inputBg,
   },
   scoreInputError: { borderColor: COLORS.dangerText },
-  emptyText: { fontSize: 14, color: COLORS.textMuted, paddingTop: 12 },
+  emptyText: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, paddingTop: 12 },
   actionStack: { gap: 10 },
 });

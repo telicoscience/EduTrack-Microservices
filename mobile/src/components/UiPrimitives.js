@@ -78,7 +78,7 @@ export function PrimaryButton({ label, onPress, disabled = false, secondary = fa
   );
 }
 
-export function LoadingBlock({ message = "Carregando dados acadêmicos…" }) {
+export function LoadingBlock({ message = "Loading school records…" }) {
   return (
     <View style={styles.centered} accessibilityLiveRegion="polite">
       <ActivityIndicator size="large" color={COLORS.primary} />
@@ -90,7 +90,7 @@ export function LoadingBlock({ message = "Carregando dados acadêmicos…" }) {
 export function FooterNote() {
   return (
     <Text style={styles.footer}>
-      Boletim+ • EduTrack Microservices • Dados sintéticos de desenvolvimento
+      Boletim+  ·  EduTrack  ·  Sample data only
     </Text>
   );
 }
@@ -103,11 +103,11 @@ const styles = StyleSheet.create({
   },
   bannerTitle: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
     marginBottom: 4,
   },
   bannerMessage: {
-    fontSize: 14,
+    fontFamily: "DMSans_400Regular", fontSize: 14,
     color: COLORS.textPrimary,
     lineHeight: 20,
   },
@@ -123,11 +123,11 @@ const styles = StyleSheet.create({
   },
   pillText: {
     fontSize: 13,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
   },
   button: {
     minHeight: TOUCH_TARGET.primaryButtonHeight,
-    borderRadius: RADII.md,
+    borderRadius: RADII.pill,
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: SPACING.md,
@@ -137,9 +137,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
   },
   secondaryButton: {
-    backgroundColor: COLORS.cardBg,
-    borderWidth: 1.5,
-    borderColor: COLORS.cardBorder,
+    backgroundColor: COLORS.primarySoftBg,
   },
   disabledButton: {
     opacity: 0.6,
@@ -148,8 +146,9 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   buttonText: {
+    textAlign: "center",
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
   },
   primaryButtonText: {
     color: "#FFFFFF",
@@ -165,12 +164,12 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     color: COLORS.textMuted,
-    fontSize: 14,
+    fontFamily: "DMSans_400Regular", fontSize: 14,
   },
   footer: {
     textAlign: "center",
     color: COLORS.textMuted,
-    fontSize: 12,
+    fontFamily: "DMSans_400Regular", fontSize: 12,
     marginTop: SPACING.lg,
     marginBottom: SPACING.md,
   },

@@ -9,7 +9,7 @@ export function formatScore(value, decimals = 1) {
   if (Number.isNaN(num)) {
     return "—";
   }
-  return num.toFixed(decimals).replace(".", ",");
+  return num.toFixed(decimals);
 }
 
 /**
@@ -30,19 +30,19 @@ export function parseGradeInput(raw, maxScore = 10) {
     return {
       valid: false,
       score: null,
-      error: "Informe um número válido com até 2 casas decimais (ex.: 7,5 ou 0).",
+      error: "Enter a number with up to two decimal places, such as 7.5 or 0.",
     };
   }
   const numeric = Number(normalized);
   if (numeric < 0) {
-    return { valid: false, score: null, error: "A nota não pode ser negativa." };
+    return { valid: false, score: null, error: "Grades cannot be negative." };
   }
   const limit = Number(maxScore ?? 10);
   if (numeric > limit) {
     return {
       valid: false,
       score: null,
-      error: `A nota não pode ultrapassar o valor máximo (${formatScore(limit)}).`,
+      error: `The maximum grade is (${formatScore(limit)}).`,
     };
   }
   return { valid: true, score: Number(numeric.toFixed(2)), error: null };
@@ -51,33 +51,33 @@ export function parseGradeInput(raw, maxScore = 10) {
 export function translateAcademicResult(result) {
   switch (result) {
     case "APPROVED":
-      return { label: "Aprovado", tone: "success" };
+      return { label: "Passed", tone: "success" };
     case "RECOVERY_REQUIRED":
-      return { label: "Recuperação necessária", tone: "warning" };
+      return { label: "Recovery required", tone: "warning" };
     case "FAILED":
-      return { label: "Reprovado", tone: "danger" };
+      return { label: "Failed", tone: "danger" };
     case "IN_PROGRESS":
     default:
-      return { label: "Em andamento", tone: "info" };
+      return { label: "In progress", tone: "info" };
   }
 }
 
 export function translatePublicationStatus(status) {
   return status === "FINAL"
-    ? { label: "Situação definitiva", shortLabel: "Final", tone: "success" }
-    : { label: "Resultado provisório", shortLabel: "Parcial", tone: "info" };
+    ? { label: "Final result", shortLabel: "Final", tone: "success" }
+    : { label: "Provisional result", shortLabel: "Provisional", tone: "info" };
 }
 
 export function translateRole(role) {
   switch (role) {
     case "TEACHER":
-      return "PROFESSOR";
+      return "TEACHER";
     case "STUDENT":
-      return "ESTUDANTE";
+      return "STUDENT";
     case "GUARDIAN":
-      return "RESPONSÁVEL";
+      return "GUARDIAN";
     case "MANAGER":
-      return "GESTOR";
+      return "MANAGER";
     default:
       return role || "";
   }
@@ -86,7 +86,7 @@ export function translateRole(role) {
 export function buildSubjectNameMap(subjects = []) {
   const map = new Map();
   for (const subject of subjects) {
-    map.set(subject.id, subject.name || subject.code || `Disciplina #${subject.id}`);
+    map.set(subject.id, subject.name || subject.code || `Subject #${subject.id}`);
   }
   return map;
 }
@@ -94,7 +94,7 @@ export function buildSubjectNameMap(subjects = []) {
 export function buildPeriodNameMap(periods = []) {
   const map = new Map();
   for (const period of periods) {
-    map.set(period.id, period.name || period.code || `Período #${period.id}`);
+    map.set(period.id, period.name || period.code || `Period #${period.id}`);
   }
   return map;
 }
@@ -179,7 +179,7 @@ export function summarizeClassPerformance(enrollments = [], studentsById = new M
 
     return {
       studentId: enr.studentId,
-      studentName: student?.name || `Estudante #${enr.studentId}`,
+      studentName: student?.name || `Student #${enr.studentId}`,
       registration: student?.registration || null,
       average,
       gradedCount: scored.length,

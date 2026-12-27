@@ -25,7 +25,7 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
         const student = studentMap.get(rel.studentId);
         return {
           studentId: rel.studentId,
-          studentName: student?.name || rel.studentName || `Estudante #${rel.studentId}`,
+          studentName: student?.name || rel.studentName || `Student #${rel.studentId}`,
           grade: student?.grade || "",
           classGroup: student?.classGroup || "",
           relationshipType: rel.relationshipType,
@@ -34,14 +34,15 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
       });
       setDependents(list);
     } catch (err) {
-      setError(err.message || "Não foi possível carregar seus dependentes vinculados.");
+      setError(err.message || "Could not load your linked students.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadDependents();
+    const task = setTimeout(loadDependents, 0);
+    return () => clearTimeout(task);
   }, [loadDependents]);
 
   return (
@@ -49,16 +50,16 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
       <BoletimHeader role="GUARDIAN" onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          Meus dependentes
+          My Students
         </Text>
         <Text style={styles.subtitle}>{user?.fullName || user?.email}</Text>
 
-        {loading ? <LoadingBlock message="Verificando vínculos ativos…" /> : null}
+        {loading ? <LoadingBlock message="Checking active links…" /> : null}
 
         {!loading && error ? (
           <View>
-            <Banner title="Acesso indisponível" message={error} tone="danger" role="alert" />
-            <PrimaryButton label="Tentar novamente" onPress={loadDependents} secondary />
+            <Banner title="Access unavailable" message={error} tone="danger" role="alert" />
+            <PrimaryButton label="Try again" onPress={loadDependents} secondary />
           </View>
         ) : null}
 
@@ -66,8 +67,8 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
           <>
             {dependents.length === 0 ? (
               <Banner
-                title="Nenhum dependente ativo vinculado"
-                message="Não há vínculos ativos de responsável para esta conta. Se um vínculo foi revogado ou ainda não cadastrado, procure a secretaria escolar."
+                title="No linked students"
+                message="Contact your school to check your account links."
                 tone="warning"
               />
             ) : (
@@ -79,14 +80,14 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
                     onPress={() => onSelectDependent(dep, dependents)}
                     style={({ pressed }) => [styles.card, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`Abrir boletim de ${dep.studentName}`}
+                    accessibilityLabel={`Open report card for ${dep.studentName}`}
                   >
                     <View style={styles.row}>
                       <Text style={styles.name}>{dep.studentName}</Text>
-                      <Text style={styles.openText}>Abrir</Text>
+                      <Text style={styles.openText}>Open</Text>
                     </View>
                     <Text style={styles.meta}>
-                      {classLabel ? `${classLabel} • ` : ""}Ver situação acadêmica
+                      {classLabel ? `${classLabel} • ` : ""}View report card
                     </Text>
                   </Pressable>
                 );
@@ -94,12 +95,12 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
             )}
 
             <Banner
-              title="Confira o nome do estudante"
-              message="Verifique sempre de quem são as notas antes de consultar. Ao trocar de dependente, os dados anteriores são limpos imediatamente."
+              title="Check the student’s name"
+              message="Switching students clears the previous report."
               tone="info"
             />
 
-            <PrimaryButton label="Atualizar lista" onPress={loadDependents} secondary />
+            <PrimaryButton label="Refresh list" onPress={loadDependents} secondary />
           </>
         ) : null}
 
@@ -112,8 +113,8 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 540, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.78 },
   row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 4 },
-  name: { fontSize: 17, fontWeight: "700", color: COLORS.textPrimary, flex: 1 },
-  openText: { fontSize: 14, fontWeight: "700", color: COLORS.primary },
-  meta: { fontSize: 13, color: COLORS.textMuted },
+  name: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary, flex: 1 },
+  openText: { fontSize: 14, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  meta: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted },
 });

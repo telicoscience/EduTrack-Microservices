@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "main": "index.js",
   "dependencies": {
+    "@expo-google-fonts/dm-sans": "^0.4.2",
+    "@expo-google-fonts/space-grotesk": "^0.4.1",
     "expo": "~58.1.5",
+    "expo-font": "~58.0.12",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -17,7 +20,12 @@
     "ios": "expo start --ios",
     "web": "expo start --web --port 8088",
     "export:web": "expo export --platform web",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "eslint": "^9.0.0",
+    "eslint-config-expo": "~58.0.4"
+  }
 }

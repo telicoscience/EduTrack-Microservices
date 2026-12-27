@@ -9,19 +9,19 @@ import { COLORS, RADII, SPACING, TOUCH_TARGET } from "../theme/tokens";
 const SYNTHETIC_PROFILES = [
   {
     role: "TEACHER",
-    title: "Professor — Prof. Helena Costa",
+    title: "Teacher",
     email: "teacher@edutrack.local",
     password: "Teacher123!",
   },
   {
     role: "STUDENT",
-    title: "Estudante — Lucas Almeida",
+    title: "Student",
     email: "student@edutrack.local",
     password: "Student123!",
   },
   {
     role: "GUARDIAN",
-    title: "Responsável — Maria Almeida",
+    title: "Guardian",
     email: "guardian@edutrack.local",
     password: "Guardian123!",
   },
@@ -39,7 +39,7 @@ export function LoginScreen() {
 
   async function handleSubmit() {
     if (!email.trim() || !password) {
-      setError("Informe e-mail e senha para autenticar.");
+      setError("Enter your email and password.");
       return;
     }
     setSubmitting(true);
@@ -47,7 +47,7 @@ export function LoginScreen() {
     try {
       await signIn(email, password);
     } catch (err) {
-      setError(err.message || "Falha ao autenticar.");
+      setError(err.message || "Sign-in failed.");
     } finally {
       setSubmitting(false);
     }
@@ -62,7 +62,7 @@ export function LoginScreen() {
   function handleSaveHost() {
     const saved = setApiHost(hostInput);
     setHostInput(saved);
-    setHostSavedNote(`Endereço atualizado para http://${saved}:8081..8085`);
+    setHostSavedNote(`API host updated to http://${saved}:8081..8085`);
   }
 
   return (
@@ -70,97 +70,92 @@ export function LoginScreen() {
       <BoletimHeader />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
-          Entrar no Boletim+
+          Sign In
         </Text>
         <Text style={styles.subtitle}>
-          Autentique-se com sua conta EduTrack ou preencha uma conta sintética de desenvolvimento.
+          Use your school email and password.
         </Text>
 
         <View style={styles.card}>
           <Text style={styles.label} nativeID="email-label">
-            E-mail
+            Email
           </Text>
           <TextInput
             value={email}
             onChangeText={setEmail}
-            placeholder="nome@edutrack.local"
+            placeholder="name@edutrack.local"
             placeholderTextColor={COLORS.textMuted}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="email-address"
             style={styles.input}
-            accessibilityLabel="E-mail"
+            accessibilityLabel="Email"
             accessibilityLabelledBy="email-label"
           />
 
           <Text style={[styles.label, { marginTop: SPACING.md }]} nativeID="password-label">
-            Senha
+            Password
           </Text>
           <TextInput
             value={password}
             onChangeText={setPassword}
-            placeholder="Digite sua senha"
+            placeholder="Enter your password"
             placeholderTextColor={COLORS.textMuted}
             secureTextEntry
             style={styles.input}
-            accessibilityLabel="Senha"
+            accessibilityLabel="Password"
             accessibilityLabelledBy="password-label"
             onSubmitEditing={handleSubmit}
           />
 
           {error ? (
             <View style={{ marginTop: SPACING.md }}>
-              <Banner title="Não foi possível entrar" message={error} tone="danger" role="alert" />
+              <Banner title="Unable to sign in" message={error} tone="danger" role="alert" />
             </View>
           ) : null}
 
           <View style={{ marginTop: SPACING.md }}>
             <PrimaryButton
-              label={submitting ? "Entrando…" : "Entrar"}
+              label={submitting ? "Signing in…" : "Sign in"}
               onPress={handleSubmit}
               disabled={submitting}
-              accessibilityHint="Envia suas credenciais para o Identity Service"
+              accessibilityHint="Sign in to your school account"
             />
           </View>
         </View>
 
-        <Banner
-          title="CONTAS SINTÉTICAS DE DESENVOLVIMENTO"
-          message="Diferente do protótipo estático do Figma, a autenticação valida a senha no Identity Service (JWT). Toque em um cartão abaixo apenas para preencher as credenciais sintéticas."
-          tone="info"
-        />
-
-        {SYNTHETIC_PROFILES.map((account) => (
-          <Pressable
-            key={account.role}
-            onPress={() => applySyntheticAccount(account)}
-            style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={`Preencher credenciais de ${account.title}`}
-            accessibilityHint="Preenche o formulário acima com a conta de demonstração"
-          >
-            <Text style={styles.profileTitle}>{account.title}</Text>
-            <Text style={styles.profileEmail}>{account.email}</Text>
-            <Text style={styles.profileAction}>Preencher credenciais ›</Text>
-          </Pressable>
-        ))}
+        <Text style={styles.profileTitle} accessibilityRole="header">Demo accounts</Text>
+        <Text style={styles.helperText}>Choose a role to fill the form with sample credentials.</Text>
+        <View style={styles.profiles}>
+          {SYNTHETIC_PROFILES.map(account => (
+            <Pressable
+              key={account.role}
+              onPress={() => applySyntheticAccount(account)}
+              style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`Fill credentials for ${account.title}`}
+            >
+              <Text style={styles.profileAction}>{account.title}</Text>
+            </Pressable>
+          ))}
+        </View>
 
         <Pressable
           onPress={() => setShowHostConfig((prev) => !prev)}
           style={styles.hostToggle}
           accessibilityRole="button"
-          accessibilityLabel="Configurar endereço da API para celular ou emulador"
+          accessibilityLabel="Set the API host for this device"
         >
           <Text style={styles.hostToggleText}>
-            {showHostConfig ? "Ocultar configuração da API ▲" : "Configurar endereço da API (Expo Go / Emulador) ▼"}
+            {showHostConfig ? "Hide API settings ▲" : "API settings ▼"}
           </Text>
         </Pressable>
 
         {showHostConfig ? (
           <View style={styles.card}>
-            <Text style={styles.label}>Host dos microsserviços</Text>
+            <Text style={styles.label}>API host</Text>
             <Text style={styles.helperText}>
-              Use localhost na Web/iOS, 10.0.2.2 no Android Emulator ou o IP da sua rede local no Expo Go.
+              Use localhost on web or iOS, 10.0.2.2 on Android Emulator or your local IP in Expo Go.
             </Text>
             <TextInput
               value={hostInput}
@@ -169,11 +164,11 @@ export function LoginScreen() {
               autoCapitalize="none"
               autoCorrect={false}
               style={styles.input}
-              accessibilityLabel="Host dos microsserviços"
+              accessibilityLabel="API host"
             />
             {hostSavedNote ? <Text style={styles.savedNote}>{hostSavedNote}</Text> : null}
             <View style={{ marginTop: SPACING.sm }}>
-              <PrimaryButton label="Aplicar host" onPress={handleSaveHost} secondary />
+              <PrimaryButton label="Apply host" onPress={handleSaveHost} secondary />
             </View>
           </View>
         ) : null}
@@ -197,12 +192,12 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 26,
-    fontWeight: "800",
+    fontFamily: "SpaceGrotesk_700Bold",
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
   subtitle: {
-    fontSize: 14,
+    fontFamily: "DMSans_400Regular", fontSize: 14,
     color: COLORS.textMuted,
     marginBottom: SPACING.md,
     lineHeight: 20,
@@ -217,12 +212,12 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 14,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
     color: COLORS.textPrimary,
     marginBottom: 6,
   },
   helperText: {
-    fontSize: 13,
+    fontFamily: "DMSans_400Regular", fontSize: 13,
     color: COLORS.textMuted,
     marginBottom: 8,
     lineHeight: 18,
@@ -234,39 +229,23 @@ const styles = StyleSheet.create({
     borderRadius: RADII.sm,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontFamily: "DMSans_400Regular", fontSize: 15,
     color: COLORS.textPrimary,
     backgroundColor: COLORS.inputBg,
   },
+  profiles: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginVertical: 10 },
   profileCard: {
-    backgroundColor: COLORS.cardBg,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    borderColor: COLORS.cardBorder,
-    padding: SPACING.md,
-    marginBottom: SPACING.sm + 2,
-    minHeight: 84,
+    backgroundColor: COLORS.primarySoftBg,
+    borderRadius: RADII.pill,
+    minHeight: TOUCH_TARGET.minHeight,
+    paddingHorizontal: 12,
+    alignItems: "center",
     justifyContent: "center",
+    flexGrow: 1,
   },
-  pressed: {
-    opacity: 0.78,
-  },
-  profileTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.textPrimary,
-  },
-  profileEmail: {
-    fontSize: 13,
-    color: COLORS.textMuted,
-    marginTop: 2,
-  },
-  profileAction: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.primary,
-    marginTop: 8,
-  },
+  profileTitle: { fontSize: 19, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  profileAction: { fontSize: 14, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  pressed: { opacity: 0.78 },
   hostToggle: {
     minHeight: TOUCH_TARGET.minHeight,
     justifyContent: "center",
@@ -276,12 +255,12 @@ const styles = StyleSheet.create({
   hostToggleText: {
     color: COLORS.primary,
     fontSize: 13,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
   },
   savedNote: {
     marginTop: 8,
     color: COLORS.successText,
     fontSize: 13,
-    fontWeight: "600",
+    fontFamily: "DMSans_700Bold",
   },
 });

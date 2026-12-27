@@ -1,24 +1,26 @@
-// Boletim+ design tokens aligned with screenshot/boletim-plus/ Figma prototypes
+// Boletim+ design tokens aligned with EduTrack Orbit
 // and WCAG 2.1 AA contrast (>= 4.5:1 normal text) & touch-target (>= 44pt) guidelines.
 
 export const COLORS = {
-  headerBg: "#162C3D",
+  mint: "#65E4BF",
+  amber: "#FFBE50",
+  headerBg: "#214CDB",
   headerText: "#FFFFFF",
-  headerMuted: "#B8C7D6",
-  headerAction: "#8DE5DE",
+  headerMuted: "#DFF1FF",
+  headerAction: "#CBF9EF",
 
-  canvasBg: "#F3F6FA",
+  canvasBg: "#F6F8FC",
   cardBg: "#FFFFFF",
-  cardBorder: "#DDE5EE",
-  divider: "#E8EEF5",
+  cardBorder: "#E3E8F2",
+  divider: "#E3E8F2",
 
-  textPrimary: "#13293D",
-  textMuted: "#4B5E71",
+  textPrimary: "#14234A",
+  textMuted: "#536488",
 
-  primary: "#006B68",
-  primaryDark: "#004F4D",
-  primarySoftBg: "#E6F5F4",
-  primarySoftText: "#005E5B",
+  primary: "#214CDB",
+  primaryDark: "#1536A4",
+  primarySoftBg: "#EDF2FF",
+  primarySoftText: "#1536A4",
 
   successBg: "#DCFCE7",
   successText: "#065F46",
@@ -47,7 +49,7 @@ export const TOUCH_TARGET = {
 };
 
 export const RADII = {
-  sm: 8,
-  md: 14,
+  sm: 12,
+  md: 20,
   pill: 999,
 };

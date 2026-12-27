@@ -40,14 +40,15 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
       setPeriodNames(buildPeriodNameMap(periods));
       setReportCard(card);
     } catch (err) {
-      setError(err.message || "Não foi possível carregar suas disciplinas.");
+      setError(err.message || "Could not load your subjects.");
     } finally {
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    const task = setTimeout(loadData, 0);
+    return () => clearTimeout(task);
   }, [loadData]);
 
   return (
@@ -55,28 +56,28 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
       <BoletimHeader role="STUDENT" onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.content}>
         <Text style={styles.title} accessibilityRole="header">
-          Minhas disciplinas
+          My Grades
         </Text>
         {student ? (
           <Text style={styles.subtitle}>
             {student.name}
             {student.grade ? ` • ${student.grade}` : ""}
-            {student.registration ? ` • Matrícula ${student.registration}` : ""}
+            {student.registration ? ` • Registration ${student.registration}` : ""}
           </Text>
         ) : null}
 
         <Banner
-          title="Acompanhamento de notas"
-          message="Apenas notas publicadas aparecem no boletim. Médias parciais permanecem provisórias até o fechamento de todas as avaliações."
+          title="Published results"
+          message="Averages are provisional until all assessments are finalized."
           tone="info"
         />
 
-        {loading ? <LoadingBlock message="Carregando seu boletim…" /> : null}
+        {loading ? <LoadingBlock message="Loading grades…" /> : null}
 
         {!loading && error ? (
           <View>
-            <Banner title="Erro ao carregar boletim" message={error} tone="danger" role="alert" />
-            <PrimaryButton label="Tentar novamente" onPress={loadData} secondary />
+            <Banner title="Could not load your report" message={error} tone="danger" role="alert" />
+            <PrimaryButton label="Try again" onPress={loadData} secondary />
           </View>
         ) : null}
 
@@ -84,14 +85,14 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
           <>
             {reportCard.subjects?.length === 0 ? (
               <Banner
-                title="Sem notas publicadas ainda"
-                message="Quando seus professores publicarem avaliações, suas disciplinas e médias aparecerão aqui."
+                title="No grades yet"
+                message="Subjects and averages will appear when grades are published."
                 tone="info"
               />
             ) : (
               reportCard.subjects.map((entry) => {
-                const subjectName = subjectNames.get(entry.subjectId) || `Disciplina #${entry.subjectId}`;
-                const periodLabel = periodNames.get(entry.academicPeriodId) || `Período #${entry.academicPeriodId}`;
+                const subjectName = subjectNames.get(entry.subjectId) || `Subject #${entry.subjectId}`;
+                const periodLabel = periodNames.get(entry.academicPeriodId) || `Period #${entry.academicPeriodId}`;
                 const pub = translatePublicationStatus(entry.publicationStatus);
                 const res = translateAcademicResult(entry.academicResult);
 
@@ -108,18 +109,18 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
                     }
                     style={({ pressed }) => [styles.subjectCard, pressed && styles.pressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${subjectName}, média ${formatScore(entry.finalAverage, 1)}, ${res.label}, tocar para detalhes`}
+                    accessibilityLabel={`${subjectName}, average ${formatScore(entry.finalAverage, 1)}, ${res.label}, tap for details`}
                   >
                     <View style={styles.cardHeader}>
                       <Text style={styles.subjectName}>{subjectName}</Text>
-                      <Text style={styles.detailsLink}>Detalhes</Text>
+                      <Text style={styles.detailsLink}>Details</Text>
                     </View>
                     <Text style={styles.cardMeta}>
-                      Média {pub.shortLabel.toLowerCase()}: {formatScore(entry.finalAverage, 1)} • {res.label}
+                      {pub.shortLabel} average: {formatScore(entry.finalAverage, 1)} • {res.label}
                     </Text>
                     <Text style={styles.cardSubMeta}>
-                      {periodLabel} • {entry.gradedCount} lançada(s)
-                      {entry.missingCount > 0 ? ` • ${entry.missingCount} pendente(s)` : ""}
+                      {periodLabel} • {entry.gradedCount} graded
+                      {entry.missingCount > 0 ? ` • ${entry.missingCount} pending` : ""}
                     </Text>
                   </Pressable>
                 );
@@ -127,7 +128,7 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
             )}
 
             <View style={{ marginTop: SPACING.sm }}>
-              <PrimaryButton label="Atualizar boletim" onPress={loadData} secondary />
+              <PrimaryButton label="Refresh grades" onPress={loadData} secondary />
             </View>
           </>
         ) : null}
@@ -141,8 +142,8 @@ export function StudentSubjectsScreen({ onOpenSubject, onSignOut }) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 540, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
   subjectCard: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -160,8 +161,8 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     marginBottom: 4,
   },
-  subjectName: { fontSize: 17, fontWeight: "700", color: COLORS.textPrimary, flex: 1 },
-  detailsLink: { fontSize: 14, fontWeight: "700", color: COLORS.primary },
-  cardMeta: { fontSize: 14, color: COLORS.textPrimary, fontWeight: "600" },
-  cardSubMeta: { fontSize: 12, color: COLORS.textMuted, marginTop: 3 },
+  subjectName: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary, flex: 1 },
+  detailsLink: { fontSize: 14, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  cardMeta: { fontSize: 14, color: COLORS.textPrimary, fontFamily: "DMSans_700Bold" },
+  cardSubMeta: { fontFamily: "DMSans_400Regular", fontSize: 12, color: COLORS.textMuted, marginTop: 3 },
 });

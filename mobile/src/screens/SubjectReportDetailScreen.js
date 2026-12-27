@@ -59,26 +59,26 @@ export function SubjectReportDetailScreen({
         </View>
 
         <View style={[styles.summaryCard, { backgroundColor: summaryBg }]} accessibilityRole="summary">
-          <Text style={styles.summaryLabel}>Média final da disciplina</Text>
+          <Text style={styles.summaryLabel}>Final average</Text>
           <Text style={[styles.bigScore, { color: summaryAccent }]}>
             {formatScore(entry.finalAverage, 2)}
           </Text>
           <Text style={styles.summaryMeta}>
-            {resultMeta.label} • Média mínima configurada:{" "}
+            {resultMeta.label} • Passing score:{" "}
             {formatScore(entry.policy?.passingScore ?? 6, 1)}
           </Text>
           {entry.recoveryScore !== null && entry.recoveryScore !== undefined ? (
             <Text style={styles.summaryMeta}>
-              Média regular: {formatScore(entry.regularAverage, 2)} • Recuperação:{" "}
+              Regular average: {formatScore(entry.regularAverage, 2)} • Recovery:{" "}
               {formatScore(entry.recoveryScore, 2)}
             </Text>
           ) : null}
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionHeading}>Avaliações publicadas</Text>
+          <Text style={styles.sectionHeading}>Published assessments</Text>
           {regularGrades.length === 0 ? (
-            <Text style={styles.emptyText}>Nenhuma avaliação regular publicada neste período.</Text>
+            <Text style={styles.emptyText}>No regular assessments published this term.</Text>
           ) : (
             regularGrades.map((grade, idx) => (
               <View
@@ -86,9 +86,9 @@ export function SubjectReportDetailScreen({
                 style={[styles.gradeRow, idx > 0 && styles.gradeRowBorder]}
               >
                 <View style={styles.gradeInfo}>
-                  <Text style={styles.gradeTitle}>{grade.activityTitle || `Atividade #${grade.activityId}`}</Text>
+                  <Text style={styles.gradeTitle}>{grade.activityTitle || `Activity #${grade.activityId}`}</Text>
                   <Text style={styles.gradeSub}>
-                    {grade.activityType} • Peso {formatScore(grade.activityWeight ?? 1, 1)} • Máx.{" "}
+                    {grade.activityType} • Weight {formatScore(grade.activityWeight ?? 1, 1)} • Max.{" "}
                     {formatScore(grade.activityMaxScore ?? 10, 1)}
                   </Text>
                 </View>
@@ -96,8 +96,8 @@ export function SubjectReportDetailScreen({
                   style={styles.gradeScore}
                   accessibilityLabel={
                     grade.score === null || grade.score === undefined
-                      ? "Nota pendente"
-                      : `Nota ${formatScore(grade.score, 1)}`
+                      ? "Pending grade"
+                      : `Grade ${formatScore(grade.score, 1)}`
                   }
                 >
                   {formatScore(grade.score, 1)}
@@ -109,16 +109,16 @@ export function SubjectReportDetailScreen({
 
         {recoveryGrades.length > 0 ? (
           <View style={styles.card}>
-            <Text style={styles.sectionHeading}>Recuperação</Text>
+            <Text style={styles.sectionHeading}>Recovery</Text>
             {recoveryGrades.map((grade, idx) => (
               <View
                 key={grade.id || `rec-${idx}`}
                 style={[styles.gradeRow, idx > 0 && styles.gradeRowBorder]}
               >
                 <View style={styles.gradeInfo}>
-                  <Text style={styles.gradeTitle}>{grade.activityTitle || "Avaliação de recuperação"}</Text>
+                  <Text style={styles.gradeTitle}>{grade.activityTitle || "Recovery assessment"}</Text>
                   <Text style={styles.gradeSub}>
-                    Regra: {entry.policy?.recoveryStrategy || "REPLACE_IF_HIGHER"}
+                    Rule: {entry.policy?.recoveryStrategy || "REPLACE_IF_HIGHER"}
                   </Text>
                 </View>
                 <Text style={styles.gradeScore}>{formatScore(grade.score, 1)}</Text>
@@ -128,27 +128,27 @@ export function SubjectReportDetailScreen({
         ) : null}
 
         <Banner
-          title={`${pubMeta.label} (${entry.gradedCount} lançadas • ${entry.missingCount} pendentes • ${entry.zeroCount} zeros)`}
+          title={`${pubMeta.label} (${entry.gradedCount} graded • ${entry.missingCount} pending • ${entry.zeroCount} zeros)`}
           message={
             entry.missingCount > 0
-              ? "Há avaliações pendentes (—). Notas pendentes não são tratadas como zero, salvo se a política da escola indicar o contrário."
-              : "Todas as avaliações registradas nesta disciplina foram contabilizadas segundo a política vigente da escola."
+              ? "Pending grades (—) only count as zero if the school policy requires it."
+              : "All recorded grades are included under school policy."
           }
           tone={entry.missingCount > 0 ? "warning" : "info"}
         />
 
         {entry.policy ? (
           <View style={styles.card}>
-            <Text style={styles.sectionHeading}>Política de avaliação aplicada</Text>
+            <Text style={styles.sectionHeading}>Grading policy</Text>
             <Text style={styles.policyLine}>
               {entry.policy.name} ({entry.policy.code} v{entry.policy.policyVersion})
             </Text>
             <Text style={styles.policyLine}>
-              Cálculo: {entry.policy.averageStrategy} • Arredondamento: {entry.policy.roundingStrategy} (
-              {entry.policy.roundingScale} casas)
+              Calculation: {entry.policy.averageStrategy} • Rounding: {entry.policy.roundingStrategy} (
+              {entry.policy.roundingScale} decimal places)
             </Text>
             <Text style={styles.policyLine}>
-              Nota ausente conta como zero? {entry.policy.missingGradeAsZero ? "Sim" : "Não"}
+              Count missing grades as zero? {entry.policy.missingGradeAsZero ? "Yes" : "No"}
             </Text>
           </View>
         ) : null}
@@ -162,17 +162,17 @@ export function SubjectReportDetailScreen({
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 540, width: "100%", alignSelf: "center" },
-  title: { fontSize: 26, fontWeight: "800", color: COLORS.textPrimary },
-  subtitle: { fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
+  title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },
   pillRow: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginBottom: SPACING.md },
   summaryCard: {
     borderRadius: RADII.md,
     padding: SPACING.md + 2,
     marginBottom: SPACING.md,
   },
-  summaryLabel: { fontSize: 13, color: COLORS.textMuted, fontWeight: "600" },
-  bigScore: { fontSize: 36, fontWeight: "800", marginVertical: 4 },
-  summaryMeta: { fontSize: 13, color: COLORS.textPrimary, marginTop: 2 },
+  summaryLabel: { fontSize: 13, color: COLORS.textMuted, fontFamily: "DMSans_700Bold" },
+  bigScore: { fontSize: 36, fontFamily: "SpaceGrotesk_700Bold", marginVertical: 4 },
+  summaryMeta: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textPrimary, marginTop: 2 },
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
@@ -183,7 +183,7 @@ const styles = StyleSheet.create({
   },
   sectionHeading: {
     fontSize: 15,
-    fontWeight: "700",
+    fontFamily: "DMSans_700Bold",
     color: COLORS.textPrimary,
     marginBottom: SPACING.sm,
   },
@@ -198,9 +198,9 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.divider,
   },
   gradeInfo: { flex: 1, paddingRight: 12 },
-  gradeTitle: { fontSize: 15, fontWeight: "700", color: COLORS.textPrimary },
-  gradeSub: { fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
-  gradeScore: { fontSize: 17, fontWeight: "800", color: COLORS.primary },
-  emptyText: { fontSize: 14, color: COLORS.textMuted },
-  policyLine: { fontSize: 13, color: COLORS.textMuted, marginTop: 3 },
+  gradeTitle: { fontSize: 15, fontFamily: "DMSans_700Bold", color: COLORS.textPrimary },
+  gradeSub: { fontFamily: "DMSans_400Regular", fontSize: 12, color: COLORS.textMuted, marginTop: 2 },
+  gradeScore: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  emptyText: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted },
+  policyLine: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted, marginTop: 3 },
 });

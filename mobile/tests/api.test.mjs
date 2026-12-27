@@ -101,7 +101,7 @@ test("maps 401, 403, 409, 503 and network errors into clear ApiError statuses", 
   });
   await assert.rejects(
     getMyStudentProfile(),
-    (err) => err.code === "NETWORK_ERROR" && /Não foi possível conectar/.test(err.message)
+    (err) => err.code === "NETWORK_ERROR" && /Could not connect/.test(err.message)
   );
 });
 
