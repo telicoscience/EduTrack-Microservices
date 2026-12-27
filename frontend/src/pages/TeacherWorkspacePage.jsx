@@ -18,6 +18,7 @@ import ClassAttendancePanel from "../components/ClassAttendancePanel";
 import ClassLessonJournalPanel from "../components/ClassLessonJournalPanel";
 import ClassTeachingPlansPanel from "../components/ClassTeachingPlansPanel";
 import ClassAssessmentScheduler from "../components/ClassAssessmentScheduler";
+import ClassDiaryClosurePanel from "../components/ClassDiaryClosurePanel";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
@@ -521,6 +522,17 @@ export default function TeacherWorkspacePage() {
                   activities={state.activities}
                   onDirtyChange={handleGridDirtyChange}
                   onChanged={() => dispatch({ type: "START_REFRESH" })}
+                />
+              )}
+
+              {state.activeModule === "closure" && (
+                <ClassDiaryClosurePanel
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  activeContext={activeContext}
+                  grades={state.grades}
+                  isManager={user.role === "MANAGER"}
+                  onNavigateModule={handleSelectModule}
                 />
               )}
 
