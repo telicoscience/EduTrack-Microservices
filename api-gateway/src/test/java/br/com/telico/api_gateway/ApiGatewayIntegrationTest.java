@@ -112,17 +112,18 @@ class ApiGatewayIntegrationTest {
         headers.set("X-Correlation-Id", "corr-12345");
         HttpEntity<Void> entity = new HttpEntity<>(headers);
 
-        Map<String, String> expectedRoutes = Map.of(
-                "/api/auth/health", "/auth/health",
-                "/api/students/10", "/students/10",
-                "/api/guardians/me/students", "/guardians/me/students",
-                "/api/classrooms", "/classrooms",
-                "/api/calendar-events", "/calendar-events",
-                "/api/attendance/assignments/1/grid", "/attendance/assignments/1/grid",
-                "/api/activities/5", "/activities/5",
-                "/api/grades", "/grades",
-                "/api/report-cards/student/10", "/report-cards/student/10",
-                "/api/analytics/overview", "/analytics/overview"
+        Map<String, String> expectedRoutes = Map.ofEntries(
+                Map.entry("/api/auth/health", "/auth/health"),
+                Map.entry("/api/students/10", "/students/10"),
+                Map.entry("/api/guardians/me/students", "/guardians/me/students"),
+                Map.entry("/api/classrooms", "/classrooms"),
+                Map.entry("/api/calendar-events", "/calendar-events"),
+                Map.entry("/api/attendance/assignments/1/grid", "/attendance/assignments/1/grid"),
+                Map.entry("/api/lesson-journals/assignments/1", "/lesson-journals/assignments/1"),
+                Map.entry("/api/activities/5", "/activities/5"),
+                Map.entry("/api/grades", "/grades"),
+                Map.entry("/api/report-cards/student/10", "/report-cards/student/10"),
+                Map.entry("/api/analytics/overview", "/analytics/overview")
         );
 
         for (Map.Entry<String, String> entry : expectedRoutes.entrySet()) {
