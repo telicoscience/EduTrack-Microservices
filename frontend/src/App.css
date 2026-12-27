@@ -412,3 +412,33 @@ input[aria-invalid="true"] { border-color: #ac2032; background: #fff7f7; }
   height: 18px;
   margin: 0;
 }
+.attendance-grid-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #ffffff;
+}
+.attendance-term-table {
+  margin: 0;
+  min-width: 560px;
+}
+.attendance-sticky-col {
+  position: sticky;
+  left: 0;
+  background: #ffffff;
+  z-index: 2;
+  min-width: 150px;
+  border-right: 1px solid var(--line);
+}
+.attendance-col-btn {
+  margin-top: 6px;
+  padding: 4px 8px;
+  min-height: 36px;
+  font-size: 0.78rem;
+}
+.attendance-cell-select {
+  min-width: 54px;
+  min-height: 36px;
+  padding: 4px 6px;
+}

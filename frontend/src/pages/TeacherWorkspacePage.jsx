@@ -14,6 +14,7 @@ import { createActivity, getActivitiesFiltered } from "../api/ActivitiesApi";
 import { getGradesFiltered } from "../api/GradesApi";
 import { getAnalyticsOverview } from "../api/AnalyticsApi";
 import ClassGradeGrid from "../components/ClassGradeGrid";
+import ClassAttendancePanel from "../components/ClassAttendancePanel";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
@@ -489,6 +490,17 @@ export default function TeacherWorkspacePage() {
                     onGradeSynced={handleGradeSynced}
                   />
                 </>
+              )}
+
+              {state.activeModule === "attendance" && (
+                <ClassAttendancePanel
+                  key={activeAssignment.id}
+                  assignment={activeAssignment}
+                  activeContext={activeContext}
+                  roster={state.roster}
+                  studentsLookup={lookups.students}
+                  onDirtyChange={handleGridDirtyChange}
+                />
               )}
 
               {state.activeModule === "roster" && (
