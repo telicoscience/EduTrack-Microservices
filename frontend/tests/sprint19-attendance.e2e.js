@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 
 // Sprint 19 (#16): Daily Attendance Roll Call (F01) and Term Attendance Grid (F02) with keyboard shortcuts & single-day isolation.
-const base = "http://localhost:5173";
+const base = env.EDUTRACK_WEB_URL || "http://localhost:5173";
 const run = env.EDUTRACK_DISPOSABLE === "yes";
 
 test("sprint 19 daily attendance roll call, keyboard shortcuts, bulk day and term grid isolation", { skip: !run, timeout: 120000 }, async (t) => {
@@ -235,34 +235,44 @@ test("sprint 19 daily attendance roll call, keyboard shortcuts, bulk day and ter
 
   // 1. Sign in as TEACHER and open Teacher Workspace Attendance tab directly
   await page.goto(base + "/login");
-  await page.getByRole("button", { name: "Fill TEACHER", exact: true }).click();
+  await page.getByRole("button", { name: "Preencher conta de Professor", exact: true }).click();
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(base + "/");
 
   await page.goto(base + "/workspace/101?module=attendance");
-  await page.getByRole("heading", { name: /Attendance — Mathematics/ }).waitFor();
+  await page.getByRole("heading", { name: /Frequência — Mathematics/ }).waitFor();
 
   // 2. Daily Roll Call (F01): pick Make-Up Saturday 2026-04-18 -> shows calendar banner + auto-fills 4 teaching periods
   await page.locator('input[name="attendanceDate"]').fill("2026-04-18");
   await page.getByText(/MAKE_UP_SATURDAY — Make-Up Saturday #1/).waitFor();
   assert.equal(await page.locator('input[name="attendancePeriods"]').inputValue(), "4");
 
-  // Keyboard shortcut: focus Bruno's status selector, press 'a' (Absent), save daily attendance
-  const brunoSelect = page.getByLabel("Attendance status for Bruno Costa on 2026-04-18");
+  // P0 IHC: unrecorded students start in UNRECORDED ("Sem registro"), never inferred as PRESENT
+  const anaSelect = page.getByLabel("Frequência de Ana Silva em 2026-04-18");
+  const brunoSelect = page.getByLabel("Frequência de Bruno Costa em 2026-04-18");
+  assert.equal(await anaSelect.inputValue(), "UNRECORDED");
+  assert.equal(await brunoSelect.inputValue(), "UNRECORDED");
+
+  // Keyboard shortcut: focus Bruno's status selector, press 'f' (Falta), mark remaining as Present via preview
   await brunoSelect.focus();
-  await page.keyboard.press("a");
+  await page.keyboard.press("f");
   assert.equal(await brunoSelect.inputValue(), "ABSENT");
-  await page.getByRole("button", { name: "Save Daily Attendance" }).click();
-  await page.getByText(/Attendance saved for 2026-04-18 \(1 present, 1 absent/).waitFor();
+  await page.getByRole("button", { name: /Marcar sem registro como Presente \(1\)/ }).click();
+  await page.getByRole("button", { name: /Confirmar presença coletiva \(1\)/ }).click();
+  assert.equal(await anaSelect.inputValue(), "PRESENT");
+  assert.equal(await brunoSelect.inputValue(), "ABSENT");
+
+  await page.getByRole("button", { name: "Salvar Chamada" }).click();
+  await page.getByText(/Chamada salva para 2026-04-18 \(1 presentes, 1 faltas/).waitFor();
 
   // 3. Switch to Term Attendance Grid (F02): Bruno has 33.3% (2/6 periods) -> flagged below 75%
-  await page.getByRole("button", { name: /Term Attendance Grid \(2 days\)/ }).click();
+  await page.getByRole("button", { name: /Grade do Período \(2 aulas\)/ }).click();
   await page.getByText(/Attendance 33\.33% is below minimum 75\.00%/).waitFor();
 
   // 4. Correct ONLY Bruno on 2026-04-18 to EXCUSED in the grid -> Day 1 (2026-04-10) stays PRESENT and Bruno rises to 100.0%
-  const gridCell = page.getByLabel("Grid attendance for Bruno Costa on 2026-04-18");
+  const gridCell = page.getByLabel("Frequência na grade de Bruno Costa em 2026-04-18");
   await gridCell.selectOption("EXCUSED");
-  await page.getByText(/Updated Bruno Costa on 2026-04-18 to EXCUSED\. Other dates unchanged\./).waitFor();
+  await page.getByText(/Frequência de Bruno Costa atualizada em 2026-04-18/).waitFor();
   assert.equal(sessionsByDate.get("2026-04-10").records[502].status, "PRESENT");
   assert.equal(await page.getByText(/Attendance 33\.33% is below minimum/).count(), 0);
 

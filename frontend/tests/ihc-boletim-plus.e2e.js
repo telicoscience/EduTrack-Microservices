@@ -326,14 +326,15 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
     await route.fulfill({ status: 200, headers: cors, json: [] });
   });
 
-  // 1. Login em modo Computador compartilhado -> 0 chaves em localStorage
+  // 1. Login em modo Computador compartilhado -> 0 chaves em localStorage (navegação SPA sem reload)
   await page.goto(base + "/login");
   await page.getByRole("button", { name: "Preencher conta de Professor" }).click();
   await page.locator("#login-shared-device").check();
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(base + "/");
 
-  await page.goto(base + "/workspace/101?module=grades");
+  await page.getByRole("link", { name: /Notas/ }).first().click();
+  await page.waitForURL(/\/workspace\/101\?module=grades/);
   await page.getByText("Computador compartilhado ativo").waitFor();
 
   // 2. Digitar 7,5 / 11 (inválido) / 0 -> Sumário de erros GOV.UK focado + âncora ao campo
