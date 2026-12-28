@@ -24,8 +24,10 @@ import ClassReportsPanel from "../components/ClassReportsPanel";
 import { clearAssignmentDrafts } from "../domain/gradeDraftStore";
 import {
   WORKSPACE_MODULES,
+  classifyHttpError,
   createInitialWorkspaceState,
   formatAssignmentContext,
+  getBlockingModuleErrors,
   teacherWorkspaceReducer,
 } from "../domain/teacherWorkspaceState";
 
@@ -45,7 +47,7 @@ export default function TeacherWorkspacePage() {
   const [assignments, setAssignments] = useState([]);
   const [lookups, setLookups] = useState({ classrooms: {}, subjects: {}, periods: {}, students: {} });
   const [loadingAssignments, setLoadingAssignments] = useState(false);
-  const [assignmentsError, setAssignmentsError] = useState("");
+  const [assignmentsError, setAssignmentsError] = useState(null);
   const [directoryReloadKey, setDirectoryReloadKey] = useState(0);
 
   const initialModule = searchParams.get("module") || "grades";
@@ -107,7 +109,7 @@ export default function TeacherWorkspacePage() {
       .then(() => {
         if (!controller.signal.aborted) {
           setLoadingAssignments(true);
-          setAssignmentsError("");
+          setAssignmentsError(null);
         }
         const fetchAssignments = user.role === "TEACHER"
           ? getMyTeachingAssignments(controller.signal)
@@ -139,7 +141,7 @@ export default function TeacherWorkspacePage() {
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        setAssignmentsError(err.message || "Could not load active teaching assignments.");
+        setAssignmentsError(classifyHttpError(err, "Atribuições docentes (classroom-service)"));
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoadingAssignments(false);
@@ -164,7 +166,7 @@ export default function TeacherWorkspacePage() {
     return formatAssignmentContext(target, lookups);
   }, [assignments, state.pendingSwitchAssignmentId, lookups]);
 
-  // Load active class data with AbortController + requestToken guard
+  // Load active class data with AbortController + requestToken guard + per-resource isolation (Issue #44)
   useEffect(() => {
     if (!activeAssignment || !isStaff) return;
     const controller = new AbortController();
@@ -176,30 +178,40 @@ export default function TeacherWorkspacePage() {
       academicPeriodId: activeAssignment.academicPeriodId,
     };
 
-    Promise.all([
+    Promise.allSettled([
       getRoster(scope.classroomId, scope.academicPeriodId, controller.signal),
       getActivitiesFiltered(scope, controller.signal),
       getGradesFiltered(scope, controller.signal),
-      getAnalyticsOverview(scope, controller.signal).catch(() => null),
-    ])
-      .then(([roster, activities, grades, analytics]) => {
-        if (controller.signal.aborted) return;
-        dispatch({
-          type: "LOAD_SUCCESS",
-          requestToken: token,
-          assignmentId,
-          payload: { roster, activities, grades, analytics },
-        });
-      })
-      .catch((err) => {
-        if (controller.signal.aborted) return;
-        dispatch({
-          type: "LOAD_ERROR",
-          requestToken: token,
-          assignmentId,
-          error: err.message || "Could not load class workspace data.",
-        });
+      getAnalyticsOverview(scope, controller.signal),
+    ]).then(([rosterRes, activitiesRes, gradesRes, analyticsRes]) => {
+      if (controller.signal.aborted) return;
+      const resourceErrors = {
+        roster: rosterRes.status === "rejected"
+          ? classifyHttpError(rosterRes.reason, "Estudantes matriculados (classroom-service)")
+          : null,
+        activities: activitiesRes.status === "rejected"
+          ? classifyHttpError(activitiesRes.reason, "Avaliações (activity-service)")
+          : null,
+        grades: gradesRes.status === "rejected"
+          ? classifyHttpError(gradesRes.reason, "Notas (grade-service)")
+          : null,
+        analytics: analyticsRes.status === "rejected"
+          ? classifyHttpError(analyticsRes.reason, "Indicadores (grade-service)")
+          : null,
+      };
+      dispatch({
+        type: "LOAD_SUCCESS",
+        requestToken: token,
+        assignmentId,
+        payload: {
+          roster: rosterRes.status === "fulfilled" ? rosterRes.value : [],
+          activities: activitiesRes.status === "fulfilled" ? activitiesRes.value : [],
+          grades: gradesRes.status === "fulfilled" ? gradesRes.value : [],
+          analytics: analyticsRes.status === "fulfilled" ? analyticsRes.value : null,
+          resourceErrors,
+        },
       });
+    });
 
     return () => controller.abort();
   }, [activeAssignment, isStaff, state.requestToken]);
@@ -299,10 +311,26 @@ export default function TeacherWorkspacePage() {
       {loadingAssignments && <p role="status">Carregando turmas atribuídas…</p>}
       {assignmentsError && (
         <div role="alert" className="error load-error">
-          <span>{assignmentsError}</span>
-          <button type="button" className="button secondary" onClick={() => setDirectoryReloadKey((k) => k + 1)}>
-            Tentar novamente
-          </button>
+          <div>
+            <strong>
+              {assignmentsError.kind === "auth"
+                ? "Sessão expirada ou autenticação rejeitada (HTTP 401)"
+                : assignmentsError.kind === "forbidden"
+                  ? "Sem permissão para acessar turmas atribuídas (HTTP 403)"
+                  : "Não foi possível carregar suas turmas"}
+            </strong>
+            <div>{assignmentsError.message}</div>
+          </div>
+          <div className="actions">
+            {assignmentsError.kind === "auth" && (
+              <Link className="button" to="/login" state={{ from: location.pathname + location.search }}>
+                Entrar novamente
+              </Link>
+            )}
+            <button type="button" className="button secondary" onClick={() => setDirectoryReloadKey((k) => k + 1)}>
+              Tentar novamente
+            </button>
+          </div>
         </div>
       )}
 
@@ -424,12 +452,53 @@ export default function TeacherWorkspacePage() {
             <div role="alert" className="error load-error">
               <span>{state.error}</span>
               <button type="button" className="button secondary" onClick={() => dispatch({ type: "START_REFRESH" })}>
-                Retry
+                Tentar novamente
               </button>
             </div>
           )}
 
-          {!state.loading && !state.error && (
+          {!state.loading && !state.error && (() => {
+            const blockingErrors = getBlockingModuleErrors(state.activeModule, state.resourceErrors);
+            if (blockingErrors.length > 0) {
+              const hasAuthFailure = blockingErrors.some((e) => e.kind === "auth");
+              const hasForbiddenFailure = blockingErrors.some((e) => e.kind === "forbidden");
+              return (
+                <div
+                  id={`workspace-panel-${state.activeModule}`}
+                  role="tabpanel"
+                  aria-labelledby={`workspace-tab-${state.activeModule}`}
+                  className="workspace-panel"
+                >
+                  <div role="alert" className="error load-error" style={{ flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+                    <strong>
+                      {hasAuthFailure
+                        ? "Autenticação rejeitada ou sessão expirada (HTTP 401)"
+                        : hasForbiddenFailure
+                          ? "Acesso negado para este módulo (HTTP 403)"
+                          : "Não foi possível carregar os dados necessários deste módulo"}
+                    </strong>
+                    <ul style={{ margin: 0, paddingLeft: 20 }}>
+                      {blockingErrors.map((errItem) => (
+                        <li key={errItem.resource}>
+                          <strong>{errItem.resource}</strong> ({errItem.status ? `HTTP ${errItem.status}` : "indisponível"}): {errItem.message}
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="actions">
+                      {hasAuthFailure && (
+                        <Link className="button" to="/login" state={{ from: location.pathname + location.search }}>
+                          Entrar novamente
+                        </Link>
+                      )}
+                      <button type="button" className="button secondary" onClick={() => dispatch({ type: "START_REFRESH" })}>
+                        Tentar novamente
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+            return (
             <div
               id={`workspace-panel-${state.activeModule}`}
               role="tabpanel"
@@ -597,7 +666,8 @@ export default function TeacherWorkspacePage() {
                 </>
               )}
             </div>
-          )}
+            );
+          })()}
         </>
       )}
     </section>

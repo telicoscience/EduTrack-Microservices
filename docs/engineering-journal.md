@@ -789,3 +789,16 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - `api-gateway`: **4/4 aprovados**.
   - `frontend`: `eslint .` (0 erros/warnings), **34/34 testes unitários** aprovados e `vite build` concluído com sucesso.
 - **Ressalvas honestas**: validação em PostgreSQL real, suítes Playwright completas com backend em execução, testes em leitor de tela real (NVDA/VoiceOver) e sessões moderadas com usuários humanos permanecem como validação complementar pendente.
+
+---
+
+## 2026-12-27 — Issue #44: Isolamento de erros 401/403 por recurso no Diário do Professor e importação de `.env` no `classroom-service`
+
+- **Problema resolvido**: Professores autenticados recebiam `"Authentication required"` ao abrir a aba **Frequência** no `TeacherWorkspacePage` quando qualquer requisição paralela do `Promise.all` (como `activity-service` ou `grade-service`) falhava, ou quando `.env` definia `APP_JWT_SECRET` diferente do default (ignorado apenas pelo `classroom-service`).
+- **Causas raiz corrigidas**:
+  1. `classroom-service/src/main/resources/application.properties` era o único dos 7 serviços sem `spring.config.import=optional:file:../.env[.properties]`. Adicionada a importação opcional para garantir consistência de `APP_JWT_SECRET` e `APP_JWT_ISSUER` com `identity-service` e os demais serviços.
+  2. `TeacherWorkspacePage.jsx` usava `Promise.all([getRoster, getActivitiesFiltered, getGradesFiltered, getAnalyticsOverview])`, derrubando todos os módulos (incluindo Frequência, Conteúdos, Planos, Estudantes e Relatórios) diante de falha em um serviço não requerido. Substituído por `Promise.allSettled` com isolamento em `resourceErrors` (`teacherWorkspaceState.js`) e classificação explícita `classifyHttpError` diferenciando **HTTP 401** (sessão expirada/token rejeitado, exibindo ação direta *Entrar novamente*) de **HTTP 403** (acesso negado para o módulo específico, preservando o restante do workspace).
+  3. Verificado encaminhamento do cabeçalho `Authorization: Bearer` pelo `api-gateway` em todas as rotas docentes (ampliado `ApiGatewayIntegrationTest` com `/api/teachers/me/assignments` e `/api/classrooms/1/enrollments`).
+- **Testes executados**:
+  - `frontend`: `eslint .` limpo, **35/35** unitários (+1 regressão Issue #44 em `workspace.test.js`), `vite build` limpo e **3/3** Playwright E2E no Chromium real (incluindo regressão Issue #44 comprovando Frequência acessível sob `401` em atividades e `403` em notas).
+  - `api-gateway`: **4/4** aprovados; `classroom-service`: `ClassroomSecurityAuthorizationTest` e `AttendanceIntegrationTest` aprovados.

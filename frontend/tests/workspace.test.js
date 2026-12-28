@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  classifyHttpError,
   createInitialWorkspaceState,
   formatAssignmentContext,
+  getBlockingModuleErrors,
   teacherWorkspaceReducer,
 } from "../src/domain/teacherWorkspaceState.js";
 
@@ -133,4 +135,44 @@ test("selectedLessonDate stays synced across Attendance and Journal tabs and res
   state = teacherWorkspaceReducer(state, { type: "REQUEST_SWITCH_CLASS", assignmentId: 20 });
   assert.equal(state.activeAssignmentId, 20);
   assert.equal(state.selectedLessonDate, "");
+});
+
+test("Issue #44: isolates per-resource 401/403 failures so Attendance stays accessible when Activities or Grades fail", () => {
+  const err401 = Object.assign(new Error("Authentication required"), { status: 401 });
+  const err403 = Object.assign(new Error("Forbidden"), { status: 403 });
+  const err503 = Object.assign(new Error("Service unavailable"), { status: 503 });
+
+  const classified401 = classifyHttpError(err401, "Avaliações (activity-service)");
+  const classified403 = classifyHttpError(err403, "Notas (grade-service)");
+  const classified503 = classifyHttpError(err503, "Indicadores (grade-service)");
+
+  assert.equal(classified401.kind, "auth");
+  assert.equal(classified401.status, 401);
+  assert.equal(classified403.kind, "forbidden");
+  assert.equal(classified403.status, 403);
+  assert.equal(classified503.kind, "unavailable");
+
+  const resourceErrors = {
+    roster: null,
+    activities: classified401,
+    grades: classified403,
+    analytics: classified503,
+  };
+
+  // Attendance, Journal, Plans, Roster, Reports and Closure are NOT blocked by activity/grade errors
+  assert.deepEqual(getBlockingModuleErrors("attendance", resourceErrors), []);
+  assert.deepEqual(getBlockingModuleErrors("journal", resourceErrors), []);
+  assert.deepEqual(getBlockingModuleErrors("plans", resourceErrors), []);
+  assert.deepEqual(getBlockingModuleErrors("roster", resourceErrors), []);
+  assert.deepEqual(getBlockingModuleErrors("reports", resourceErrors), []);
+  assert.deepEqual(getBlockingModuleErrors("closure", resourceErrors), []);
+
+  // Activities module surfaces 401 specifically; Grades module surfaces 401 and 403 distinctly
+  assert.equal(getBlockingModuleErrors("activities", resourceErrors).length, 1);
+  assert.equal(getBlockingModuleErrors("activities", resourceErrors)[0].kind, "auth");
+  assert.equal(getBlockingModuleErrors("grades", resourceErrors).length, 2);
+  assert.deepEqual(
+    getBlockingModuleErrors("grades", resourceErrors).map((e) => e.status),
+    [401, 403]
+  );
 });

@@ -117,6 +117,8 @@ class ApiGatewayIntegrationTest {
                 Map.entry("/api/students/10", "/students/10"),
                 Map.entry("/api/guardians/me/students", "/guardians/me/students"),
                 Map.entry("/api/classrooms", "/classrooms"),
+                Map.entry("/api/classrooms/1/enrollments", "/classrooms/1/enrollments"),
+                Map.entry("/api/teachers/me/assignments", "/teachers/me/assignments"),
                 Map.entry("/api/calendar-events", "/calendar-events"),
                 Map.entry("/api/attendance/assignments/1/grid", "/attendance/assignments/1/grid"),
                 Map.entry("/api/lesson-journals/assignments/1", "/lesson-journals/assignments/1"),
