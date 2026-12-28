@@ -34,7 +34,7 @@ function formatScore(value) {
 }
 
 export default function TeacherWorkspacePage() {
-  const { user } = useAuth();
+  const { user, sharedDevice } = useAuth();
   const { assignmentId: routeAssignmentId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -59,6 +59,10 @@ export default function TeacherWorkspacePage() {
 
   const handleGridDirtyChange = useCallback((dirty) => {
     dispatch({ type: "SET_DIRTY", dirty });
+  }, []);
+
+  const handleSelectLessonDate = useCallback((lessonDate) => {
+    dispatch({ type: "SET_LESSON_DATE", lessonDate });
   }, []);
 
   const handleGradeSynced = useCallback((savedGrade) => {
@@ -203,10 +207,10 @@ export default function TeacherWorkspacePage() {
   if (!user) {
     return (
       <section>
-        <h1>Teacher Workspace</h1>
-        <p className="error" role="alert">Sign in to open your assigned classes workspace.</p>
+        <h1>Diário do Professor</h1>
+        <p className="error" role="alert">Faça login para acessar suas turmas atribuídas.</p>
         <p style={{ marginTop: 16 }}>
-          <Link className="button" to="/login" state={{ from: location.pathname }}>Sign in</Link>
+          <Link className="button" to="/login" state={{ from: location.pathname }}>Entrar</Link>
         </p>
       </section>
     );
@@ -215,12 +219,12 @@ export default function TeacherWorkspacePage() {
   if (!isStaff) {
     return (
       <section>
-        <h1>Access Restricted</h1>
+        <h1>Acesso Restrito</h1>
         <p className="error" role="alert">
-          Teacher Workspace is restricted to teachers and school managers. Your current role is {user.role}.
+          O Diário do Professor é restrito a docentes e direção escolar. Seu perfil atual é {user.role}.
         </p>
         <p style={{ marginTop: 16 }}>
-          <Link className="button secondary" to="/">Back to Home</Link>
+          <Link className="button secondary" to="/">Voltar ao Início</Link>
         </p>
       </section>
     );
@@ -276,50 +280,50 @@ export default function TeacherWorkspacePage() {
     <section>
       {user.role === "TEACHER" ? (
         <>
-          <OrbitHeader role="Teacher" title={activeAssignment ? activeAssignment.subjectName || activeContext.subjectLabel : "My Classes"}
-            subtitle={activeAssignment ? [activeContext.classLabel, activeContext.periodLabel].join(" / ") : "Class workspace"} />
-          <Link to="/">← My Classes</Link>
+          <OrbitHeader role="Professor" title={activeAssignment ? activeAssignment.subjectName || activeContext.subjectLabel : "Minhas Turmas"}
+            subtitle={activeAssignment ? [activeContext.classLabel, activeContext.periodLabel].join(" · ") : "Diário escolar"} />
+          <Link to="/">← Minhas Turmas</Link>
         </>
       ) : (
       <div className="page-header">
         <div>
-          <h1>Teacher Workspace</h1>
+          <h1>Diário do Professor</h1>
           <p>
-            Switch between assigned classes without losing your active module. Context is verified by assignment ID on every save.
+            Troque de turma ou escola mantendo o módulo ativo. Todo salvamento valida escola, turma, disciplina e período.
           </p>
         </div>
-        <Link className="button secondary" to="/">Back to My Classes</Link>
+        <Link className="button secondary" to="/">Voltar ao Painel</Link>
       </div>
       )}
 
-      {loadingAssignments && <p role="status">Loading active teaching assignments…</p>}
+      {loadingAssignments && <p role="status">Carregando turmas atribuídas…</p>}
       {assignmentsError && (
         <div role="alert" className="error load-error">
           <span>{assignmentsError}</span>
           <button type="button" className="button secondary" onClick={() => setDirectoryReloadKey((k) => k + 1)}>
-            Retry
+            Tentar novamente
           </button>
         </div>
       )}
 
       {!loadingAssignments && !assignmentsError && assignments.length === 0 && (
         <section className="card">
-          <h2>No active teaching assignments</h2>
-          <p>Ask a school manager to assign your teacher profile to a classroom, subject and academic period.</p>
+          <h2>Nenhuma atribuição docente ativa</h2>
+          <p>Solicite à direção escolar o vínculo do seu perfil a uma turma, disciplina e período letivo.</p>
         </section>
       )}
 
       {activeAssignment && (
         <>
-          {/* Persistent Context Bar + Single-Step Class Switcher (Flow F05) */}
-          <section className="card workspace-context-bar" aria-label="Active teaching context">
+          {/* Barra persistente de contexto + troca de turma em 1 passo (Flow F05) */}
+          <section className="card workspace-context-bar" aria-label="Contexto ativo de ensino">
             <div className="workspace-switcher-row">
               <label htmlFor="workspace-class-switcher" className="workspace-switcher-label">
-                Active Class Assignment
+                Turma e Disciplina Ativas
                 <select
                   ref={switcherRef}
                   id="workspace-class-switcher"
-                  aria-label="Switch active class"
+                  aria-label="Trocar turma ativa"
                   value={String(state.activeAssignmentId ?? "")}
                   onChange={(e) => handleSelectClass(e.target.value)}
                 >
@@ -339,25 +343,25 @@ export default function TeacherWorkspacePage() {
                 disabled={state.loading}
                 onClick={() => dispatch({ type: "START_REFRESH" })}
               >
-                {state.loading ? "Refreshing…" : "Refresh class"}
+                {state.loading ? "Atualizando…" : "Atualizar turma"}
               </button>
             </div>
 
             <dl className="workspace-context-meta">
-              <div><dt>School</dt><dd>{activeContext.schoolLabel}</dd></div>
-              <div><dt>Class &amp; Shift</dt><dd>{activeContext.classLabel}</dd></div>
-              <div><dt>Subject</dt><dd>{activeContext.subjectLabel}</dd></div>
-              <div><dt>Period</dt><dd>{activeContext.periodLabel}</dd></div>
-              <div><dt>Assignment</dt><dd>#{activeContext.assignmentId}</dd></div>
+              <div><dt>Escola</dt><dd>{activeContext.schoolLabel}</dd></div>
+              <div><dt>Turma e Turno</dt><dd>{activeContext.classLabel}</dd></div>
+              <div><dt>Disciplina</dt><dd>{activeContext.subjectLabel}</dd></div>
+              <div><dt>Período</dt><dd>{activeContext.periodLabel}</dd></div>
+              <div><dt>Atribuição</dt><dd>#{activeContext.assignmentId}</dd></div>
             </dl>
             {state.isDirty && (
               <p className="workspace-dirty-banner" role="status">
-                Unsaved edits in progress — save or discard before switching classes.
+                Alterações não salvas em andamento — salve ou descarte antes de trocar de turma.
               </p>
             )}
           </section>
 
-          {/* Accessible Unsaved-Changes Confirmation Dialog */}
+          {/* Diálogo acessível de alterações não salvas */}
           {state.pendingSwitchAssignmentId != null && (
             <div
               className="workspace-dialog-backdrop"
@@ -366,10 +370,10 @@ export default function TeacherWorkspacePage() {
               aria-labelledby="unsaved-dialog-title"
             >
               <div className="card workspace-dialog">
-                <h2 id="unsaved-dialog-title">Unsaved edits in {activeContext.subjectLabel}</h2>
+                <h2 id="unsaved-dialog-title">Alterações não salvas em {activeContext.subjectLabel}</h2>
                 <p>
-                  You have unsaved changes in <strong>{activeContext.optionLabel}</strong>.
-                  Switching to <strong>{pendingTargetContext.optionLabel}</strong> will discard them.
+                  Há alterações pendentes em <strong>{activeContext.optionLabel}</strong>.
+                  Trocar para <strong>{pendingTargetContext.optionLabel}</strong> irá descartá-las.
                 </p>
                 <div className="actions">
                   <button
@@ -378,14 +382,14 @@ export default function TeacherWorkspacePage() {
                     className="button"
                     onClick={handleCancelSwitch}
                   >
-                    Stay and keep editing
+                    Permanecer e continuar editando
                   </button>
                   <button
                     type="button"
                     className="button secondary"
                     onClick={handleConfirmDiscardAndSwitch}
                   >
-                    Discard edits and switch class
+                    Descartar e trocar de turma
                   </button>
                 </div>
               </div>
@@ -435,9 +439,9 @@ export default function TeacherWorkspacePage() {
               {state.activeModule === "grades" && (
                 <>
                   <div className="page-header" style={{ marginBottom: 16 }}>
-                    <h2>Class Grades ({state.grades?.length ?? 0})</h2>
+                    <h2>Notas da Turma ({state.grades?.length ?? 0})</h2>
                     <Link className="button secondary" to={gradebookDrilldownUrl}>
-                      Open in full Gradebook →
+                      Abrir no Boletim completo →
                     </Link>
                   </div>
 
@@ -450,6 +454,7 @@ export default function TeacherWorkspacePage() {
                     grades={state.grades}
                     studentsLookup={lookups.students}
                     passingScore={state.analytics?.passingThreshold ?? 6}
+                    sharedDevice={sharedDevice}
                     onDirtyChange={handleGridDirtyChange}
                     onGradeSynced={handleGradeSynced}
                   />
@@ -463,6 +468,8 @@ export default function TeacherWorkspacePage() {
                   activeContext={activeContext}
                   roster={state.roster}
                   studentsLookup={lookups.students}
+                  sharedLessonDate={state.selectedLessonDate}
+                  onSelectLessonDate={handleSelectLessonDate}
                   onDirtyChange={handleGridDirtyChange}
                 />
               )}
@@ -474,6 +481,8 @@ export default function TeacherWorkspacePage() {
                   assignments={assignments}
                   lookups={lookups}
                   activeContext={activeContext}
+                  sharedLessonDate={state.selectedLessonDate}
+                  onSelectLessonDate={handleSelectLessonDate}
                   onDirtyChange={handleGridDirtyChange}
                 />
               )}

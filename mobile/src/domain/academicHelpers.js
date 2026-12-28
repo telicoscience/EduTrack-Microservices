@@ -166,10 +166,13 @@ export function summarizeClassPerformance(enrollments = [], studentsById = new M
   const rows = enrollments.map((enr) => {
     const student = studentsById.get(enr.studentId);
     const studentGrades = gradesByStudent.get(enr.studentId) || [];
-    const scored = studentGrades.filter((g) => g.score !== null && g.score !== undefined);
+    const excusedCount = studentGrades.filter((g) => Boolean(g.excused)).length;
+    const nonExcusedGrades = studentGrades.filter((g) => !g.excused);
+    const scored = nonExcusedGrades.filter((g) => g.score !== null && g.score !== undefined);
     const zeroCount = scored.filter((g) => Number(g.score) === 0).length;
-    const missingFromExpected = Math.max(expectedActivityCount - scored.length, 0);
-    const explicitPending = studentGrades.filter((g) => g.score === null || g.score === undefined).length;
+    const effectiveExpected = Math.max(expectedActivityCount - excusedCount, 0);
+    const missingFromExpected = Math.max(effectiveExpected - scored.length, 0);
+    const explicitPending = nonExcusedGrades.filter((g) => g.score === null || g.score === undefined).length;
     const missingCount = Math.max(missingFromExpected, explicitPending);
 
     const average =
@@ -183,9 +186,10 @@ export function summarizeClassPerformance(enrollments = [], studentsById = new M
       registration: student?.registration || null,
       average,
       gradedCount: scored.length,
+      excusedCount,
       zeroCount,
       missingCount,
-      hasPendingGrades: missingCount > 0 || scored.length === 0,
+      hasPendingGrades: missingCount > 0 || (scored.length === 0 && excusedCount === 0),
     };
   });
 

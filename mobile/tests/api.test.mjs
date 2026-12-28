@@ -10,6 +10,7 @@ import {
   login,
   logout,
   recordGrade,
+  recordGradesBatch,
 } from "../src/api/boletimApi.js";
 
 test("setApiHost configures URLs for Android Emulator and physical devices", () => {
@@ -115,4 +116,18 @@ test("setGatewayUrl routes all mobile service URLs through unified API Gateway",
   assert.equal(urls.gradeUrl, "https://edutrack.example/api");
   assert.equal(urls.notificationUrl, "https://edutrack.example/api");
   setGatewayUrl("");
+});
+
+test("recordGrade sends Idempotency-Key header and recordGradesBatch posts to /grades/batch", async (t) => {
+  setApiHost("localhost");
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ savedCount: 1, failedCount: 0, saved: [], failed: [] })
+  );
+
+  await recordGrade({ studentId: 1, activityId: 2, score: null, excused: true }, { idempotencyKey: "mob-1-2" });
+  assert.equal(fetchMock.mock.calls[0].arguments[1].headers["Idempotency-Key"], "mob-1-2");
+
+  await recordGradesBatch([{ studentId: 1, activityId: 2, score: 8.5 }]);
+  assert.equal(fetchMock.mock.calls[1].arguments[0], "http://localhost:8084/grades/batch");
+  assert.equal(fetchMock.mock.calls[1].arguments[1].method, "POST");
 });

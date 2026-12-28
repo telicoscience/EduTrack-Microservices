@@ -35,6 +35,7 @@ const USER_KEY = "edutrack_auth_user";
 
 let memoryToken = null;
 let memoryUser = null;
+let sharedDeviceMode = false;
 
 function getStorage() {
   try {
@@ -44,7 +45,16 @@ function getStorage() {
   }
 }
 
+export function isSharedDeviceMode() {
+  return sharedDeviceMode;
+}
+
+export function setSharedDeviceMode(enabled) {
+  sharedDeviceMode = Boolean(enabled);
+}
+
 export function getAuthToken() {
+  if (sharedDeviceMode) return memoryToken;
   const storage = getStorage();
   if (storage) {
     return storage.getItem(TOKEN_KEY) || memoryToken;
@@ -53,6 +63,7 @@ export function getAuthToken() {
 }
 
 export function getAuthUser() {
+  if (sharedDeviceMode) return memoryUser;
   const storage = getStorage();
   if (storage) {
     const raw = storage.getItem(USER_KEY);
@@ -67,11 +78,18 @@ export function getAuthUser() {
   return memoryUser;
 }
 
-export function setAuthSession({ accessToken, user }) {
+export function setAuthSession({ accessToken, user, sharedDevice = false }) {
+  sharedDeviceMode = Boolean(sharedDevice);
   memoryToken = accessToken || null;
   memoryUser = user || null;
   const storage = getStorage();
   if (storage) {
+    if (sharedDeviceMode) {
+      storage.removeItem(TOKEN_KEY);
+      storage.removeItem(USER_KEY);
+      clearStoredGradeDrafts(storage);
+      return;
+    }
     if (accessToken) {
       storage.setItem(TOKEN_KEY, accessToken);
     } else {
@@ -85,28 +103,33 @@ export function setAuthSession({ accessToken, user }) {
   }
 }
 
+function clearStoredGradeDrafts(storage) {
+  const keysToRemove = [];
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i);
+    if (key && key.startsWith("edutrack_grade_draft:")) {
+      keysToRemove.push(key);
+    }
+  }
+  keysToRemove.forEach((key) => storage.removeItem(key));
+}
+
 export function clearAuthSession() {
   memoryToken = null;
   memoryUser = null;
+  sharedDeviceMode = false;
   const storage = getStorage();
   if (storage) {
     storage.removeItem(TOKEN_KEY);
     storage.removeItem(USER_KEY);
     // Clear scoped grade drafts on sign-out so no unsaved edits leak across accounts
-    const keysToRemove = [];
-    for (let i = 0; i < storage.length; i++) {
-      const key = storage.key(i);
-      if (key && key.startsWith("edutrack_grade_draft:")) {
-        keysToRemove.push(key);
-      }
-    }
-    keysToRemove.forEach((key) => storage.removeItem(key));
+    clearStoredGradeDrafts(storage);
   }
 }
 
-export async function request(url, { method = "GET", data, signal, skipAuth = false } = {}) {
+export async function request(url, { method = "GET", data, signal, skipAuth = false, headers: extraHeaders } = {}) {
   const options = { method, signal };
-  const headers = {};
+  const headers = { ...(extraHeaders || {}) };
   if (data !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(data);
@@ -126,7 +149,7 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
     response = await fetch(url, options);
   } catch (error) {
     if (signal?.aborted) throw error;
-    throw new Error("Could not reach the service. Check your connection and try again.", { cause: error });
+    throw new Error("Não foi possível alcançar o serviço. Verifique sua conexão e tente novamente.", { cause: error });
   }
 
   if (!response.ok) {
@@ -137,26 +160,26 @@ export async function request(url, { method = "GET", data, signal, skipAuth = fa
       return err;
     };
     if (response.status === 401) {
-      throw makeError(problem?.message || "Authentication required. Please sign in to continue.");
+      throw makeError(problem?.message || "Autenticação obrigatória. Faça login para continuar.");
     }
     if (response.status === 403) {
-      throw makeError(problem?.message || "You do not have permission to access this resource.");
+      throw makeError(problem?.message || "Você não tem permissão para acessar este recurso.");
     }
     if (response.status === 404) {
-      throw makeError(problem?.message || "Record not found.");
+      throw makeError(problem?.message || "Registro não encontrado.");
     }
-    if (response.status === 400) {
+    if (response.status === 400 || response.status === 422) {
       const messages = Object.entries(problem?.fields ?? {})
         .map(([field, message]) => field + " " + message);
-      throw makeError(messages.join(". ") || problem?.message || "Check the values and try again.");
+      throw makeError(messages.join(". ") || problem?.message || "Verifique os valores informados e tente novamente.");
     }
     if (response.status === 409) {
-      throw makeError(problem?.message || "Conflict with an existing record or newer version.");
+      throw makeError(problem?.message || "Conflito com registro existente ou versão mais recente.");
     }
     if (response.status === 503) {
-      throw makeError(problem?.message || "Dependent service is temporarily unavailable.");
+      throw makeError(problem?.message || "Serviço dependente temporariamente indisponível.");
     }
-    throw makeError(`Request failed (HTTP ${response.status}). Please try again.`);
+    throw makeError(`Falha na requisição (HTTP ${response.status}). Tente novamente.`);
   }
 
   // Both Spring controllers return void on DELETE (usually HTTP 200).

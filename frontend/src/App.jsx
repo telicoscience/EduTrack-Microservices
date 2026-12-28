@@ -36,7 +36,7 @@ function AppShell() {
   const routeTitle = getRouteTitle(pathname, user?.role);
 
   useEffect(() => {
-    document.title = `${routeTitle} — EduTrack`;
+    document.title = `${routeTitle} — Boletim+`;
   }, [routeTitle]);
 
   return (
@@ -78,8 +78,8 @@ function AppShell() {
 
       {!portal && <footer className="site-footer">
         <div className="footer-inner">
-          <span>EduTrack Academic Platform · Synthetic development data only</span>
-          {user && <Link to="/api-status">Operations: API Status</Link>}
+          <span>Boletim+ · Plataforma Acadêmica EduTrack · Apenas dados sintéticos de desenvolvimento</span>
+          {user && <Link to="/api-status">Operações: Status das APIs</Link>}
         </div>
       </footer>}
     </div>

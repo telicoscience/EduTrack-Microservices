@@ -16,6 +16,8 @@ public interface GradeRepository extends JpaRepository<Grade, Long> {
 
     Optional<Grade> findByStudentIdAndActivityId(Long studentId, Long activityId);
 
+    Optional<Grade> findByIdempotencyKey(String idempotencyKey);
+
     @Query("""
             SELECT g FROM Grade g
             WHERE (:studentId IS NULL OR g.studentId = :studentId)

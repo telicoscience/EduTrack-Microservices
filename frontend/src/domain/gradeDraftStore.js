@@ -76,15 +76,90 @@ export function parseGridScore(rawInput, maxScore = 10) {
   }
   const num = Number(trimmed);
   if (Number.isNaN(num) || !Number.isFinite(num)) {
-    return { valid: false, value: null, error: "Enter a valid decimal number or leave blank for pending." };
+    return { valid: false, value: null, error: "Informe um número decimal válido (ex.: 7,5) ou deixe em branco para pendente." };
   }
   if (num < 0) {
-    return { valid: false, value: null, error: "Score cannot be negative." };
+    return { valid: false, value: null, error: "A nota não pode ser negativa." };
   }
   if (maxScore != null && num > Number(maxScore)) {
-    return { valid: false, value: null, error: `Score cannot exceed max score (${Number(maxScore).toFixed(2)}).` };
+    return {
+      valid: false,
+      value: null,
+      error: `A nota não pode ultrapassar o máximo permitido (${Number(maxScore).toFixed(2).replace(".", ",")}).`,
+    };
   }
   return { valid: true, value: Math.round(num * 100) / 100, error: "" };
+}
+
+export function parseBatchPaste(rawText, rows, { overwriteExisting = false, maxScore = 10 } = {}) {
+  const lines = String(rawText ?? "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  const byRegistration = new Map();
+  for (const row of rows || []) {
+    if (row.registration && row.registration !== "—") {
+      byRegistration.set(String(row.registration).trim().toUpperCase(), row);
+    }
+  }
+
+  const seenRegistrations = new Set();
+  const matched = [];
+  const skippedExisting = [];
+  const duplicates = [];
+  const unmatched = [];
+  const invalid = [];
+
+  for (const line of lines) {
+    const parts = line.split(/[\t;]+/).map((p) => p.trim());
+    let reg = parts[0] || "";
+    let scoreRaw = parts.length >= 2 ? parts[parts.length - 1] : "";
+    if (parts.length === 1) {
+      const spaceParts = line.split(/\s+/);
+      if (spaceParts.length >= 2) {
+        reg = spaceParts[0];
+        scoreRaw = spaceParts[spaceParts.length - 1];
+      }
+    }
+    const normReg = reg.trim().toUpperCase();
+    const targetRow = byRegistration.get(normReg);
+    if (!targetRow) {
+      unmatched.push({ line, registration: reg });
+      continue;
+    }
+    if (seenRegistrations.has(normReg)) {
+      duplicates.push({ line, registration: reg, studentName: targetRow.studentName });
+      continue;
+    }
+    seenRegistrations.add(normReg);
+
+    const parsed = parseGridScore(scoreRaw, maxScore);
+    if (!parsed.valid) {
+      invalid.push({ line, registration: reg, studentName: targetRow.studentName, error: parsed.error });
+      continue;
+    }
+    const alreadyFilled = String(targetRow.inputValue ?? "").trim() !== "";
+    if (alreadyFilled && !overwriteExisting) {
+      skippedExisting.push({
+        sid: targetRow.sid,
+        registration: reg,
+        studentName: targetRow.studentName,
+        currentValue: targetRow.inputValue,
+        incomingValue: scoreRaw,
+      });
+      continue;
+    }
+    matched.push({
+      sid: targetRow.sid,
+      registration: reg,
+      studentName: targetRow.studentName,
+      scoreRaw: scoreRaw.replace(".", ","),
+      numericValue: parsed.value,
+    });
+  }
+
+  return { matched, skippedExisting, duplicates, unmatched, invalid };
 }
 
 export function computeClassGridSummary(rows, passingScore = 6) {

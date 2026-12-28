@@ -21,6 +21,8 @@ export default function ClassLessonJournalPanel({
   assignments,
   lookups,
   activeContext,
+  sharedLessonDate = "",
+  onSelectLessonDate,
   onDirtyChange,
 }) {
   const [entries, setEntries] = useState([]);
@@ -32,7 +34,7 @@ export default function ClassLessonJournalPanel({
 
   // Composer state (create or edit)
   const [editingId, setEditingId] = useState(null);
-  const [lessonDate, setLessonDate] = useState("");
+  const [lessonDate, setLessonDate] = useState(sharedLessonDate || "");
   const [teachingPeriods, setTeachingPeriods] = useState("2");
   const [status, setStatus] = useState("RECORDED");
   const [topic, setTopic] = useState("");
@@ -97,7 +99,7 @@ export default function ClassLessonJournalPanel({
 
   function resetForm() {
     setEditingId(null);
-    setLessonDate("");
+    setLessonDate(sharedLessonDate || "");
     setTeachingPeriods("2");
     setStatus("RECORDED");
     setTopic("");
@@ -250,12 +252,12 @@ export default function ClassLessonJournalPanel({
   }
 
   return (
-    <section aria-label="Class lesson journal">
+    <section aria-label="Registro de conteúdos ministrados">
       <div className="page-header" style={{ marginBottom: 14 }}>
         <div>
-          <h2>Lesson Journal — {activeContext.subjectLabel}</h2>
+          <h2>Conteúdos — {activeContext.subjectLabel}</h2>
           <p className="hint" style={{ margin: 0 }}>
-            Record taught lessons or save drafts. Copying reviewed content defaults to <strong>DRAFT</strong> and never silently records untaught classes.
+            Registre aulas ministradas ou salve rascunhos. Cópias revisadas entram sempre como <strong>RASCUNHO</strong> e nunca registram aulas não ministradas.
           </p>
         </div>
         <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -264,24 +266,34 @@ export default function ClassLessonJournalPanel({
             checked={includeCancelled}
             onChange={(e) => setIncludeCancelled(e.target.checked)}
           />
-          <span>Show cancelled entries</span>
+          <span>Mostrar cancelados</span>
         </label>
       </div>
 
+      {sharedLessonDate && !editingId && (
+        <p className="workspace-dirty-banner" role="status" style={{ marginTop: 0, marginBottom: 14 }}>
+          Data sincronizada com a aba Frequência: <strong>{sharedLessonDate}</strong>.
+        </p>
+      )}
+
       <form className="card" style={{ marginBottom: 20 }} onSubmit={handleSubmit}>
-        <h3>{editingId ? `Edit Lesson Journal (#${editingId})` : `Record Lesson in ${activeContext.subjectLabel}`}</h3>
+        <h3>{editingId ? `Editar Conteúdo (#${editingId})` : `Registrar Aula em ${activeContext.subjectLabel}`}</h3>
         <div className="form-grid">
           <label>
-            Lesson Date *
+            Data da Aula *
             <input
               name="lessonDate"
               type="date"
               value={lessonDate}
-              onChange={(e) => { setLessonDate(e.target.value); setIsDirty(true); }}
+              onChange={(e) => {
+                setLessonDate(e.target.value);
+                onSelectLessonDate?.(e.target.value);
+                setIsDirty(true);
+              }}
             />
           </label>
           <label>
-            Teaching Periods (1–12)
+            Tempos de Aula (1–12)
             <input
               name="lessonPeriods"
               type="number"
@@ -292,63 +304,63 @@ export default function ClassLessonJournalPanel({
             />
           </label>
           <label>
-            Status
+            Situação
             <select
-              aria-label="Lesson journal status"
+              aria-label="Situação do registro de conteúdo"
               value={status}
               onChange={(e) => { setStatus(e.target.value); setIsDirty(true); }}
             >
-              <option value="RECORDED">RECORDED (taught lesson)</option>
-              <option value="DRAFT">DRAFT (planned / unconfirmed)</option>
+              <option value="RECORDED">REGISTRADO (aula ministrada)</option>
+              <option value="DRAFT">RASCUNHO (planejado / não confirmado)</option>
             </select>
           </label>
           <label>
-            BNCC / Curriculum Codes (optional)
+            Códigos BNCC (opcional)
             <input
               name="lessonBncc"
               value={bnccCodes}
               onChange={(e) => { setBnccCodes(e.target.value); setIsDirty(true); }}
-              placeholder="e.g. EF08MA07, EF08MA08"
+              placeholder="Ex.: EF08MA07, EF08MA08"
             />
           </label>
           <label>
-            Topic / Lesson Title *
+            Tema / Título da Aula *
             <input
               name="lessonTopic"
               value={topic}
               onChange={(e) => { setTopic(e.target.value); setIsDirty(true); }}
-              placeholder="e.g. Linear Equations in One Variable"
+              placeholder="Ex.: Equações do 1º grau com uma incógnita"
             />
           </label>
           <label>
-            Methodology (optional)
+            Metodologia (opcional)
             <input
               name="lessonMethodology"
               value={methodology}
               onChange={(e) => { setMethodology(e.target.value); setIsDirty(true); }}
-              placeholder="e.g. Guided pair exercises"
+              placeholder="Ex.: Resolução orientada em duplas"
             />
           </label>
         </div>
 
         <label style={{ display: "block", marginBottom: 12 }}>
-          Content Summary *
+          Resumo do Conteúdo *
           <textarea
             name="lessonContent"
             rows={3}
             value={contentSummary}
             onChange={(e) => { setContentSummary(e.target.value); setIsDirty(true); }}
-            placeholder="Describe the concepts taught, examples covered, and class observations..."
+            placeholder="Descreva os conceitos trabalhados, exemplos e observações da turma..."
           />
         </label>
 
         <label style={{ display: "block", marginBottom: 12 }}>
-          Homework / Follow-Up (optional)
+          Tarefa de Casa / Encaminhamento (opcional)
           <input
             name="lessonHomework"
             value={homework}
             onChange={(e) => { setHomework(e.target.value); setIsDirty(true); }}
-            placeholder="e.g. Workbook pages 42-43"
+            placeholder="Ex.: Caderno de atividades págs. 42-43"
           />
         </label>
 

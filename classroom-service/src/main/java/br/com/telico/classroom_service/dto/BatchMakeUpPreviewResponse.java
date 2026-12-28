@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.dto;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -12,6 +13,8 @@ public record BatchMakeUpPreviewResponse(
         SchoolCalendarEventType eventType,
         String title,
         Integer teachingPeriods,
+        DayOfWeek referenceWeekday,
+        LocalDate replacesDate,
         boolean countsAsAttendance,
         boolean countsAsLessonJournal,
         boolean canApply,

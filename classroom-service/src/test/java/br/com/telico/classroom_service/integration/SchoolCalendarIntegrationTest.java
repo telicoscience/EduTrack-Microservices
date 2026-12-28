@@ -253,4 +253,48 @@ class SchoolCalendarIntegrationTest {
                                 """.formatted(period.getId(), northA.getId())))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void recordsWeekdayMakeUpWithReferenceWeekdayAndReplacesDateAndBlocksDuplicate() throws Exception {
+        String manager = TestJwtFactory.managerBearer();
+
+        // Tuesday 2026-04-21 operating with MONDAY schedule replacing 2026-04-20 (2 periods)
+        mockMvc.perform(post("/calendar-events")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "academicPeriodId": %d,
+                                  "classroomId": %d,
+                                  "eventDate": "2026-04-21",
+                                  "eventType": "INSTRUCTIONAL_DAY",
+                                  "title": "Terça com horário de segunda",
+                                  "teachingPeriods": 2,
+                                  "referenceWeekday": "MONDAY",
+                                  "replacesDate": "2026-04-20"
+                                }
+                                """.formatted(period.getId(), northA.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.referenceWeekday").value("MONDAY"))
+                .andExpect(jsonPath("$.replacesDate").value("2026-04-20"))
+                .andExpect(jsonPath("$.teachingPeriods").value(2));
+
+        // Second make-up replacing the same date on another day is rejected as 409 Conflict
+        mockMvc.perform(post("/calendar-events")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "academicPeriodId": %d,
+                                  "classroomId": %d,
+                                  "eventDate": "2026-04-28",
+                                  "eventType": "INSTRUCTIONAL_DAY",
+                                  "title": "Reposição duplicada",
+                                  "teachingPeriods": 2,
+                                  "referenceWeekday": "MONDAY",
+                                  "replacesDate": "2026-04-20"
+                                }
+                                """.formatted(period.getId(), northA.getId())))
+                .andExpect(status().isConflict());
+    }
 }

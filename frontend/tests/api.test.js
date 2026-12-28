@@ -4,15 +4,15 @@ import { createTeacher, getTeachers, getActiveTeachers, enroll, getRoster, withd
 import { createStudent, deleteStudent, getStudentById, searchStudentsByName } from "../src/api/StudentsApi.js";
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities, updateActivity, updateActivityStatus, cancelActivity } from "../src/api/ActivitiesApi.js";
-import { getStudentReportCard, recordGrade } from "../src/api/GradesApi.js";
+import { getStudentReportCard, recordGrade, recordGradesBatch } from "../src/api/GradesApi.js";
 import { login, logout } from "../src/api/AuthApi.js";
 import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatchMakeUp } from "../src/api/CalendarApi.js";
 import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
 import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
 import { applyTeachingPlan, archiveTeachingPlan, createTeachingPlan, listTeachingPlans, previewApplyTeachingPlan, searchBnccSkills } from "../src/api/TeachingPlanApi.js";
 import { finalizeDiaryClosure, getDiaryClosureStatus, listMyDiaryReminders, reopenDiaryClosure, submitDiaryClosure } from "../src/api/DiaryClosureApi.js";
-import { downloadDiaryReport, getDiaryReportPreview } from "../src/api/ReportsApi.js";
-import { clearAuthSession, resolveServiceUrls } from "../src/api/client.js";
+import { downloadDiaryReport, getDiaryReportPreview, getSupervisionOverview } from "../src/api/ReportsApi.js";
+import { clearAuthSession, isSharedDeviceMode, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -52,7 +52,7 @@ test("a missing student is distinct from an unavailable server", async t => {
   fetch.mock.mockImplementation(async () => new Response("Bad Gateway", { status: 502 }));
   await assert.rejects(getStudentById(3), /HTTP 502/);
   fetch.mock.mockImplementation(async () => { throw new TypeError("Network error"); });
-  await assert.rejects(getStudentById(3), /Could not reach/);
+  await assert.rejects(getStudentById(3), /Não foi possível alcançar/);
 });
 
 test("grade recording preserves zero distinctly from null and handles 409/503", async t => {
@@ -311,4 +311,38 @@ test("reports API fetches diary report preview and CSV/HTML exports", async t =>
     "http://localhost:8082/reports/assignments/101/diary/export?format=csv"
   );
   assert.equal(exported.filename, "edutrack-diary-report-101.csv");
+
+  await getSupervisionOverview({ academicPeriodId: 5, schoolCode: "HORIZONTE" });
+  assert.equal(
+    fetch.mock.calls[2].arguments[0],
+    "http://localhost:8082/reports/supervision/overview?academicPeriodId=5&schoolCode=HORIZONTE"
+  );
+});
+
+test("recordGrade sends Idempotency-Key header, recordGradesBatch posts to /grades/batch, and sharedDevice keeps session in memory", async t => {
+  clearAuthSession();
+  const fetch = t.mock.method(globalThis, "fetch", async (url) => {
+    if (url.endsWith("/auth/login")) {
+      return Response.json({
+        accessToken: "shared-jwt",
+        tokenType: "Bearer",
+        user: { id: 7, email: "teacher@edutrack.local", fullName: "Prof. Ana", role: "TEACHER" },
+      });
+    }
+    return Response.json({ savedCount: 1, failedCount: 0, saved: [], failed: [] });
+  });
+
+  await login("teacher@edutrack.local", "Teacher123!", { sharedDevice: true });
+  assert.equal(isSharedDeviceMode(), true);
+
+  await recordGrade({ studentId: 1, activityId: 10, score: null, excused: true }, { idempotencyKey: "idem-1-10" });
+  assert.equal(fetch.mock.calls[1].arguments[1].headers["Idempotency-Key"], "idem-1-10");
+  assert.equal(fetch.mock.calls[1].arguments[1].headers.Authorization, "Bearer shared-jwt");
+
+  await recordGradesBatch([{ studentId: 1, activityId: 10, score: 8.5 }]);
+  assert.equal(fetch.mock.calls[2].arguments[0], "http://localhost:8084/grades/batch");
+  assert.equal(fetch.mock.calls[2].arguments[1].method, "POST");
+
+  logout();
+  assert.equal(isSharedDeviceMode(), false);
 });

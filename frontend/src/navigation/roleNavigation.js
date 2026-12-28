@@ -19,30 +19,30 @@ export function getNavigationItems(role) {
   switch (role) {
     case "MANAGER":
       return [
-        { to: "/", label: "Dashboard", end: true },
-        { to: "/students", label: "Students", end: true },
-        { to: "/classrooms", label: "Classrooms" },
-        { to: "/teachers", label: "Teachers" },
-        { to: "/subjects", label: "Subjects" },
-        { to: "/academic-periods", label: "Academic Periods" },
-        { to: "/calendar", label: "Calendar" },
-        { to: "/gradebook", label: "Gradebook" },
-        { to: "/analytics", label: "Analytics" },
-        { to: "/students/search", label: "Search" },
-        { to: "/api-status", label: "API Status" },
+        { to: "/", label: "Painel", end: true },
+        { to: "/students", label: "Estudantes", end: true },
+        { to: "/classrooms", label: "Turmas" },
+        { to: "/teachers", label: "Docentes" },
+        { to: "/subjects", label: "Disciplinas" },
+        { to: "/academic-periods", label: "Períodos Letivos" },
+        { to: "/calendar", label: "Calendário" },
+        { to: "/gradebook", label: "Boletim" },
+        { to: "/analytics", label: "Indicadores" },
+        { to: "/students/search", label: "Buscar" },
+        { to: "/api-status", label: "Status das APIs" },
       ];
     case "TEACHER":
       return [
-        { to: "/", label: "My Classes", end: true },
-        { to: "/analytics", label: "Analytics" },
-        { to: "/calendar", label: "Calendar" },
-        { to: "/gradebook", label: "Gradebook" },
+        { to: "/", label: "Minhas Turmas", end: true },
+        { to: "/analytics", label: "Indicadores" },
+        { to: "/calendar", label: "Calendário" },
+        { to: "/gradebook", label: "Boletim" },
       ];
     case "STUDENT":
     case "GUARDIAN":
       return [
-        { to: "/", label: role === "STUDENT" ? "My Grades" : "My Students", end: true },
-        { to: "/analytics", label: "Analytics" },
+        { to: "/", label: role === "STUDENT" ? "Minhas Notas" : "Meus Dependentes", end: true },
+        { to: "/analytics", label: "Indicadores" },
       ];
     default:
       return [];
@@ -51,32 +51,32 @@ export function getNavigationItems(role) {
 
 export function getRouteTitle(pathname, role) {
   if (pathname === "/" || (pathname === "/gradebook" && ["STUDENT", "GUARDIAN"].includes(role))) {
-    if (role === "MANAGER") return "School Operations Dashboard";
-    if (role === "TEACHER") return "My Classes";
-    if (role === "STUDENT") return "My Grades";
-    if (role === "GUARDIAN") return "My Students";
-    return "Welcome";
+    if (role === "MANAGER") return "Painel de Supervisão e Gestão";
+    if (role === "TEACHER") return "Minhas Turmas";
+    if (role === "STUDENT") return "Minhas Notas";
+    if (role === "GUARDIAN") return "Meus Dependentes";
+    return "Boas-vindas";
   }
-  if (pathname === "/login") return "Sign In";
-  if (pathname === "/students") return "Students";
-  if (pathname === "/students/new") return "Create Student";
-  if (pathname === "/students/search") return "Search Students";
-  if (/^\/students\/\d+\/edit$/.test(pathname)) return "Edit Student";
-  if (/^\/students\/\d+$/.test(pathname)) return "Student Details";
-  if (pathname === "/classrooms") return "Classrooms";
-  if (pathname === "/classrooms/new") return "Create Classroom";
-  if (/^\/classrooms\/\d+\/edit$/.test(pathname)) return "Edit Classroom";
-  if (/^\/classrooms\/\d+$/.test(pathname)) return "Classroom Details";
-  if (pathname === "/teachers") return "Teachers";
-  if (pathname === "/teachers/new") return "Add Teacher";
-  if (pathname === "/subjects") return "Subjects";
-  if (pathname === "/academic-periods") return "Academic Periods";
-  if (pathname === "/workspace" || /^\/workspace\/\d+$/.test(pathname)) return "Teacher Workspace";
-  if (pathname === "/calendar") return "School Calendar & Make-Up Classes";
-  if (pathname === "/gradebook") return "Gradebook & Report Cards";
-  if (pathname === "/analytics") return "Learning Analytics";
-  if (pathname === "/api-status") return "API Status";
-  return "EduTrack";
+  if (pathname === "/login") return "Entrar";
+  if (pathname === "/students") return "Estudantes";
+  if (pathname === "/students/new") return "Cadastrar Estudante";
+  if (pathname === "/students/search") return "Buscar Estudantes";
+  if (/^\/students\/\d+\/edit$/.test(pathname)) return "Editar Estudante";
+  if (/^\/students\/\d+$/.test(pathname)) return "Detalhes do Estudante";
+  if (pathname === "/classrooms") return "Turmas";
+  if (pathname === "/classrooms/new") return "Cadastrar Turma";
+  if (/^\/classrooms\/\d+\/edit$/.test(pathname)) return "Editar Turma";
+  if (/^\/classrooms\/\d+$/.test(pathname)) return "Detalhes da Turma";
+  if (pathname === "/teachers") return "Docentes";
+  if (pathname === "/teachers/new") return "Cadastrar Docente";
+  if (pathname === "/subjects") return "Disciplinas";
+  if (pathname === "/academic-periods") return "Períodos Letivos";
+  if (pathname === "/workspace" || /^\/workspace\/\d+$/.test(pathname)) return "Diário do Professor";
+  if (pathname === "/calendar") return "Calendário Escolar e Reposições";
+  if (pathname === "/gradebook") return "Boletim e Notas";
+  if (pathname === "/analytics") return "Indicadores de Aprendizagem";
+  if (pathname === "/api-status") return "Status das APIs";
+  return "Boletim+";
 }
 
 export function getSafeReturnPath(fromPath, role) {

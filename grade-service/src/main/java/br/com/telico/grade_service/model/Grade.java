@@ -59,6 +59,12 @@ public class Grade {
     @Column(precision = 6, scale = 2)
     private BigDecimal score;
 
+    @Column(nullable = false)
+    private boolean excused = false;
+
+    @Column(name = "idempotency_key", unique = true, length = 128)
+    private String idempotencyKey;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private GradeStatus status = GradeStatus.DRAFT;
@@ -164,6 +170,22 @@ public class Grade {
 
     public void setScore(BigDecimal score) {
         this.score = score;
+    }
+
+    public boolean isExcused() {
+        return excused;
+    }
+
+    public void setExcused(boolean excused) {
+        this.excused = excused;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
+    }
+
+    public void setIdempotencyKey(String idempotencyKey) {
+        this.idempotencyKey = idempotencyKey;
     }
 
     public GradeStatus getStatus() {

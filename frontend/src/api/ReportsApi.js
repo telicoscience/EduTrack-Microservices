@@ -1,5 +1,17 @@
 import { classroomUrl, getAuthToken, request } from "./client.js";
 
+export function getSupervisionOverview({ academicPeriodId, schoolCode } = {}, signal) {
+  const params = new URLSearchParams();
+  if (academicPeriodId != null && academicPeriodId !== "") {
+    params.set("academicPeriodId", String(academicPeriodId));
+  }
+  if (schoolCode != null && schoolCode !== "") {
+    params.set("schoolCode", String(schoolCode));
+  }
+  const qs = params.toString() ? `?${params.toString()}` : "";
+  return request(`${classroomUrl}/reports/supervision/overview${qs}`, { signal });
+}
+
 export function getDiaryReportPreview(assignmentId, { includeDraftJournals = false } = {}, signal) {
   const qs = includeDraftJournals ? "?includeDraftJournals=true" : "";
   return request(`${classroomUrl}/reports/assignments/${assignmentId}/diary${qs}`, { signal });

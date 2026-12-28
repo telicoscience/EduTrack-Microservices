@@ -36,6 +36,7 @@ export default function GradebookPage() {
 
   const [activityId, setActivityId] = useState("");
   const [scoreInput, setScoreInput] = useState("");
+  const [excused, setExcused] = useState(false);
   const [status, setStatus] = useState("DRAFT");
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
@@ -82,14 +83,14 @@ export default function GradebookPage() {
   async function handleRecordGrade(event) {
     event.preventDefault();
     if (!activeStudentId || !activityId) {
-      setSaveError("Select both a student and an activity.");
+      setSaveError("Selecione o estudante e a avaliação.");
       return;
     }
 
-    const trimmedScore = scoreInput.trim();
+    const trimmedScore = excused ? "" : scoreInput.trim().replace(",", ".");
     const numericScore = trimmedScore === "" ? null : Number(trimmedScore);
     if (trimmedScore !== "" && Number.isNaN(numericScore)) {
-      setSaveError("Enter a valid numeric score or leave blank for pending.");
+      setSaveError("Informe uma nota numérica válida ou deixe em branco para pendente.");
       return;
     }
 
@@ -104,22 +105,25 @@ export default function GradebookPage() {
       if (existingGrade) {
         await updateGrade(existingGrade.id, {
           score: numericScore,
+          excused,
           status,
-          reason: reason.trim() || "Updated via EduTrack Web gradebook",
+          reason: reason.trim() || "Atualizada pelo Boletim Web",
           expectedVersion: existingGrade.version,
         });
-        setSaveMessage("Grade updated and audit history recorded.");
+        setSaveMessage("Nota atualizada e histórico de auditoria registrado.");
       } else {
         await recordGrade({
           studentId: Number(activeStudentId),
           activityId: Number(activityId),
           score: numericScore,
+          excused,
           status,
-          reason: reason.trim() || "Recorded via EduTrack Web gradebook",
+          reason: reason.trim() || "Registrada pelo Boletim Web",
         });
-        setSaveMessage("Grade recorded and audit history created.");
+        setSaveMessage("Nota registrada e histórico de auditoria criado.");
       }
       setScoreInput("");
+      setExcused(false);
       setReason("");
       setRefreshTick(v => v + 1);
     } catch (err) {
@@ -133,9 +137,9 @@ export default function GradebookPage() {
     <section>
       <div className="page-header">
         <div>
-          <h1>Gradebook &amp; Report Cards</h1>
+          <h1>Boletim e Notas</h1>
           <p className="hint">
-            Use sample data only. Blank scores stay pending (—) and are kept distinct from zero (0.00).
+            Dados sintéticos de desenvolvimento. Em branco = pendente (—); 0 = nota zero; ausência justificada = dispensado do cálculo.
           </p>
         </div>
         <button
@@ -144,7 +148,7 @@ export default function GradebookPage() {
           disabled={!activeStudentId || reportLoading}
           onClick={() => setRefreshTick(v => v + 1)}
         >
-          Refresh
+          Atualizar
         </button>
       </div>
 
@@ -236,16 +240,28 @@ export default function GradebookPage() {
             </select>
           </label>
           <label>
-            Score (blank = pending, 0 = zero)
+            Nota (em branco = pendente, 0 = zero)
             <input
               name="score"
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Leave blank for pending"
-              value={scoreInput}
+              type="text"
+              inputMode="decimal"
+              disabled={excused}
+              placeholder={excused ? "Dispensado (justificado)" : "Ex.: 7,5 ou em branco"}
+              value={excused ? "" : scoreInput}
               onChange={e => setScoreInput(e.target.value)}
             />
+          </label>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, paddingTop: 22 }}>
+            <input
+              type="checkbox"
+              checked={excused}
+              onChange={e => {
+                setExcused(e.target.checked);
+                if (e.target.checked) setScoreInput("");
+              }}
+              style={{ width: "auto" }}
+            />
+            <span>Ausência justificada (dispensado)</span>
           </label>
           <label>
             Status
@@ -328,8 +344,20 @@ export default function GradebookPage() {
                       <td><span className="badge">{entry.publicationStatus}</span></td>
                       <td><span className="badge">{entry.academicResult}</span></td>
                       <td>
-                        {entry.policy.code} v{entry.policy.policyVersion} (pass ≥ {entry.policy.passingScore},{" "}
-                        {entry.policy.averageStrategy}, {entry.policy.recoveryStrategy})
+                        <details>
+                          <summary style={{ cursor: "pointer" }}>
+                            {entry.policy.code} v{entry.policy.policyVersion} (mín. {entry.policy.passingScore}) — Como foi calculada?
+                          </summary>
+                          <div className="hint" style={{ marginTop: 6 }}>
+                            Estratégia: <strong>{entry.policy.averageStrategy}</strong> · Recuperação:{" "}
+                            <strong>{entry.policy.recoveryStrategy}</strong>.
+                            {entry.grades?.length > 0 && (
+                              <div>
+                                Avaliações: {entry.grades.map((g) => `${g.activityTitle}: ${g.excused ? "Dispensado" : formatScore(g.score)} (peso ${g.activityWeight})`).join(" · ")}
+                              </div>
+                            )}
+                          </div>
+                        </details>
                       </td>
                     </tr>
                   ))}

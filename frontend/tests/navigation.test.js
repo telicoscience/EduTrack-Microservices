@@ -7,40 +7,40 @@ import {
   isManagerOnlyPath,
 } from "../src/navigation/roleNavigation.js";
 
-test("role navigation separates manager operations from teacher, student and guardian tasks", () => {
+test("role navigation separates manager operations from teacher, student and guardian tasks in pt-BR", () => {
   assert.deepEqual(getNavigationItems(null), []);
 
   const managerLabels = getNavigationItems("MANAGER").map((i) => i.label);
-  assert.ok(managerLabels.includes("Dashboard"));
-  assert.ok(managerLabels.includes("Students"));
-  assert.ok(managerLabels.includes("Classrooms"));
-  assert.ok(managerLabels.includes("Teachers"));
-  assert.ok(managerLabels.includes("Subjects"));
-  assert.ok(managerLabels.includes("Academic Periods"));
-  assert.ok(managerLabels.includes("Calendar"));
-  assert.ok(managerLabels.includes("API Status"));
+  assert.ok(managerLabels.includes("Painel"));
+  assert.ok(managerLabels.includes("Estudantes"));
+  assert.ok(managerLabels.includes("Turmas"));
+  assert.ok(managerLabels.includes("Docentes"));
+  assert.ok(managerLabels.includes("Disciplinas"));
+  assert.ok(managerLabels.includes("Períodos Letivos"));
+  assert.ok(managerLabels.includes("Calendário"));
+  assert.ok(managerLabels.includes("Status das APIs"));
 
   const teacherLabels = getNavigationItems("TEACHER").map((i) => i.label);
-  assert.deepEqual(teacherLabels, ["My Classes", "Analytics", "Calendar", "Gradebook"]);
+  assert.deepEqual(teacherLabels, ["Minhas Turmas", "Indicadores", "Calendário", "Boletim"]);
 
   const studentLabels = getNavigationItems("STUDENT").map((i) => i.label);
-  assert.deepEqual(studentLabels, ["My Grades", "Analytics"]);
+  assert.deepEqual(studentLabels, ["Minhas Notas", "Indicadores"]);
 
   const guardianLabels = getNavigationItems("GUARDIAN").map((i) => i.label);
-  assert.deepEqual(guardianLabels, ["My Students", "Analytics"]);
+  assert.deepEqual(guardianLabels, ["Meus Dependentes", "Indicadores"]);
 });
 
-test("route titles reflect the active route and role home", () => {
-  assert.equal(getRouteTitle("/", null), "Welcome");
-  assert.equal(getRouteTitle("/", "MANAGER"), "School Operations Dashboard");
-  assert.equal(getRouteTitle("/", "TEACHER"), "My Classes");
-  assert.equal(getRouteTitle("/", "STUDENT"), "My Grades");
-  assert.equal(getRouteTitle("/", "GUARDIAN"), "My Students");
-  assert.equal(getRouteTitle("/login", null), "Sign In");
-  assert.equal(getRouteTitle("/gradebook", "TEACHER"), "Gradebook & Report Cards");
-  assert.equal(getRouteTitle("/calendar", "MANAGER"), "School Calendar & Make-Up Classes");
-  assert.equal(getRouteTitle("/classrooms/42", "MANAGER"), "Classroom Details");
-  assert.equal(getRouteTitle("/students/7/edit", "MANAGER"), "Edit Student");
+test("route titles reflect the active route and role home in pt-BR", () => {
+  assert.equal(getRouteTitle("/", null), "Boas-vindas");
+  assert.equal(getRouteTitle("/", "MANAGER"), "Painel de Supervisão e Gestão");
+  assert.equal(getRouteTitle("/", "TEACHER"), "Minhas Turmas");
+  assert.equal(getRouteTitle("/", "STUDENT"), "Minhas Notas");
+  assert.equal(getRouteTitle("/", "GUARDIAN"), "Meus Dependentes");
+  assert.equal(getRouteTitle("/login", null), "Entrar");
+  assert.equal(getRouteTitle("/gradebook", "TEACHER"), "Boletim e Notas");
+  assert.equal(getRouteTitle("/calendar", "MANAGER"), "Calendário Escolar e Reposições");
+  assert.equal(getRouteTitle("/classrooms/42", "MANAGER"), "Detalhes da Turma");
+  assert.equal(getRouteTitle("/students/7/edit", "MANAGER"), "Editar Estudante");
 });
 
 test("safe return path blocks non-managers from redirecting into manager-only routes", () => {

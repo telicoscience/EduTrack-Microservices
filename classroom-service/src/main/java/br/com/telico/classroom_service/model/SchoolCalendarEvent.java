@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.model;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -50,11 +51,21 @@ public class SchoolCalendarEvent {
     @Column(name = "teaching_periods", nullable = false)
     private Integer teachingPeriods;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "reference_weekday", length = 16)
+    private DayOfWeek referenceWeekday;
+
+    @Column(name = "replaces_date")
+    private LocalDate replacesDate;
+
     @Column(nullable = false)
     private boolean active = true;
 
     @Column(name = "active_scope_key", unique = true, length = 160)
     private String activeScopeKey;
+
+    @Column(name = "active_replaces_key", unique = true, length = 160)
+    private String activeReplacesKey;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
@@ -73,6 +84,21 @@ public class SchoolCalendarEvent {
                 ? "CLS:" + classroomId
                 : "SCH:" + (schoolCode != null && !schoolCode.isBlank() ? schoolCode : "GLOBAL");
         return academicPeriodId + ":" + scope + ":" + eventDate + ":" + eventType.name();
+    }
+
+    public static String buildActiveReplacesKey(
+            Long academicPeriodId,
+            Long classroomId,
+            String schoolCode,
+            LocalDate replacesDate
+    ) {
+        if (replacesDate == null) {
+            return null;
+        }
+        String scope = classroomId != null
+                ? "CLS:" + classroomId
+                : "SCH:" + (schoolCode != null && !schoolCode.isBlank() ? schoolCode : "GLOBAL");
+        return academicPeriodId + ":" + scope + ":REPLACES:" + replacesDate;
     }
 
     public SchoolCalendarEvent() {
@@ -150,6 +176,22 @@ public class SchoolCalendarEvent {
         this.teachingPeriods = teachingPeriods;
     }
 
+    public DayOfWeek getReferenceWeekday() {
+        return referenceWeekday;
+    }
+
+    public void setReferenceWeekday(DayOfWeek referenceWeekday) {
+        this.referenceWeekday = referenceWeekday;
+    }
+
+    public LocalDate getReplacesDate() {
+        return replacesDate;
+    }
+
+    public void setReplacesDate(LocalDate replacesDate) {
+        this.replacesDate = replacesDate;
+    }
+
     public boolean isActive() {
         return active;
     }
@@ -164,6 +206,14 @@ public class SchoolCalendarEvent {
 
     public void setActiveScopeKey(String activeScopeKey) {
         this.activeScopeKey = activeScopeKey;
+    }
+
+    public String getActiveReplacesKey() {
+        return activeReplacesKey;
+    }
+
+    public void setActiveReplacesKey(String activeReplacesKey) {
+        this.activeReplacesKey = activeReplacesKey;
     }
 
     public Instant getCreatedAt() {

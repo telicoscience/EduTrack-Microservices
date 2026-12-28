@@ -220,7 +220,7 @@ stop_service() {
     local waited=0
     while (kill -0 -- "-$pid" >/dev/null 2>&1 || kill -0 "$pid" >/dev/null 2>&1) && (( waited < 8 )); do
       sleep 1
-      ((waited++))
+      ((++waited))
     done
     if kill -0 -- "-$pid" >/dev/null 2>&1 || kill -0 "$pid" >/dev/null 2>&1; then
       kill -KILL -- "-$pid" >/dev/null 2>&1 || kill -KILL "$pid" >/dev/null 2>&1 || true

@@ -12,12 +12,21 @@ import {
 } from "../api/CalendarApi";
 
 const EVENT_TYPE_LABELS = {
-  MAKE_UP_SATURDAY: "Make-Up Saturday",
-  INSTRUCTIONAL_DAY: "Instructional Day",
-  HOLIDAY: "Holiday",
-  RECESS: "Recess",
-  PEDAGOGICAL_MEETING: "Pedagogical Meeting",
-  EXAM_WINDOW: "Exam Window",
+  MAKE_UP_SATURDAY: "Sábado Letivo (Reposição)",
+  INSTRUCTIONAL_DAY: "Dia Letivo / Reposição",
+  HOLIDAY: "Feriado",
+  RECESS: "Recesso",
+  PEDAGOGICAL_MEETING: "Reunião Pedagógica",
+  EXAM_WINDOW: "Período de Provas",
+};
+
+const WEEKDAY_LABELS = {
+  MONDAY: "Segunda-feira",
+  TUESDAY: "Terça-feira",
+  WEDNESDAY: "Quarta-feira",
+  THURSDAY: "Quinta-feira",
+  FRIDAY: "Sexta-feira",
+  SATURDAY: "Sábado",
 };
 
 function formatClassroom(c) {
@@ -49,9 +58,11 @@ export default function CalendarPage() {
   const [batchPeriodId, setBatchPeriodId] = useState("");
   const [batchDate, setBatchDate] = useState("");
   const [batchType, setBatchType] = useState("MAKE_UP_SATURDAY");
-  const [batchTitle, setBatchTitle] = useState("Instructional Saturday Make-Up");
+  const [batchTitle, setBatchTitle] = useState("Sábado Letivo de Reposição");
   const [batchDescription, setBatchDescription] = useState("");
   const [batchPeriodsCount, setBatchPeriodsCount] = useState("4");
+  const [batchReferenceWeekday, setBatchReferenceWeekday] = useState("");
+  const [batchReplacesDate, setBatchReplacesDate] = useState("");
   const [selectedClassroomIds, setSelectedClassroomIds] = useState([]);
   const [skipConflicts, setSkipConflicts] = useState(false);
   const [preview, setPreview] = useState(null);
@@ -66,6 +77,8 @@ export default function CalendarPage() {
   const [singleType, setSingleType] = useState("HOLIDAY");
   const [singleTitle, setSingleTitle] = useState("");
   const [singleTeachingPeriods, setSingleTeachingPeriods] = useState("0");
+  const [singleReferenceWeekday, setSingleReferenceWeekday] = useState("");
+  const [singleReplacesDate, setSingleReplacesDate] = useState("");
   const [singleBusy, setSingleBusy] = useState(false);
   const [singleFeedback, setSingleFeedback] = useState({ message: "", error: "" });
 
@@ -175,6 +188,8 @@ export default function CalendarPage() {
       title: batchTitle.trim(),
       description: batchDescription.trim() || null,
       teachingPeriods: Number(batchPeriodsCount),
+      referenceWeekday: batchReferenceWeekday || null,
+      replacesDate: batchReplacesDate || null,
       classroomIds: selectedClassroomIds,
       skipConflicts: overrideSkip,
     };
@@ -235,9 +250,13 @@ export default function CalendarPage() {
         eventType: singleType,
         title: singleTitle.trim(),
         teachingPeriods: Number(singleTeachingPeriods || 0),
+        referenceWeekday: singleReferenceWeekday || null,
+        replacesDate: singleReplacesDate || null,
       });
       setSingleTitle("");
-      setSingleFeedback({ message: "Calendar event created.", error: "" });
+      setSingleReferenceWeekday("");
+      setSingleReplacesDate("");
+      setSingleFeedback({ message: "Evento criado no calendário escolar.", error: "" });
       setReloadKey((k) => k + 1);
     } catch (err) {
       setSingleFeedback({ message: "", error: err.message || "Could not create calendar event." });
@@ -360,12 +379,34 @@ export default function CalendarPage() {
                     />
                   </label>
                   <label>
-                    Notes (optional)
+                    Observações (opcional)
                     <input
                       name="batchDescription"
                       value={batchDescription}
                       onChange={(e) => { setBatchDescription(e.target.value); setPreview(null); }}
-                      placeholder="e.g. Follows Monday timetable"
+                      placeholder="Ex.: Segue grade de segunda-feira"
+                    />
+                  </label>
+                  <label>
+                    Grade de referência (opcional)
+                    <select
+                      aria-label="Dia da semana de referência no lote"
+                      value={batchReferenceWeekday}
+                      onChange={(e) => { setBatchReferenceWeekday(e.target.value); setPreview(null); }}
+                    >
+                      <option value="">Grade do próprio dia</option>
+                      {Object.entries(WEEKDAY_LABELS).map(([k, lbl]) => (
+                        <option key={k} value={k}>Horário de {lbl}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Data reposta (opcional)
+                    <input
+                      name="batchReplacesDate"
+                      type="date"
+                      value={batchReplacesDate}
+                      onChange={(e) => { setBatchReplacesDate(e.target.value); setPreview(null); }}
                     />
                   </label>
                 </div>
@@ -570,13 +611,38 @@ export default function CalendarPage() {
                   />
                 </label>
                 <label>
-                  Title *
+                  Título *
                   <input
                     value={singleTitle}
                     onChange={(e) => setSingleTitle(e.target.value)}
-                    placeholder="e.g. National Holiday"
+                    placeholder="Ex.: Terça com horário de segunda"
                   />
                 </label>
+                {(singleType === "INSTRUCTIONAL_DAY" || singleType === "MAKE_UP_SATURDAY") && (
+                  <>
+                    <label>
+                      Grade de referência (opcional)
+                      <select
+                        aria-label="Dia da semana de referência"
+                        value={singleReferenceWeekday}
+                        onChange={(e) => setSingleReferenceWeekday(e.target.value)}
+                      >
+                        <option value="">Grade do próprio dia</option>
+                        {Object.entries(WEEKDAY_LABELS).map(([k, lbl]) => (
+                          <option key={k} value={k}>Horário de {lbl}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Data reposta (opcional)
+                      <input
+                        type="date"
+                        value={singleReplacesDate}
+                        onChange={(e) => setSingleReplacesDate(e.target.value)}
+                      />
+                    </label>
+                  </>
+                )}
               </div>
               {singleFeedback.error && <p className="error" role="alert">{singleFeedback.error}</p>}
               {singleFeedback.message && <p className="success" role="status">{singleFeedback.message}</p>}
@@ -664,6 +730,13 @@ export default function CalendarPage() {
                   <td>
                     <div><strong>{ev.title}</strong></div>
                     {ev.description && <div className="hint">{ev.description}</div>}
+                    {(ev.referenceWeekday || ev.replacesDate) && (
+                      <div className="hint">
+                        {ev.referenceWeekday ? `Grade de ${WEEKDAY_LABELS[ev.referenceWeekday] || ev.referenceWeekday}` : ""}
+                        {ev.referenceWeekday && ev.replacesDate ? " · " : ""}
+                        {ev.replacesDate ? `Repõe ${ev.replacesDate}` : ""}
+                      </div>
+                    )}
                   </td>
                   <td><span className="badge">{EVENT_TYPE_LABELS[ev.eventType] || ev.eventType}</span></td>
                   <td>

@@ -10,16 +10,20 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.telico.grade_service.dto.BatchGradeRequest;
+import br.com.telico.grade_service.dto.BatchGradeResponse;
 import br.com.telico.grade_service.dto.GradeHistoryResponse;
 import br.com.telico.grade_service.dto.GradeResponse;
 import br.com.telico.grade_service.dto.RecordGradeRequest;
 import br.com.telico.grade_service.dto.StudentAverageResponse;
 import br.com.telico.grade_service.dto.UpdateGradeRequest;
 import br.com.telico.grade_service.model.GradeStatus;
+import br.com.telico.grade_service.service.GradeBatchService;
 import br.com.telico.grade_service.service.GradeService;
 import br.com.telico.grade_service.service.ReportCardService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,10 +37,16 @@ import jakarta.validation.Valid;
 public class GradeController {
 
     private final GradeService gradeService;
+    private final GradeBatchService gradeBatchService;
     private final ReportCardService reportCardService;
 
-    public GradeController(GradeService gradeService, ReportCardService reportCardService) {
+    public GradeController(
+            GradeService gradeService,
+            GradeBatchService gradeBatchService,
+            ReportCardService reportCardService
+    ) {
         this.gradeService = gradeService;
+        this.gradeBatchService = gradeBatchService;
         this.reportCardService = reportCardService;
     }
 
@@ -94,9 +104,20 @@ public class GradeController {
     }
 
     @PostMapping
-    @Operation(summary = "Record a grade", description = "Validates studentId in student-service and activityId in activity-service. Score may be null (pending) or >= 0.00 up to activity.maxScore.")
-    public ResponseEntity<GradeResponse> record(@Valid @RequestBody RecordGradeRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(gradeService.record(request));
+    @Operation(summary = "Record a grade", description = "Validates studentId in student-service and activityId in activity-service. Supports optional Idempotency-Key header, excused flag, and score null (pending) or >= 0.00 up to activity.maxScore.")
+    public ResponseEntity<GradeResponse> record(
+            @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody RecordGradeRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(gradeService.record(request, idempotencyKey));
+    }
+
+    @PostMapping("/batch")
+    @Operation(summary = "Record or update a batch of grades with item-level partial success", description = "Saves each valid entry independently and returns 207 Multi-Status when some entries fail, preserving every confirmed grade.")
+    public ResponseEntity<BatchGradeResponse> recordBatch(@Valid @RequestBody BatchGradeRequest request) {
+        BatchGradeResponse result = gradeBatchService.processBatch(request);
+        HttpStatus status = result.failedCount() > 0 ? HttpStatus.MULTI_STATUS : HttpStatus.OK;
+        return ResponseEntity.status(status).body(result);
     }
 
     @PutMapping("/{id}")

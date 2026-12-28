@@ -5,10 +5,10 @@ import { useAuth } from "../context/useAuth";
 import { getSafeReturnPath } from "../navigation/roleNavigation";
 
 const SYNTHETIC_DEV_ACCOUNTS = [
-  { role: "MANAGER", email: "manager@edutrack.local", password: "Manager123!" },
-  { role: "TEACHER", email: "teacher@edutrack.local", password: "Teacher123!" },
-  { role: "STUDENT", email: "student@edutrack.local", password: "Student123!" },
-  { role: "GUARDIAN", email: "guardian@edutrack.local", password: "Guardian123!" },
+  { role: "MANAGER", label: "Direção / Gestão", email: "manager@edutrack.local", password: "Manager123!" },
+  { role: "TEACHER", label: "Professor", email: "teacher@edutrack.local", password: "Teacher123!" },
+  { role: "STUDENT", label: "Estudante", email: "student@edutrack.local", password: "Student123!" },
+  { role: "GUARDIAN", label: "Responsável", email: "guardian@edutrack.local", password: "Guardian123!" },
 ];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [sharedDevice, setSharedDevice] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -35,18 +36,18 @@ export default function LoginPage() {
     const nextErrors = {};
 
     if (!trimmedEmail) {
-      nextErrors.email = "Enter your email address.";
+      nextErrors.email = "Informe seu e-mail institucional.";
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Enter a valid email address (for example, teacher@edutrack.local).";
+      nextErrors.email = "Informe um e-mail válido (por exemplo, teacher@edutrack.local).";
     }
 
     if (!password) {
-      nextErrors.password = "Enter your password.";
+      nextErrors.password = "Informe sua senha.";
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
-      setError("Check the highlighted fields and try again.");
+      setError("Revise os campos destacados antes de entrar.");
       if (nextErrors.email) {
         emailRef.current?.focus();
       } else if (nextErrors.password) {
@@ -59,11 +60,11 @@ export default function LoginPage() {
     setSubmitting(true);
     setError("");
     try {
-      const session = await signIn(trimmedEmail, password);
+      const session = await signIn(trimmedEmail, password, { sharedDevice });
       const destination = getSafeReturnPath(returnFrom, session?.user?.role);
       navigate(destination, { replace: true });
     } catch (err) {
-      setError(err.message || "Unable to sign in. Verify your email and password and try again.");
+      setError(err.message || "Não foi possível entrar. Verifique e-mail e senha e tente novamente.");
       passwordRef.current?.focus();
     } finally {
       setSubmitting(false);
@@ -79,123 +80,143 @@ export default function LoginPage() {
 
   return (
     <section className="access-layout">
-      <OrbitHeader heading="p" role="School portal" title="Welcome to EduTrack"
-        subtitle="Your classes, grades and school records in one place." />
+      <OrbitHeader
+        heading="p"
+        role="Portal escolar"
+        title="Boas-vindas ao Boletim+"
+        subtitle="Diário escolar, notas, frequência e supervisão em um só lugar."
+      />
       <div className="access-form">
-      <h1>Sign In</h1>
-      <p id="login-email-hint">Use your school email and password.</p>
+        <h1>Entrar</h1>
+        <p id="login-email-hint">Use seu e-mail escolar e sua senha.</p>
 
-      {user && !submitting && (
-        <div className="card" style={{ marginBottom: 20 }}>
-          <p>
-            Signed in as <strong>{user.fullName}</strong> ({user.email}){" "}
-            <span className="badge">{user.role}</span>
-          </p>
-          <button type="button" className="button secondary" onClick={signOut}>
-            Sign out of current session
-          </button>
-        </div>
-      )}
-
-      <form
-        className="card"
-        onSubmit={handleSubmit}
-        aria-label="Sign in form"
-        aria-busy={submitting}
-        noValidate
-      >
-        <div className="form-grid">
-          <div className="field-group">
-            <label htmlFor="login-email">Email *</label>
-            <input
-              ref={emailRef}
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="username"
-              required
-              aria-invalid={Boolean(fieldErrors.email)}
-              aria-describedby={fieldErrors.email ? "login-email-error" : "login-email-hint"}
-              value={email}
-              onChange={(e) => {
-                setEmail(e.target.value);
-                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
-              }}
-            />
-            {fieldErrors.email && (
-              <span id="login-email-error" className="field-error" role="alert">
-                {fieldErrors.email}
-              </span>
-            )}
+        {user && !submitting && (
+          <div className="card" style={{ marginBottom: 20 }}>
+            <p>
+              Sessão ativa: <strong>{user.fullName}</strong> ({user.email}){" "}
+              <span className="badge">{user.role}</span>
+            </p>
+            <button type="button" className="button secondary" onClick={signOut}>
+              Sair da sessão atual
+            </button>
           </div>
-
-          <div className="field-group">
-            <label htmlFor="login-password">Password *</label>
-            <div className="password-field">
-              <input
-                ref={passwordRef}
-                id="login-password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                required
-                aria-invalid={Boolean(fieldErrors.password)}
-                aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
-                value={password}
-                onChange={(e) => {
-                  setPassword(e.target.value);
-                  if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: "" }));
-                }}
-              />
-              <button
-                type="button"
-                className="button secondary password-toggle"
-                aria-pressed={showPassword}
-                aria-controls="login-password"
-                onClick={() => setShowPassword((prev) => !prev)}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
-            </div>
-            {fieldErrors.password && (
-              <span id="login-password-error" className="field-error" role="alert">
-                {fieldErrors.password}
-              </span>
-            )}
-          </div>
-        </div>
-
-        {error && (
-          <p role="alert" className="error load-error">
-            {error}
-          </p>
         )}
 
-        <div className="actions">
-          <button type="submit" className="button" disabled={submitting}>
-            {submitting ? "Signing in…" : "Sign in"}
-          </button>
-        </div>
-      </form>
+        <form
+          className="card"
+          onSubmit={handleSubmit}
+          aria-label="Formulário de acesso"
+          aria-busy={submitting}
+          noValidate
+        >
+          <div className="form-grid">
+            <div className="field-group">
+              <label htmlFor="login-email">E-mail *</label>
+              <input
+                ref={emailRef}
+                id="login-email"
+                name="email"
+                type="email"
+                autoComplete="username"
+                required
+                aria-invalid={Boolean(fieldErrors.email)}
+                aria-describedby={fieldErrors.email ? "login-email-error" : "login-email-hint"}
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: "" }));
+                }}
+              />
+              {fieldErrors.email && (
+                <span id="login-email-error" className="field-error" role="alert">
+                  {fieldErrors.email}
+                </span>
+              )}
+            </div>
 
-      <section className="demo" aria-labelledby="dev-accounts-heading">
-        <h2 id="dev-accounts-heading">Demo accounts</h2>
-        <p>Choose a role to fill the form with sample credentials.</p>
-        <div className="actions">
-          {SYNTHETIC_DEV_ACCOUNTS.map((acc) => (
-            <button
-              key={acc.role}
-              type="button"
-              className="button secondary"
-              onClick={() => fillSyntheticAccount(acc)}
-              aria-label={`Fill ${acc.role}`}
-            >
+            <div className="field-group">
+              <label htmlFor="login-password">Senha *</label>
+              <div className="password-field">
+                <input
+                  ref={passwordRef}
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  required
+                  aria-invalid={Boolean(fieldErrors.password)}
+                  aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
+                  value={password}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: "" }));
+                  }}
+                />
+                <button
+                  type="button"
+                  className="button secondary password-toggle"
+                  aria-pressed={showPassword}
+                  aria-controls="login-password"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                >
+                  {showPassword ? "Ocultar" : "Mostrar"}
+                </button>
+              </div>
+              {fieldErrors.password && (
+                <span id="login-password-error" className="field-error" role="alert">
+                  {fieldErrors.password}
+                </span>
+              )}
+            </div>
+          </div>
 
-              {acc.role}
+          <label
+            htmlFor="login-shared-device"
+            style={{ display: "flex", alignItems: "flex-start", gap: 8, margin: "12px 0" }}
+          >
+            <input
+              id="login-shared-device"
+              name="sharedDevice"
+              type="checkbox"
+              checked={sharedDevice}
+              onChange={(e) => setSharedDevice(e.target.checked)}
+              style={{ width: "auto", marginTop: 4 }}
+            />
+            <span>
+              <strong>Computador compartilhado</strong> — manter sessão e rascunhos apenas em memória, sem gravar dados neste navegador.
+            </span>
+          </label>
+
+          {error && (
+            <p role="alert" className="error load-error">
+              {error}
+            </p>
+          )}
+
+          <div className="actions">
+            <button type="submit" className="button" disabled={submitting}>
+              {submitting ? "Entrando…" : "Entrar"}
             </button>
-          ))}
-        </div>
-      </section>
+          </div>
+        </form>
+
+        <section className="demo" aria-labelledby="dev-accounts-heading">
+          <h2 id="dev-accounts-heading">Contas sintéticas de demonstração</h2>
+          <p>Escolha um perfil fictício para preencher o formulário de teste local.</p>
+          <div className="actions">
+            {SYNTHETIC_DEV_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.role}
+                type="button"
+                className="button secondary"
+                onClick={() => fillSyntheticAccount(acc)}
+                aria-label={`Preencher conta de ${acc.label}`}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+        </section>
       </div>
     </section>
   );

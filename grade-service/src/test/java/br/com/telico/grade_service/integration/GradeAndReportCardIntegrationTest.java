@@ -266,6 +266,90 @@ public class GradeAndReportCardIntegrationTest {
     }
 
     @Test
+    void shouldSupportIdempotencyKeyExcusedFlagAndPartialSuccessBatch() throws Exception {
+        String manager = TestJwtFactory.managerBearer();
+        when(studentServiceClient.getStudent(2L)).thenReturn(
+                new StudentSummary(2L, "Ana Demo", "2026-002", "Active")
+        );
+        when(studentServiceClient.getStudent(3L)).thenReturn(
+                new StudentSummary(3L, "Bruno Demo", "2026-003", "Active")
+        );
+
+        // 1. Excused with numeric score must fail (400)
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 1, "activityId": 10, "score": 5.00, "excused": true }
+                                """))
+                .andExpect(status().isBadRequest());
+
+        // 2. Idempotency-Key deduplicates retried POST /grades without creating duplicate or 409
+        MvcResult first = mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .header("Idempotency-Key", "idem-stu1-act10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 1, "activityId": 10, "score": null, "excused": true, "status": "PUBLISHED" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.excused").value(true))
+                .andReturn();
+        Long firstId = objectMapper.readTree(first.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/grades")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .header("Idempotency-Key", "idem-stu1-act10")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                { "studentId": 1, "activityId": 10, "score": null, "excused": true, "status": "PUBLISHED" }
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(firstId))
+                .andExpect(jsonPath("$.excused").value(true));
+
+        // 3. Batch endpoint persists valid items and reports invalid ones with 207 Multi-Status
+        mockMvc.perform(post("/grades/batch")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "studentId": 2, "activityId": 10, "score": 8.50, "status": "DRAFT", "idempotencyKey": "batch-2-10" },
+                                    { "studentId": 3, "activityId": 10, "score": 11.00, "status": "DRAFT", "idempotencyKey": "batch-3-10" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isMultiStatus())
+                .andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.savedCount").value(1))
+                .andExpect(jsonPath("$.failedCount").value(1))
+                .andExpect(jsonPath("$.partialSuccess").value(true))
+                .andExpect(jsonPath("$.saved[0].studentId").value(2))
+                .andExpect(jsonPath("$.failed[0].studentId").value(3));
+
+        // Confirmed item from partial batch remained saved in database
+        assertEquals(2, gradeRepository.count());
+
+        // Resending only the corrected failed item succeeds with 200 OK
+        mockMvc.perform(post("/grades/batch")
+                        .header(HttpHeaders.AUTHORIZATION, manager)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "items": [
+                                    { "studentId": 3, "activityId": 10, "score": 9.00, "status": "DRAFT", "idempotencyKey": "batch-3-10" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.savedCount").value(1))
+                .andExpect(jsonPath("$.failedCount").value(0));
+
+        assertEquals(3, gradeRepository.count());
+    }
+
+    @Test
     void shouldExposeGradeAndReportCardEndpointsInOpenApiDocs() throws Exception {
         mockMvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())

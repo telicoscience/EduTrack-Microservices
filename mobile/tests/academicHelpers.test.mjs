@@ -107,3 +107,18 @@ test("summarizeClassPerformance separates zero scores from missing grades", () =
   assert.equal(carla.hasPendingGrades, true);
   assert.equal(carla.missingCount, 2);
 });
+
+test("summarizeClassPerformance excludes excused assessments from pending counts and denominator", () => {
+  const enrollments = [{ studentId: 1 }];
+  const students = new Map([[1, { id: 1, name: "Ana Silva" }]]);
+  const grades = [
+    { studentId: 1, score: 8.0, excused: false },
+    { studentId: 1, score: null, excused: true },
+  ];
+
+  const summary = summarizeClassPerformance(enrollments, students, grades, 2);
+  assert.equal(summary.rows[0].average, 8.0);
+  assert.equal(summary.rows[0].excusedCount, 1);
+  assert.equal(summary.rows[0].missingCount, 0);
+  assert.equal(summary.rows[0].hasPendingGrades, false);
+});

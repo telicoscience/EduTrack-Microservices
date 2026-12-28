@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.dto;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 
 import br.com.telico.classroom_service.model.SchoolCalendarEventType;
@@ -36,6 +37,10 @@ public class CalendarEventRequest {
     @Min(value = 0, message = "teachingPeriods must be zero or positive")
     @Max(value = 12, message = "teachingPeriods must be at most 12")
     private Integer teachingPeriods;
+
+    private DayOfWeek referenceWeekday;
+
+    private LocalDate replacesDate;
 
     public Long getAcademicPeriodId() {
         return academicPeriodId;
@@ -99,5 +104,21 @@ public class CalendarEventRequest {
 
     public void setTeachingPeriods(Integer teachingPeriods) {
         this.teachingPeriods = teachingPeriods;
+    }
+
+    public DayOfWeek getReferenceWeekday() {
+        return referenceWeekday;
+    }
+
+    public void setReferenceWeekday(DayOfWeek referenceWeekday) {
+        this.referenceWeekday = referenceWeekday;
+    }
+
+    public LocalDate getReplacesDate() {
+        return replacesDate;
+    }
+
+    public void setReplacesDate(LocalDate replacesDate) {
+        this.replacesDate = replacesDate;
     }
 }

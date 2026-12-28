@@ -211,4 +211,26 @@ class ClassReportIntegrationTest {
                         .header(HttpHeaders.AUTHORIZATION, otherToken))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void returnsReadOnlySupervisionOverviewForManagerOnlyWithZeroAttendanceWrites() throws Exception {
+        String managerToken = TestJwtFactory.managerBearer();
+        String teacherToken = TestJwtFactory.bearer("201", "helena@edutrack.local", "Prof. Helena", "TEACHER", assignedTeacher.getId());
+
+        long sessionsBefore = attendanceSessionRepository.count();
+
+        mockMvc.perform(get("/reports/supervision/overview")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/reports/supervision/overview")
+                        .header(HttpHeaders.AUTHORIZATION, managerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.readOnly").value(true))
+                .andExpect(jsonPath("$.totalAssignments").value(1))
+                .andExpect(jsonPath("$.items[0].assignmentId").value(assignment.getId()))
+                .andExpect(jsonPath("$.items[0].recordedPeriods").value(0));
+
+        org.junit.jupiter.api.Assertions.assertEquals(sessionsBefore, attendanceSessionRepository.count());
+    }
 }

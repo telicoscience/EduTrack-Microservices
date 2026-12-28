@@ -152,6 +152,25 @@ public class GradeCalculationEngineTest {
         assertEquals(1, report.draftCount());
     }
 
+    @Test
+    void shouldExcludeExcusedAssessmentsEvenWhenMissingGradeAsZeroIsEnabled() {
+        GradingPolicy policy = policy("6.00", AverageStrategy.ARITHMETIC_AVERAGE, RecoveryStrategy.REPLACE_IF_HIGHER, 2, RoundingStrategy.HALF_UP, true);
+        Grade excusedGrade = grade(2L, "QUIZ", null, "1.00", GradeStatus.PUBLISHED);
+        excusedGrade.setExcused(true);
+        List<Grade> grades = List.of(
+                grade(1L, "EXAM", "8.00", "1.00", GradeStatus.PUBLISHED),
+                excusedGrade
+        );
+
+        SubjectReportEntry report = engine.calculateSubjectReport(1L, 2L, 3L, grades, policy);
+
+        assertEquals(new BigDecimal("8.00"), report.regularAverage());
+        assertEquals(1, report.gradedCount());
+        assertEquals(0, report.missingCount());
+        assertEquals("FINAL", report.publicationStatus());
+        assertEquals("APPROVED", report.academicResult());
+    }
+
     private GradingPolicy policy(
             String passingScore,
             AverageStrategy avg,

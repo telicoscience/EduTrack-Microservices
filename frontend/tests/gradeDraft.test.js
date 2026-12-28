@@ -8,6 +8,7 @@ import {
   clearScopedDrafts,
   computeClassGridSummary,
   loadScopedDrafts,
+  parseBatchPaste,
   parseGridScore,
   saveScopedDrafts,
 } from "../src/domain/gradeDraftStore.js";
@@ -135,5 +136,29 @@ describe("gradeDraftStore", () => {
       grade: { id: 802, studentId: 502, activityId: 701, score: 9, status: "DRAFT", version: 0 },
     });
     assert.equal(state.grades.length, 1);
+  });
+
+  it("reconciles batch paste by registration, defaults to filling empty cells only, and flags duplicates/invalid values", () => {
+    const rows = [
+      { sid: "1", registration: "2026-001", studentName: "Ana", inputValue: "" },
+      { sid: "2", registration: "2026-002", studentName: "Bruno", inputValue: "8,0" },
+      { sid: "3", registration: "2026-003", studentName: "Carla", inputValue: "" },
+    ];
+    const raw = [
+      "2026-001;7,5",
+      "2026-001;9,0",
+      "2026-002;6,5",
+      "2026-003;11,0",
+      "2026-999;8,0",
+    ].join("\n");
+
+    const preview = parseBatchPaste(raw, rows, { overwriteExisting: false, maxScore: 10 });
+    assert.equal(preview.matched.length, 1);
+    assert.equal(preview.matched[0].sid, "1");
+    assert.equal(preview.matched[0].numericValue, 7.5);
+    assert.equal(preview.duplicates.length, 1);
+    assert.equal(preview.skippedExisting.length, 1);
+    assert.equal(preview.invalid.length, 1);
+    assert.equal(preview.unmatched.length, 1);
   });
 });

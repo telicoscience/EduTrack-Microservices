@@ -1,18 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getGradeById, recordGrade, updateGrade } from "../api/GradesApi.js";
+import { getGradeById, recordGrade, recordGradesBatch, updateGrade } from "../api/GradesApi.js";
+import { isSharedDeviceMode } from "../api/client.js";
 import {
   clearScopedDrafts,
   computeClassGridSummary,
   loadScopedDrafts,
+  parseBatchPaste,
   parseGridScore,
   saveScopedDrafts,
 } from "../domain/gradeDraftStore.js";
 
 function formatScore(value) {
-  return value === null || value === undefined ? "—" : Number(value).toFixed(2);
+  return value === null || value === undefined ? "—" : Number(value).toFixed(2).replace(".", ",");
 }
 
-function getLocalStorageSafe() {
+function formatTime(date) {
+  if (!date) return "";
+  const h = String(date.getHours()).padStart(2, "0");
+  const m = String(date.getMinutes()).padStart(2, "0");
+  return `${h}h${m}`;
+}
+
+function getLocalStorageSafe(sharedDevice) {
+  if (sharedDevice || isSharedDeviceMode()) return null;
   try {
     return typeof window !== "undefined" ? window.localStorage : null;
   } catch {
@@ -20,14 +30,19 @@ function getLocalStorageSafe() {
   }
 }
 
-function SyncBadge({ state, serverStatus }) {
-  if (state === "SAVING") return <span className="badge">Saving…</span>;
-  if (state === "PENDING_DRAFT") return <span className="badge badge-warn">Pending draft</span>;
-  if (state === "FAILED") return <span className="badge badge-danger">Failed — Retry</span>;
-  if (state === "CONFLICT") return <span className="badge badge-danger">Version conflict</span>;
-  if (serverStatus === "PUBLISHED") return <span className="badge badge-good">Synced · PUBLISHED</span>;
-  if (serverStatus === "DRAFT") return <span className="badge">Synced · DRAFT</span>;
-  return <span className="badge badge-muted">Not graded</span>;
+function buildIdempotencyKey(userId, assignmentId, activityId, studentId, score, excused) {
+  return `g:${userId}:${assignmentId}:${activityId}:${studentId}:${excused ? "EXC" : (score ?? "NULL")}`;
+}
+
+function SyncBadge({ state, serverStatus, excused }) {
+  if (state === "SAVING") return <span className="badge">Salvando…</span>;
+  if (state === "PENDING_DRAFT") return <span className="badge badge-warn">Alteração em memória</span>;
+  if (state === "FAILED") return <span className="badge badge-danger">Falha — Reenviar</span>;
+  if (state === "CONFLICT") return <span className="badge badge-danger">Conflito de versão</span>;
+  if (excused) return <span className="badge">Dispensado (justificado)</span>;
+  if (serverStatus === "PUBLISHED") return <span className="badge badge-good">Publicada</span>;
+  if (serverStatus === "DRAFT") return <span className="badge">Salva (rascunho)</span>;
+  return <span className="badge badge-muted">Sem lançamento</span>;
 }
 
 function ClassGradeGridBody({
@@ -42,15 +57,17 @@ function ClassGradeGridBody({
   grades,
   studentsLookup,
   passingScore,
+  sharedDevice,
   onDirtyChange,
   onGradeSynced,
 }) {
   const initialDrafts = useMemo(
-    () => loadScopedDrafts(getLocalStorageSafe(), userId, assignmentId, effectiveActivityId),
-    [userId, assignmentId, effectiveActivityId]
+    () => loadScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId),
+    [userId, assignmentId, effectiveActivityId, sharedDevice]
   );
 
   const [draftEntries, setDraftEntries] = useState(() => initialDrafts);
+  const [excusedOverrides, setExcusedOverrides] = useState({});
   const [rowStates, setRowStates] = useState(() => {
     const next = {};
     Object.keys(initialDrafts).forEach((studentId) => {
@@ -59,13 +76,21 @@ function ClassGradeGridBody({
     return next;
   });
   const [recoveredCount, setRecoveredCount] = useState(() => Object.keys(initialDrafts).length);
+  const [errorSummary, setErrorSummary] = useState([]);
   const [batchMessage, setBatchMessage] = useState("");
   const [batchError, setBatchError] = useState("");
+  const [lastSavedAt, setLastSavedAt] = useState(null);
   const [savingBatch, setSavingBatch] = useState(false);
   const [publishDialogOpen, setPublishDialogOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
+  // Colagem em lote por matrícula (P2)
+  const [pasteText, setPasteText] = useState("");
+  const [pasteOverwrite, setPasteOverwrite] = useState(false);
+  const [pastePreview, setPastePreview] = useState(null);
+
   const inputRefs = useRef({});
+  const errorSummaryRef = useRef(null);
   const confirmPublishRef = useRef(null);
 
   const serverGradeByStudent = useMemo(() => {
@@ -83,11 +108,15 @@ function ClassGradeGridBody({
       const sid = String(enr.studentId);
       const student = studentsLookup[enr.studentId];
       const serverGrade = serverGradeByStudent[sid] || null;
-      const hasDraft = Object.prototype.hasOwnProperty.call(draftEntries, sid);
-      const inputValue = hasDraft
+      const hasDraft = Object.prototype.hasOwnProperty.call(draftEntries, sid)
+        || Object.prototype.hasOwnProperty.call(excusedOverrides, sid);
+      const excused = Object.prototype.hasOwnProperty.call(excusedOverrides, sid)
+        ? Boolean(excusedOverrides[sid])
+        : Boolean(serverGrade?.excused);
+      const inputValue = Object.prototype.hasOwnProperty.call(draftEntries, sid)
         ? draftEntries[sid]
         : serverGrade && serverGrade.score !== null && serverGrade.score !== undefined
-          ? String(serverGrade.score)
+          ? String(serverGrade.score).replace(".", ",")
           : "";
       const rowMeta = rowStates[sid] || {
         syncState: hasDraft ? "PENDING_DRAFT" : "SYNCED",
@@ -97,9 +126,10 @@ function ClassGradeGridBody({
       return {
         studentId: enr.studentId,
         sid,
-        studentName: student ? student.name : `Student #${enr.studentId}`,
+        studentName: student ? student.name : `Estudante #${enr.studentId}`,
         registration: student?.registration || "—",
         serverGrade,
+        excused,
         inputValue,
         hasDraft,
         syncState: rowMeta.syncState,
@@ -107,7 +137,7 @@ function ClassGradeGridBody({
         conflictServerGrade: rowMeta.conflictServerGrade,
       };
     });
-  }, [roster, studentsLookup, serverGradeByStudent, draftEntries, rowStates]);
+  }, [roster, studentsLookup, serverGradeByStudent, draftEntries, excusedOverrides, rowStates]);
 
   const summary = useMemo(() => computeClassGridSummary(rows, passingScore), [rows, passingScore]);
 
@@ -132,7 +162,10 @@ function ClassGradeGridBody({
   function updateDraft(sid, nextValue) {
     const nextDrafts = { ...draftEntries, [sid]: nextValue };
     setDraftEntries(nextDrafts);
-    saveScopedDrafts(getLocalStorageSafe(), userId, assignmentId, effectiveActivityId, nextDrafts);
+    if (nextValue.trim() !== "") {
+      setExcusedOverrides((prev) => ({ ...prev, [sid]: false }));
+    }
+    saveScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId, nextDrafts);
     setRowStates((prev) => ({
       ...prev,
       [sid]: {
@@ -141,6 +174,27 @@ function ClassGradeGridBody({
         conflictServerGrade: prev[sid]?.conflictServerGrade || null,
       },
     }));
+    setErrorSummary((prev) => prev.filter((item) => item.sid !== sid));
+    setBatchMessage("");
+    setBatchError("");
+  }
+
+  function toggleExcused(sid, nextExcused) {
+    setExcusedOverrides((prev) => ({ ...prev, [sid]: nextExcused }));
+    if (nextExcused) {
+      const nextDrafts = { ...draftEntries, [sid]: "" };
+      setDraftEntries(nextDrafts);
+      saveScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId, nextDrafts);
+    }
+    setRowStates((prev) => ({
+      ...prev,
+      [sid]: {
+        syncState: "PENDING_DRAFT",
+        error: "",
+        conflictServerGrade: prev[sid]?.conflictServerGrade || null,
+      },
+    }));
+    setErrorSummary((prev) => prev.filter((item) => item.sid !== sid));
     setBatchMessage("");
     setBatchError("");
   }
@@ -149,28 +203,39 @@ function ClassGradeGridBody({
     setDraftEntries((prev) => {
       const next = { ...prev };
       delete next[sid];
-      saveScopedDrafts(getLocalStorageSafe(), userId, assignmentId, effectiveActivityId, next);
+      saveScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId, next);
+      return next;
+    });
+    setExcusedOverrides((prev) => {
+      const next = { ...prev };
+      delete next[sid];
       return next;
     });
   }
 
   function handleDiscardAllLocalDrafts() {
-    clearScopedDrafts(getLocalStorageSafe(), userId, assignmentId, effectiveActivityId);
+    clearScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId);
     setDraftEntries({});
+    setExcusedOverrides({});
     setRowStates({});
+    setErrorSummary([]);
     setRecoveredCount(0);
-    setBatchMessage("Local drafts cleared. Displaying server-confirmed values.");
+    setBatchMessage("Rascunhos locais descartados. Exibindo valores confirmados no servidor.");
     setBatchError("");
   }
 
   async function saveSingleRow(row, { forceVersion = null, targetStatus = null } = {}) {
     if (!activeActivity) return false;
-    const parsed = parseGridScore(row.inputValue, activeActivity.maxScore);
+    const parsed = row.excused
+      ? { valid: true, value: null, error: "" }
+      : parseGridScore(row.inputValue, activeActivity.maxScore);
     if (!parsed.valid) {
       setRowStates((prev) => ({
         ...prev,
         [row.sid]: { syncState: "FAILED", error: parsed.error, conflictServerGrade: null },
       }));
+      setErrorSummary([{ sid: row.sid, studentName: row.studentName, message: parsed.error }]);
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
       return false;
     }
 
@@ -187,20 +252,29 @@ function ClassGradeGridBody({
       if (existing) {
         savedGrade = await updateGrade(existing.id, {
           score: parsed.value,
+          excused: row.excused,
           status: effectiveStatus,
           reason: targetStatus === "PUBLISHED"
-            ? "Published via Teacher Workspace keyboard grid"
-            : "Updated via Teacher Workspace keyboard grid",
+            ? "Publicada pela grade do Diário do Professor"
+            : "Atualizada pela grade do Diário do Professor",
           expectedVersion: forceVersion ?? existing.version,
         });
       } else {
-        savedGrade = await recordGrade({
-          studentId: row.studentId,
-          activityId: activeActivity.id,
-          score: parsed.value,
-          status: effectiveStatus,
-          reason: "Recorded via Teacher Workspace keyboard grid",
-        });
+        savedGrade = await recordGrade(
+          {
+            studentId: row.studentId,
+            activityId: activeActivity.id,
+            score: parsed.value,
+            excused: row.excused,
+            status: effectiveStatus,
+            reason: "Registrada pela grade do Diário do Professor",
+          },
+          {
+            idempotencyKey: buildIdempotencyKey(
+              userId, assignmentId, activeActivity.id, row.studentId, parsed.value, row.excused
+            ),
+          }
+        );
       }
 
       removeDraft(row.sid);
@@ -208,6 +282,7 @@ function ClassGradeGridBody({
         ...prev,
         [row.sid]: { syncState: "SYNCED", error: "", conflictServerGrade: null },
       }));
+      setLastSavedAt(new Date());
       if (savedGrade) {
         onGradeSynced?.(savedGrade);
       }
@@ -224,7 +299,7 @@ function ClassGradeGridBody({
           ...prev,
           [row.sid]: {
             syncState: "CONFLICT",
-            error: "This grade was modified on another client (for example, Boletim+ Mobile). Reconcile below.",
+            error: "Esta nota foi alterada em outro dispositivo (por exemplo, Boletim+ Mobile). Concilie abaixo.",
             conflictServerGrade: latestServer,
           },
         }));
@@ -233,7 +308,7 @@ function ClassGradeGridBody({
           ...prev,
           [row.sid]: {
             syncState: "FAILED",
-            error: err.message || "Could not save grade. Your draft is preserved locally.",
+            error: err.message || "Não foi possível salvar a nota. Seu rascunho foi preservado.",
             conflictServerGrade: null,
           },
         }));
@@ -244,26 +319,123 @@ function ClassGradeGridBody({
 
   async function handleSaveAllPending() {
     const targets = rows.filter((r) => r.syncState === "PENDING_DRAFT" || r.syncState === "FAILED");
-    if (targets.length === 0) return;
+    if (targets.length === 0 || !activeActivity) return;
 
+    // 1. Validação local completa antes do envio + resumo de erros focável (padrão GOV.UK)
+    const validationErrors = [];
+    const validItems = [];
+    for (const row of targets) {
+      const parsed = row.excused
+        ? { valid: true, value: null, error: "" }
+        : parseGridScore(row.inputValue, activeActivity.maxScore);
+      if (!parsed.valid) {
+        validationErrors.push({ sid: row.sid, studentName: row.studentName, message: parsed.error });
+        setRowStates((prev) => ({
+          ...prev,
+          [row.sid]: { syncState: "FAILED", error: parsed.error, conflictServerGrade: null },
+        }));
+      } else {
+        validItems.push({ row, score: parsed.value });
+      }
+    }
+
+    if (validationErrors.length > 0) {
+      setErrorSummary(validationErrors);
+      setBatchMessage("");
+      setBatchError(`Revise ${validationErrors.length} campo(s) destacado(s) antes de enviar.`);
+      setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      return;
+    }
+
+    setErrorSummary([]);
     setSavingBatch(true);
     setBatchMessage("");
     setBatchError("");
-    let saved = 0;
-    let failed = 0;
 
-    for (const row of targets) {
-      const ok = await saveSingleRow(row);
-      if (ok) saved++;
-      else failed++;
-    }
+    const payloadItems = validItems.map(({ row, score }) => ({
+      gradeId: row.serverGrade?.id ?? null,
+      studentId: row.studentId,
+      activityId: activeActivity.id,
+      score,
+      excused: row.excused,
+      status: row.serverGrade?.status || "DRAFT",
+      reason: "Salvo em lote pela grade do Diário do Professor",
+      expectedVersion: row.serverGrade?.version ?? null,
+      idempotencyKey: buildIdempotencyKey(
+        userId, assignmentId, activeActivity.id, row.studentId, score, row.excused
+      ),
+    }));
 
-    setSavingBatch(false);
-    setRecoveredCount(0);
-    if (failed === 0) {
-      setBatchMessage(`Saved ${saved} grade(s) as confirmed entries on the server.`);
-    } else {
-      setBatchError(`${saved} saved, ${failed} need attention (unsaved drafts preserved locally).`);
+    try {
+      const result = await recordGradesBatch(payloadItems);
+      const savedByStudent = new Map((result.saved || []).map((g) => [String(g.studentId), g]));
+      const failedByStudent = new Map((result.failed || []).map((f) => [String(f.studentId), f]));
+
+      savedByStudent.forEach((savedGrade, sid) => {
+        removeDraft(sid);
+        setRowStates((prev) => ({
+          ...prev,
+          [sid]: { syncState: "SYNCED", error: "", conflictServerGrade: null },
+        }));
+        onGradeSynced?.(savedGrade);
+      });
+
+      const serverSummaryErrors = [];
+      for (const [sid, fail] of failedByStudent.entries()) {
+        const targetRow = validItems.find((item) => item.row.sid === sid)?.row;
+        if (fail.status === 409 && targetRow?.serverGrade?.id) {
+          let latestServer = null;
+          try {
+            latestServer = await getGradeById(targetRow.serverGrade.id);
+          } catch {
+            latestServer = null;
+          }
+          setRowStates((prev) => ({
+            ...prev,
+            [sid]: {
+              syncState: "CONFLICT",
+              error: "Conflito de versão detectado. Escolha manter o servidor ou sobrescrever.",
+              conflictServerGrade: latestServer,
+            },
+          }));
+        } else {
+          setRowStates((prev) => ({
+            ...prev,
+            [sid]: {
+              syncState: "FAILED",
+              error: fail.message || "Falha ao salvar esta nota. Tente reenviar.",
+              conflictServerGrade: null,
+            },
+          }));
+        }
+        serverSummaryErrors.push({
+          sid,
+          studentName: targetRow?.studentName || `Estudante #${sid}`,
+          message: fail.message || "Falha no envio.",
+        });
+      }
+
+      setRecoveredCount(0);
+      if (result.savedCount > 0) {
+        setLastSavedAt(new Date());
+      }
+      if (result.failedCount === 0) {
+        setBatchMessage(
+          `${result.savedCount} nota(s) salva(s) às ${formatTime(new Date())}. Ainda não publicadas para estudantes e responsáveis.`
+        );
+      } else {
+        setErrorSummary(serverSummaryErrors);
+        setBatchError(
+          `${result.savedCount} de ${result.totalCount} notas salvas. Revisar as ${result.failedCount} pendente(s) abaixo.`
+        );
+        setTimeout(() => errorSummaryRef.current?.focus(), 0);
+      }
+    } catch (err) {
+      setBatchError(
+        err.message || "Falha na comunicação ao enviar o lote. Suas edições locais permanecem preservadas."
+      );
+    } finally {
+      setSavingBatch(false);
     }
   }
 
@@ -276,14 +448,14 @@ function ClassGradeGridBody({
       ...prev,
       [row.sid]: { syncState: "SYNCED", error: "", conflictServerGrade: null },
     }));
-    setBatchMessage(`Kept server value for ${row.studentName}.`);
+    setBatchMessage(`Valor do servidor mantido para ${row.studentName}.`);
   }
 
   async function handleOverwriteWithMyValue(row) {
     const latestVersion = row.conflictServerGrade?.version;
     const ok = await saveSingleRow(row, { forceVersion: latestVersion });
     if (ok) {
-      setBatchMessage(`Reconciled and saved your value for ${row.studentName}.`);
+      setBatchMessage(`Conflito conciliado e nota salva para ${row.studentName}.`);
     }
   }
 
@@ -308,10 +480,34 @@ function ClassGradeGridBody({
     setPublishing(false);
     setPublishDialogOpen(false);
     if (failed === 0) {
-      setBatchMessage(`Published ${published} grade(s). Students and active guardians can now view them.`);
+      setBatchMessage(`${published} nota(s) publicada(s). Estudantes e responsáveis ativos já podem visualizá-las.`);
     } else {
-      setBatchError(`Published ${published}, failed ${failed}. Review rows marked with conflict or error.`);
+      setBatchError(`${published} publicada(s), ${failed} com falha. Revise as linhas destacadas.`);
     }
+  }
+
+  function handlePreviewPaste() {
+    const result = parseBatchPaste(pasteText, rows, {
+      overwriteExisting: pasteOverwrite,
+      maxScore: activeActivity?.maxScore ?? 10,
+    });
+    setPastePreview(result);
+  }
+
+  function handleApplyPaste() {
+    if (!pastePreview || pastePreview.matched.length === 0) return;
+    const nextDrafts = { ...draftEntries };
+    const nextStates = { ...rowStates };
+    pastePreview.matched.forEach((item) => {
+      nextDrafts[item.sid] = item.scoreRaw;
+      nextStates[item.sid] = { syncState: "PENDING_DRAFT", error: "", conflictServerGrade: null };
+    });
+    setDraftEntries(nextDrafts);
+    setRowStates(nextStates);
+    saveScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId, nextDrafts);
+    setBatchMessage(`${pastePreview.matched.length} nota(s) preenchida(s) em memória pela matrícula. Revise e clique em Salvar.`);
+    setPastePreview(null);
+    setPasteText("");
   }
 
   function handleCellKeyDown(event, index) {
@@ -332,21 +528,23 @@ function ClassGradeGridBody({
     }
   }
 
+  const isShared = sharedDevice || isSharedDeviceMode();
+
   return (
-    <section aria-label="Class keyboard grading grid">
+    <section aria-label="Grade de lançamento de notas por teclado">
       <div className="card" style={{ marginBottom: 18 }}>
         <div className="workspace-switcher-row" style={{ marginBottom: 12 }}>
           <label htmlFor="grid-activity-select" className="workspace-switcher-label">
-            Active Assessment ({activeContext.subjectLabel})
+            Avaliação Ativa ({activeContext.subjectLabel})
             <select
               id="grid-activity-select"
-              aria-label="Active assessment"
+              aria-label="Avaliação ativa"
               value={effectiveActivityId}
               onChange={(e) => onSelectActivity(e.target.value)}
             >
               {activeActivities.map((act) => (
                 <option key={act.id} value={String(act.id)}>
-                  {act.title} ({act.type} · max {formatScore(act.maxScore)} · due {act.dueDate})
+                  {act.title} ({act.type} · máx. {formatScore(act.maxScore)} · data {act.dueDate})
                 </option>
               ))}
             </select>
@@ -359,8 +557,8 @@ function ClassGradeGridBody({
               onClick={handleSaveAllPending}
             >
               {savingBatch
-                ? "Saving drafts…"
-                : `Save pending drafts (${summary.pendingSyncCount + summary.failedCount})`}
+                ? "Salvando lote…"
+                : `Salvar rascunho (${summary.pendingSyncCount + summary.failedCount})`}
             </button>
             <button
               type="button"
@@ -368,43 +566,137 @@ function ClassGradeGridBody({
               disabled={publishing || publishableDraftRows.length === 0 || hasUnsavedWork}
               onClick={() => setPublishDialogOpen(true)}
             >
-              Publish draft grades ({publishableDraftRows.length})
+              Publicar notas ({publishableDraftRows.length})
             </button>
           </div>
         </div>
 
+        {/* 4 contadores explícitos de persistência (H1 — Visibilidade do status do sistema) */}
+        <div className="actions" role="status" aria-label="Resumo de persistência das notas" style={{ marginBottom: 10 }}>
+          <span className="badge badge-warn">Alterações em memória: {summary.pendingSyncCount}</span>
+          <span className="badge">Salvas (rascunho): {summary.draftCount}</span>
+          <span className="badge badge-good">Publicadas: {summary.publishedCount}</span>
+          <span className={`badge ${summary.failedCount + summary.conflictCount > 0 ? "badge-danger" : "badge-muted"}`}>
+            Falhas / Conflitos: {summary.failedCount + summary.conflictCount}
+          </span>
+          {lastSavedAt && <span className="hint">Última confirmação às {formatTime(lastSavedAt)}</span>}
+        </div>
+
         <p className="hint" style={{ margin: 0 }}>
-          Keyboard: press <strong>Enter</strong> or <strong>ArrowDown</strong> / <strong>ArrowUp</strong> to move across students.
-          Blank = pending (—); <code>0</code> = explicit zero. Provisional mean:{" "}
-          <strong>{formatScore(summary.provisionalMean)}</strong> (Graded: {summary.gradedCount}, Missing: {summary.missingCount}, Zeros: {summary.zeroCount}, Drafts: {summary.draftCount}, Published: {summary.publishedCount}).
+          Teclado: pressione <strong>Enter</strong> ou <strong>↑</strong> / <strong>↓</strong> para avançar entre estudantes.
+          Em branco = pendente (—); <code>0</code> = nota zero; <strong>Disp.</strong> = ausência justificada (não entra na média). Média provisória:{" "}
+          <strong>{formatScore(summary.provisionalMean)}</strong> (Lançadas: {summary.gradedCount}, Pendentes: {summary.missingCount}, Zeros: {summary.zeroCount}).
         </p>
 
-        {recoveredCount > 0 && (
+        {isShared && (
+          <p className="workspace-dirty-banner" role="status" style={{ marginTop: 10, marginBottom: 0 }}>
+            <strong>Computador compartilhado ativo:</strong> nenhum rascunho é gravado neste navegador. Salve antes de fechar a aba.
+          </p>
+        )}
+
+        {recoveredCount > 0 && !isShared && (
           <div className="workspace-dirty-banner" role="status" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
             <span>
-              Recovered {recoveredCount} unsaved draft(s) from this browser for {activeActivity?.title}. Review and save to sync with server.
+              Recuperamos {recoveredCount} rascunho(s) não salvo(s) neste navegador para {activeActivity?.title}. Revise e salve para confirmar no servidor.
             </span>
             <button type="button" className="button secondary" onClick={handleDiscardAllLocalDrafts}>
-              Discard local drafts
+              Descartar rascunhos locais
             </button>
+          </div>
+        )}
+
+        {/* Resumo de erros focável (padrão GOV.UK) */}
+        {errorSummary.length > 0 && (
+          <div
+            ref={errorSummaryRef}
+            tabIndex={-1}
+            role="alert"
+            aria-labelledby="grade-error-summary-title"
+            className="error"
+            style={{ marginTop: 12 }}
+          >
+            <h3 id="grade-error-summary-title" style={{ margin: "0 0 8px", fontSize: "1rem" }}>
+              Há {errorSummary.length} pendência(s) para corrigir antes de concluir o envio
+            </h3>
+            <ul style={{ margin: 0, paddingLeft: 20 }}>
+              {errorSummary.map((item) => (
+                <li key={item.sid}>
+                  <a
+                    href={`#score-${item.sid}`}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      inputRefs.current[item.sid]?.focus();
+                      inputRefs.current[item.sid]?.select?.();
+                    }}
+                  >
+                    <strong>{item.studentName}</strong>: {item.message}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
         {batchMessage && <p className="success" role="status" style={{ marginTop: 12, marginBottom: 0 }}>{batchMessage}</p>}
         {batchError && <p className="error" role="alert" style={{ marginTop: 12, marginBottom: 0 }}>{batchError}</p>}
+
+        {/* Colagem em lote por matrícula (P2) */}
+        <details style={{ marginTop: 14 }}>
+          <summary style={{ cursor: "pointer", fontWeight: 600 }}>
+            Colar notas em lote por matrícula (CSV / planilha)
+          </summary>
+          <div style={{ marginTop: 10 }}>
+            <label style={{ display: "block", marginBottom: 8 }}>
+              Cole uma linha por estudante no formato <code>MATRICULA;NOTA</code> ou separado por TAB/espaço:
+              <textarea
+                rows={4}
+                value={pasteText}
+                onChange={(e) => { setPasteText(e.target.value); setPastePreview(null); }}
+                placeholder={"2026-001;8,5\n2026-002;7,0"}
+              />
+            </label>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+              <input
+                type="checkbox"
+                checked={pasteOverwrite}
+                onChange={(e) => { setPasteOverwrite(e.target.checked); setPastePreview(null); }}
+                style={{ width: "auto" }}
+              />
+              <span>Sobrescrever notas já preenchidas (por padrão, preenche apenas campos vazios)</span>
+            </label>
+            <div className="actions">
+              <button type="button" className="button secondary" onClick={handlePreviewPaste} disabled={!pasteText.trim()}>
+                Visualizar prévia da colagem
+              </button>
+              {pastePreview && pastePreview.matched.length > 0 && (
+                <button type="button" className="button" onClick={handleApplyPaste}>
+                  Aplicar {pastePreview.matched.length} nota(s) em memória
+                </button>
+              )}
+            </div>
+            {pastePreview && (
+              <p className="hint" role="status" style={{ marginTop: 8 }}>
+                Correspondências válidas: <strong>{pastePreview.matched.length}</strong> · Mantidos (já preenchidos):{" "}
+                <strong>{pastePreview.skippedExisting.length}</strong> · Duplicados ignorados:{" "}
+                <strong>{pastePreview.duplicates.length}</strong> · Matrículas não encontradas:{" "}
+                <strong>{pastePreview.unmatched.length}</strong> · Notas inválidas:{" "}
+                <strong>{pastePreview.invalid.length}</strong>.
+              </p>
+            )}
+          </div>
+        </details>
       </div>
 
       {publishDialogOpen && (
         <div className="workspace-dialog-backdrop" role="dialog" aria-modal="true" aria-labelledby="publish-dialog-title">
           <div className="card workspace-dialog">
-            <h2 id="publish-dialog-title">Publish grades for {activeActivity?.title}?</h2>
+            <h2 id="publish-dialog-title">Publicar notas de {activeActivity?.title}?</h2>
             <p>
-              You are about to publish <strong>{publishableDraftRows.length}</strong> saved DRAFT grade(s) in{" "}
+              Você está prestes a publicar <strong>{publishableDraftRows.length}</strong> nota(s) salva(s) em rascunho em{" "}
               <strong>{activeContext.optionLabel}</strong>.
             </p>
             <p className="hint">
-              Published grades become visible to each student and their active legal guardians (and emit <code>grade.published</code> notifications).
-              Blank/missing entries ({summary.missingCount}) remain pending.
+              Notas publicadas passam a aparecer no boletim do estudante e dos responsáveis ativos. Campos em branco ({summary.missingCount}) permanecem pendentes.
             </p>
             <div className="actions">
               <button
@@ -414,7 +706,7 @@ function ClassGradeGridBody({
                 disabled={publishing}
                 onClick={handleConfirmPublish}
               >
-                {publishing ? "Publishing…" : `Confirm publish (${publishableDraftRows.length})`}
+                {publishing ? "Publicando…" : `Confirmar publicação (${publishableDraftRows.length})`}
               </button>
               <button
                 type="button"
@@ -422,7 +714,7 @@ function ClassGradeGridBody({
                 disabled={publishing}
                 onClick={() => setPublishDialogOpen(false)}
               >
-                Cancel
+                Cancelar
               </button>
             </div>
           </div>
@@ -430,17 +722,18 @@ function ClassGradeGridBody({
       )}
 
       {rows.length === 0 ? (
-        <p>No active students enrolled in this class and period.</p>
+        <p>Nenhum estudante ativo matriculado nesta turma e período.</p>
       ) : (
         <div className="table-container">
           <table className="students-table grade-grid-table">
             <thead>
               <tr>
-                <th>Student</th>
-                <th>Registration</th>
-                <th>Score (0–{formatScore(activeActivity?.maxScore)})</th>
-                <th>Sync &amp; Publication</th>
-                <th className="actions-column">Action</th>
+                <th>Estudante</th>
+                <th>Matrícula</th>
+                <th>Nota (0 a {formatScore(activeActivity?.maxScore)})</th>
+                <th>Disp.</th>
+                <th>Persistência e Publicação</th>
+                <th className="actions-column">Ação</th>
               </tr>
             </thead>
             <tbody>
@@ -450,14 +743,16 @@ function ClassGradeGridBody({
                   <td>{row.registration}</td>
                   <td>
                     <input
+                      id={`score-${row.sid}`}
                       ref={(el) => { inputRefs.current[row.sid] = el; }}
                       type="text"
                       inputMode="decimal"
                       className="grade-grid-input"
-                      aria-label={`Score for ${row.studentName} in ${activeActivity?.title || "assessment"}`}
+                      aria-label={`Nota de ${row.studentName} em ${activeActivity?.title || "avaliação"} (0 a ${formatScore(activeActivity?.maxScore)})`}
                       aria-invalid={row.syncState === "FAILED" || row.syncState === "CONFLICT"}
-                      placeholder="—"
-                      value={row.inputValue}
+                      placeholder={row.excused ? "Dispensado" : "—"}
+                      disabled={row.excused}
+                      value={row.excused ? "" : row.inputValue}
                       onChange={(e) => updateDraft(row.sid, e.target.value)}
                       onKeyDown={(e) => handleCellKeyDown(e, index)}
                     />
@@ -467,27 +762,36 @@ function ClassGradeGridBody({
                       </p>
                     )}
                     {row.syncState === "CONFLICT" && (
-                      <div className="conflict-box" role="region" aria-label={`Reconcile version conflict for ${row.studentName}`}>
+                      <div className="conflict-box" role="region" aria-label={`Conciliar conflito de versão para ${row.studentName}`}>
                         <p style={{ margin: "0 0 8px", fontSize: "0.86rem" }}>
-                          Server value:{" "}
+                          No servidor:{" "}
                           <strong>
-                            {formatScore(row.conflictServerGrade?.score)} ({row.conflictServerGrade?.status || "unknown"}, v{row.conflictServerGrade?.version ?? "?"})
+                            {formatScore(row.conflictServerGrade?.score)} ({row.conflictServerGrade?.status || "desconhecido"}, v{row.conflictServerGrade?.version ?? "?"})
                           </strong>{" "}
-                          · Your input: <strong>{row.inputValue === "" ? "—" : row.inputValue}</strong>
+                          · Sua digitação: <strong>{row.inputValue === "" ? "—" : row.inputValue}</strong>
                         </p>
                         <div className="actions">
                           <button type="button" className="button secondary" onClick={() => handleKeepServerValue(row)}>
-                            Keep server value
+                            Manter servidor
                           </button>
                           <button type="button" className="button" onClick={() => handleOverwriteWithMyValue(row)}>
-                            Save my value (v{row.conflictServerGrade?.version ?? "?"})
+                            Salvar meu valor (v{row.conflictServerGrade?.version ?? "?"})
                           </button>
                         </div>
                       </div>
                     )}
                   </td>
                   <td>
-                    <SyncBadge state={row.syncState} serverStatus={row.serverGrade?.status} />
+                    <input
+                      type="checkbox"
+                      aria-label={`Marcar ausência justificada para ${row.studentName}`}
+                      checked={row.excused}
+                      onChange={(e) => toggleExcused(row.sid, e.target.checked)}
+                      style={{ width: "auto" }}
+                    />
+                  </td>
+                  <td>
+                    <SyncBadge state={row.syncState} serverStatus={row.serverGrade?.status} excused={row.excused} />
                   </td>
                   <td className="actions-column">
                     <button
@@ -497,11 +801,11 @@ function ClassGradeGridBody({
                       onClick={async () => {
                         const ok = await saveSingleRow(row);
                         if (ok) {
-                          setBatchMessage(`Saved grade for ${row.studentName}.`);
+                          setBatchMessage(`Nota salva para ${row.studentName}.`);
                         }
                       }}
                     >
-                      {row.syncState === "FAILED" ? "Retry" : "Save"}
+                      {row.syncState === "FAILED" ? "Reenviar" : "Salvar"}
                     </button>
                   </td>
                 </tr>
@@ -523,6 +827,7 @@ export default function ClassGradeGrid({
   grades,
   studentsLookup,
   passingScore = 6,
+  sharedDevice = false,
   onDirtyChange,
   onGradeSynced,
 }) {
@@ -551,8 +856,8 @@ export default function ClassGradeGrid({
   if (activeActivities.length === 0) {
     return (
       <section className="card">
-        <h3>No assessments scheduled yet</h3>
-        <p>Switch to the <strong>Activities</strong> tab to schedule an assessment before entering grades.</p>
+        <h3>Nenhuma avaliação cadastrada ainda</h3>
+        <p>Abra a aba <strong>Avaliações</strong> para criar um instrumento avaliativo antes de lançar notas.</p>
       </section>
     );
   }
@@ -571,6 +876,7 @@ export default function ClassGradeGrid({
       grades={grades}
       studentsLookup={studentsLookup}
       passingScore={passingScore}
+      sharedDevice={sharedDevice}
       onDirtyChange={onDirtyChange}
       onGradeSynced={onGradeSynced}
     />

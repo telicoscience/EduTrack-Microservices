@@ -1,13 +1,13 @@
 export const WORKSPACE_MODULES = [
-  { id: "grades", label: "Grades" },
-  { id: "roster", label: "Roster" },
-  { id: "attendance", label: "Attendance" },
-  { id: "journal", label: "Lesson Journal" },
-  { id: "plans", label: "Teaching Plans" },
-  { id: "activities", label: "Activities" },
-  { id: "closure", label: "Diary Closure" },
-  { id: "reports", label: "Reports" },
-  { id: "analytics", label: "Analytics" },
+  { id: "grades", label: "Notas" },
+  { id: "attendance", label: "Frequência" },
+  { id: "journal", label: "Conteúdos" },
+  { id: "activities", label: "Avaliações" },
+  { id: "closure", label: "Fechamento" },
+  { id: "roster", label: "Estudantes" },
+  { id: "plans", label: "Planos de Ensino" },
+  { id: "reports", label: "Relatórios" },
+  { id: "analytics", label: "Indicadores" },
 ];
 
 export function formatAssignmentContext(assignment, lookups = {}) {
@@ -20,7 +20,7 @@ export function formatAssignmentContext(assignment, lookups = {}) {
       periodLabel: "—",
       shiftLabel: "—",
       yearLabel: "—",
-      optionLabel: "No active class",
+      optionLabel: "Nenhuma turma ativa",
     };
   }
 
@@ -28,13 +28,13 @@ export function formatAssignmentContext(assignment, lookups = {}) {
   const subj = lookups.subjects?.[assignment.subjectId];
   const period = lookups.periods?.[assignment.academicPeriodId];
 
-  const schoolLabel = cls?.schoolCode ? `School ${cls.schoolCode}` : "Shared school";
+  const schoolLabel = cls?.schoolCode ? `Escola ${cls.schoolCode}` : "Escola vinculada";
   const yearLabel = cls?.schoolYear != null ? String(cls.schoolYear) : period?.schoolYear != null ? String(period.schoolYear) : "—";
   const shiftLabel = cls?.shift || "—";
-  const className = cls ? `${cls.grade} ${cls.name}`.trim() : `Classroom #${assignment.classroomId}`;
+  const className = cls ? `${cls.grade} ${cls.name}`.trim() : `Turma #${assignment.classroomId}`;
   const classLabel = cls ? `${className} · ${shiftLabel} (${yearLabel})` : className;
-  const subjectLabel = subj ? `${subj.name} (${subj.code})` : `Subject #${assignment.subjectId}`;
-  const periodLabel = period ? `${period.name} (${period.code})` : `Period #${assignment.academicPeriodId}`;
+  const subjectLabel = subj ? `${subj.name} (${subj.code})` : `Disciplina #${assignment.subjectId}`;
+  const periodLabel = period ? `${period.name} (${period.code})` : `Período #${assignment.academicPeriodId}`;
 
   return {
     assignmentId: assignment.id,
@@ -53,6 +53,7 @@ export function createInitialWorkspaceState(initialAssignmentId = null, initialM
   return {
     activeAssignmentId: initialAssignmentId ? Number(initialAssignmentId) : null,
     activeModule: validModule,
+    selectedLessonDate: "",
     requestToken: 0,
     loading: false,
     error: "",
@@ -69,6 +70,7 @@ function applyClassSwitch(state, targetAssignmentId) {
   return {
     ...state,
     activeAssignmentId: targetAssignmentId ? Number(targetAssignmentId) : null,
+    selectedLessonDate: "",
     requestToken: state.requestToken + 1,
     loading: Boolean(targetAssignmentId),
     error: "",
@@ -120,6 +122,17 @@ export function teacherWorkspaceReducer(state, action) {
       return {
         ...state,
         activeModule: action.module,
+      };
+    }
+
+    case "SET_LESSON_DATE": {
+      const nextDate = typeof action.lessonDate === "string" ? action.lessonDate : "";
+      if (nextDate === state.selectedLessonDate) {
+        return state;
+      }
+      return {
+        ...state,
+        selectedLessonDate: nextDate,
       };
     }
 

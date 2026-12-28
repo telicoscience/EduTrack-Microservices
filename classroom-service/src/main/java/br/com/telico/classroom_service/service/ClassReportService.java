@@ -1,8 +1,14 @@
 package br.com.telico.classroom_service.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -10,10 +16,15 @@ import br.com.telico.classroom_service.dto.CalendarEventResponse;
 import br.com.telico.classroom_service.dto.ClassDiaryReportResponse;
 import br.com.telico.classroom_service.dto.DiaryClosureStatusResponse;
 import br.com.telico.classroom_service.dto.LessonJournalResponse;
+import br.com.telico.classroom_service.dto.SupervisionOverviewResponse;
 import br.com.telico.classroom_service.dto.TermAttendanceGridResponse;
 import br.com.telico.classroom_service.exception.ResourceNotFoundException;
+import br.com.telico.classroom_service.model.AttendanceSession;
 import br.com.telico.classroom_service.model.LessonJournalStatus;
+import br.com.telico.classroom_service.model.SchoolCalendarEventType;
 import br.com.telico.classroom_service.model.TeachingAssignment;
+import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
+import br.com.telico.classroom_service.repository.AttendanceSessionRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 import br.com.telico.classroom_service.security.AuthenticatedUser;
 import br.com.telico.classroom_service.security.ClassroomAccessPolicy;
@@ -30,6 +41,7 @@ public class ClassReportService {
     private final LessonJournalService journalService;
     private final SchoolCalendarService calendarService;
     private final DiaryClosureService closureService;
+    private final AttendanceSessionRepository attendanceSessionRepository;
 
     public ClassReportService(
             TeachingAssignmentRepository assignmentRepository,
@@ -39,12 +51,149 @@ public class ClassReportService {
             SchoolCalendarService calendarService,
             DiaryClosureService closureService
     ) {
+        this(assignmentRepository, accessPolicy, attendanceService, journalService, calendarService, closureService, null);
+    }
+
+    @Autowired
+    public ClassReportService(
+            TeachingAssignmentRepository assignmentRepository,
+            ClassroomAccessPolicy accessPolicy,
+            AttendanceService attendanceService,
+            LessonJournalService journalService,
+            SchoolCalendarService calendarService,
+            DiaryClosureService closureService,
+            AttendanceSessionRepository attendanceSessionRepository
+    ) {
         this.assignmentRepository = assignmentRepository;
         this.accessPolicy = accessPolicy;
         this.attendanceService = attendanceService;
         this.journalService = journalService;
         this.calendarService = calendarService;
         this.closureService = closureService;
+        this.attendanceSessionRepository = attendanceSessionRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public SupervisionOverviewResponse buildSupervisionOverview(
+            Long academicPeriodId,
+            String schoolCode,
+            AuthenticatedUser user
+    ) {
+        if (user == null || !user.isManager()) {
+            throw new AccessDeniedException("Only MANAGER users can access the supervision overview");
+        }
+        String normalizedSchool = schoolCode == null || schoolCode.isBlank() ? null : schoolCode.trim().toUpperCase();
+        List<TeachingAssignment> assignments = assignmentRepository.findFiltered(
+                null, null, null, academicPeriodId, TeachingAssignmentStatus.ACTIVE
+        ).stream()
+                .filter(ta -> normalizedSchool == null
+                        || (ta.getClassroom().getSchoolCode() != null
+                        && normalizedSchool.equalsIgnoreCase(ta.getClassroom().getSchoolCode())))
+                .sorted(Comparator.comparing(ta -> ta.getClassroom().getId()))
+                .toList();
+
+        List<SupervisionOverviewResponse.AssignmentSupervisionItem> items = new ArrayList<>();
+        int attentionCount = 0;
+
+        for (TeachingAssignment assignment : assignments) {
+            TermAttendanceGridResponse grid = attendanceService.getTermGrid(assignment.getId(), user);
+            List<LessonJournalResponse> journals = journalService.listByAssignment(assignment.getId(), false, user);
+            List<CalendarEventResponse> calendarEvents = calendarService.listEvents(
+                    assignment.getAcademicPeriod().getId(),
+                    assignment.getClassroom().getId(),
+                    null,
+                    null,
+                    null,
+                    false
+            );
+            DiaryClosureStatusResponse closure = closureService.evaluateAssignmentClosure(assignment.getId(), user);
+
+            Set<java.time.LocalDate> recordedDates = grid.dates().stream()
+                    .map(TermAttendanceGridResponse.DateColumn::attendanceDate)
+                    .collect(Collectors.toSet());
+
+            int makeupPeriods = calendarEvents.stream()
+                    .filter(e -> e.eventType() == SchoolCalendarEventType.MAKE_UP_SATURDAY
+                            || e.eventType() == SchoolCalendarEventType.INSTRUCTIONAL_DAY)
+                    .mapToInt(e -> e.teachingPeriods() != null ? e.teachingPeriods() : 0)
+                    .sum();
+
+            int unrecordedMakeupPeriods = calendarEvents.stream()
+                    .filter(e -> e.eventType() == SchoolCalendarEventType.MAKE_UP_SATURDAY
+                            || e.eventType() == SchoolCalendarEventType.INSTRUCTIONAL_DAY)
+                    .filter(e -> !recordedDates.contains(e.eventDate()))
+                    .mapToInt(e -> e.teachingPeriods() != null ? e.teachingPeriods() : 0)
+                    .sum();
+
+            int recordedPeriods = grid.totalRecordedPeriods();
+            int plannedPeriods = recordedPeriods + unrecordedMakeupPeriods;
+            int unrecordedPeriods = unrecordedMakeupPeriods;
+            int recordedJournals = (int) journals.stream()
+                    .filter(j -> j.status() == LessonJournalStatus.RECORDED)
+                    .count();
+            int belowCount = (int) grid.students().stream()
+                    .filter(TermAttendanceGridResponse.StudentRow::belowThreshold)
+                    .count();
+
+            Instant lastAttendanceAt = null;
+            String lastRecordedByEmail = null;
+            if (attendanceSessionRepository != null) {
+                List<AttendanceSession> sessions = attendanceSessionRepository.findByAssignmentWithRecords(assignment.getId());
+                AttendanceSession latest = sessions.stream()
+                        .filter(s -> s.getUpdatedAt() != null)
+                        .max(Comparator.comparing(AttendanceSession::getUpdatedAt))
+                        .orElse(null);
+                if (latest != null) {
+                    lastAttendanceAt = latest.getUpdatedAt();
+                    lastRecordedByEmail = latest.getRecordedByEmail();
+                }
+            }
+
+            List<String> reasons = new ArrayList<>();
+            if (unrecordedPeriods > 0) {
+                reasons.add(unrecordedPeriods + " aula(s) letiva(s) prevista(s) sem chamada registrada");
+            }
+            if (grid.totalRecordedSessions() > recordedJournals) {
+                int missingJournals = grid.totalRecordedSessions() - recordedJournals;
+                reasons.add(missingJournals + " aula(s) com chamada sem conteúdo registrado");
+            }
+            if (belowCount > 0) {
+                reasons.add(belowCount + " estudante(s) abaixo da frequência mínima");
+            }
+            if (!reasons.isEmpty()) {
+                attentionCount++;
+            }
+
+            items.add(new SupervisionOverviewResponse.AssignmentSupervisionItem(
+                    assignment.getId(),
+                    assignment.getClassroom().getId(),
+                    grid.schoolCode(),
+                    grid.classroomLabel(),
+                    grid.subjectLabel(),
+                    assignment.getTeacher().getName(),
+                    assignment.getAcademicPeriod().getId(),
+                    grid.academicPeriodCode(),
+                    plannedPeriods,
+                    recordedPeriods,
+                    makeupPeriods,
+                    unrecordedPeriods,
+                    recordedJournals,
+                    belowCount,
+                    closure.status(),
+                    lastAttendanceAt,
+                    lastRecordedByEmail,
+                    reasons
+            ));
+        }
+
+        return new SupervisionOverviewResponse(
+                Instant.now(),
+                user.email(),
+                true,
+                items.size(),
+                attentionCount,
+                items
+        );
     }
 
     @Transactional(readOnly = true)
