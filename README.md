@@ -124,9 +124,9 @@ The reference screenshots below are preserved from the original Portuguese-langu
 
 <p align="center"><img src="screenshot/boletim-plus/guardian-dependents.png" alt="Guardian dependent selection prototype" width="200"> <img src="screenshot/boletim-plus/guardian-report.png" alt="Guardian student report card prototype" width="200"></p>
 
-#### 4. School Manager — web roadmap
+#### 4. School Manager — EduTrack Web
 
-The school manager primarily uses **EduTrack Web** (`frontend/`) for administrative CRUD, enrollments, grading policies, and audit trails. Dedicated manager analytics dashboards and Sprints 15–23 teacher workflow enhancements remain scheduled in the roadmap below.
+The school manager primarily uses **EduTrack Web** (`frontend/`) for administrative CRUD, academic setup, enrollments, grading policies, Learning Analytics (`/analytics`), read-only supervision overview, and audit trails. All Sprints 15–23 teacher and manager workflows are now implemented on `main`; production-readiness, security hardening, observability, and empirical UX validation are planned under [Development Cycle II](docs/roadmap-cycle-2.md).
 
 ## Interface delivery status
 
@@ -205,10 +205,17 @@ The main goal is to build an incremental application that can be clearly explain
 - Node Test Runner (`node:test`)
 - Playwright (Web E2E & Mobile 360px viewport smoke validation)
 
-## Planned
+## Planned (Development Cycle II — Sprints 24–35)
 
-- Academic setup and teacher workflows (S15–17), followed by school operations (S18–23)
-- AI exploration (S14) deferred for review after S17
+> The capabilities below are **planned** and tracked on GitHub; they are **not yet implemented**. See [docs/roadmap-cycle-2.md](docs/roadmap-cycle-2.md) and [docs/production-readiness.md](docs/production-readiness.md).
+
+- Engineering audit, launcher/CI hardening, and `v0.9.0-beta` baseline (Sprint 24)
+- Identity lifecycle, profile separation, and LGPD privacy readiness (Sprint 25)
+- Cloud deployment with Terraform IaC, public demo, and FinOps guardrails (Sprint 26)
+- Full-stack observability (Actuator probes, Micrometer/Prometheus, Grafana, Loki, OpenTelemetry) (Sprint 27)
+- Versioned database migrations (Flyway/Liquibase), encrypted backups/DR, and Transactional Outbox evaluation (Sprint 28)
+- Testcontainers, Playwright & axe-core in CI, k6 load testing, and native mobile verification (Sprint 29)
+- Empirical usability research, consolidated Orbit design system, `en-US`/`pt-BR`/`es` i18n, Boletim+ offline-first sync, institutional PDF documents, controlled synthetic pilot (`v1.0.0-rc.1`), and governed Applied AI exploration reconciling deferred Sprint 14 (Sprints 30–35)
 
 ---
 
@@ -274,7 +281,7 @@ The project currently includes:
 - **Boletim+ Mobile** (`mobile/`, React Native + Expo) with authenticated Student, Guardian (dependent-switch state hygiene), and Teacher (grade entry & class performance) journeys, WCAG 2.1 AA contrast & touch targets, and optional `EXPO_PUBLIC_API_GATEWAY_URL` ([boletim-plus-mobile.md](docs/boletim-plus-mobile.md))
 - Single-command local launcher ([scripts/edutrack.sh](scripts/edutrack.sh)) and idempotent synthetic dataset seeder ([scripts/seed-demo-data.py](scripts/seed-demo-data.py))
 - OpenAPI / Swagger documentation across all six domain services + gateway health/routes endpoints
-- 171 backend tests, 31 web unit tests, 11 mobile tests, Vite/Expo production builds, Docker Compose validation, and Playwright E2E validation (classroom setup + complete Sprints 15–23 teacher workflows)
+- 175 backend automated tests (`identity-service`: 6, `student-service`: 27, `classroom-service`: 74, `activity-service`: 21, `grade-service`: 32, `notification-service`: 11, `api-gateway`: 4), 35 web unit tests, 13 mobile unit tests, Vite/Expo production builds, Docker Compose validation, and local Playwright E2E suites (classroom setup, Sprints 15–23 teacher workflows, Orbit portals, Boletim+ IHC hardening, and Issue #44 regression)
 
 ---
 
@@ -917,6 +924,25 @@ Start with [classroom validation #36](https://github.com/telicoscience/EduTrack-
 - [x] [Sprint 22 — Class Diary Closure and Actionable Reminders](https://github.com/telicoscience/EduTrack-Microservices/issues/19) ([validation evidence](docs/sprint-22-diary-closure.md))
 - [x] [Sprint 23 — Accessible Attendance and Diary Reports](https://github.com/telicoscience/EduTrack-Microservices/issues/20) ([validation evidence](docs/sprint-23-reports.md))
 
+## Development Cycle II — Production Readiness, Reliability & Product Maturity (Planned: Sprints 24–35)
+
+> **Status:** Planned backlog — not yet implemented. Full dependency graph, readiness gates, technical debt register, and GitHub tracking links live in [docs/roadmap-cycle-2.md](docs/roadmap-cycle-2.md).
+
+- [ ] [Sprint 24 — Engineering Audit & Technical Debt](https://github.com/telicoscience/EduTrack-Microservices/issues/45) (`P0`, [Milestone 1](https://github.com/telicoscience/EduTrack-Microservices/milestone/1))
+- [ ] [Sprint 25 — Identity, Security & Privacy](https://github.com/telicoscience/EduTrack-Microservices/issues/46) (`P0`, [Milestone 2](https://github.com/telicoscience/EduTrack-Microservices/milestone/2))
+- [ ] [Sprint 26 — Cloud Deployment & Infrastructure as Code](https://github.com/telicoscience/EduTrack-Microservices/issues/47) (`P1`, [Milestone 3](https://github.com/telicoscience/EduTrack-Microservices/milestone/3))
+- [ ] [Sprint 27 — Observability, Monitoring & SRE](https://github.com/telicoscience/EduTrack-Microservices/issues/48) (`P1`, [Milestone 4](https://github.com/telicoscience/EduTrack-Microservices/milestone/4))
+- [ ] [Sprint 28 — Data Reliability & Disaster Recovery](https://github.com/telicoscience/EduTrack-Microservices/issues/49) (`P0`, [Milestone 5](https://github.com/telicoscience/EduTrack-Microservices/milestone/5))
+- [ ] [Sprint 29 — Quality Engineering & Performance](https://github.com/telicoscience/EduTrack-Microservices/issues/50) (`P1`, [Milestone 6](https://github.com/telicoscience/EduTrack-Microservices/milestone/6))
+- [ ] [Sprint 30 — Human-Computer Interaction & User Research](https://github.com/telicoscience/EduTrack-Microservices/issues/51) (`P1`, [Milestone 7](https://github.com/telicoscience/EduTrack-Microservices/milestone/7))
+- [ ] [Sprint 31 — Internationalization & Localization](https://github.com/telicoscience/EduTrack-Microservices/issues/52) (`P2`, [Milestone 8](https://github.com/telicoscience/EduTrack-Microservices/milestone/8))
+- [ ] [Sprint 32 — Boletim+ Offline-First Experience](https://github.com/telicoscience/EduTrack-Microservices/issues/53) (`P1`, [Milestone 9](https://github.com/telicoscience/EduTrack-Microservices/milestone/9))
+- [ ] [Sprint 33 — Academic Documents & School Operations](https://github.com/telicoscience/EduTrack-Microservices/issues/54) (`P2`, [Milestone 10](https://github.com/telicoscience/EduTrack-Microservices/milestone/10))
+- [ ] [Sprint 34 — Controlled Educational Pilot](https://github.com/telicoscience/EduTrack-Microservices/issues/55) (`P1`, [Milestone 11](https://github.com/telicoscience/EduTrack-Microservices/milestone/11))
+- [ ] [Sprint 35 — Applied Artificial Intelligence for Education (reconciles deferred Sprint 14)](https://github.com/telicoscience/EduTrack-Microservices/issues/56) (`P3`, [Milestone 12](https://github.com/telicoscience/EduTrack-Microservices/milestone/12))
+- [ ] [Parallel Track — Developer Portfolio & Engineering Evidence](https://github.com/telicoscience/EduTrack-Microservices/issues/57) (`P1`, [portfolio-roadmap.md](docs/portfolio-roadmap.md) · [learning-roadmap.md](docs/learning-roadmap.md))
+- [ ] [Discovery Backlog — Product Strategy & Commercial Validation](https://github.com/telicoscience/EduTrack-Microservices/issues/58) (`P3`, unscheduled, [product-strategy.md](docs/product-strategy.md))
+
 ---
 
 # Running the Project
@@ -1077,15 +1103,17 @@ The frontend is available at:
 http://localhost:5173
 ```
 
-The frontend currently communicates with:
+The frontend communicates either directly with the local services below or via the unified `api-gateway` (`VITE_API_GATEWAY_URL=http://localhost:8080/api`):
 
-| Service | URL |
+| Service | Direct Local URL |
 | --- | --- |
+| api-gateway | http://localhost:8080 |
 | identity-service | http://localhost:8085 |
 | student-service | http://localhost:8081 |
 | classroom-service | http://localhost:8082 |
 | activity-service | http://localhost:8083 |
 | grade-service | http://localhost:8084 |
+| notification-service | http://localhost:8086 |
 
 ## Run Boletim+ Mobile (React Native + Expo)
 
@@ -1138,7 +1166,7 @@ The local PostgreSQL service ports are listed below:
 
 # Client Roadmap
 
-**EduTrack Web** (`frontend/`) supports authenticated student/classroom CRUD, search, Gradebook/Report Cards, 7-service API status (including API Gateway and Notification Service), and optional unified gateway routing (`VITE_API_GATEWAY_URL`). **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows with optional gateway routing (`EXPO_PUBLIC_API_GATEWAY_URL`). Upcoming client work covers Learning Analytics dashboards (Sprint 13), AI exploration (Sprint 14), and accessible teacher workflows (Sprints 15–23). See the [technical roadmap](#technical-roadmap) for sequencing.
+**EduTrack Web** (`frontend/`) supports authenticated student/classroom/teacher/subject/period management, Gradebook & Report Cards, Learning Analytics (`/analytics`), complete Sprints 15–23 teacher workflows (school calendar, attendance, lesson journals, BNCC teaching plans, diary closure, accessible HTML/CSV reports, read-only supervision), 7-service API status, and optional unified gateway routing (`VITE_API_GATEWAY_URL`). **Boletim+ Mobile** (`mobile/`) implements authenticated Student, Guardian, and Teacher mobile flows with optional gateway routing (`EXPO_PUBLIC_API_GATEWAY_URL`). Planned Development Cycle II client work covers empirical usability validation & consolidated Orbit design system (Sprint 30), multi-language i18n (`en-US`/`pt-BR`/`es`, Sprint 31), offline-first mobile synchronization (Sprint 32), and accessible institutional PDFs & validated imports (Sprint 33). See [docs/roadmap-cycle-2.md](docs/roadmap-cycle-2.md) for full sequencing.
 
 ---
 

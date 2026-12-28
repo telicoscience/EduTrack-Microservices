@@ -802,3 +802,19 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
 - **Testes executados**:
   - `frontend`: `eslint .` limpo, **35/35** unitários (+1 regressão Issue #44 em `workspace.test.js`), `vite build` limpo e **3/3** Playwright E2E no Chromium real (incluindo regressão Issue #44 comprovando Frequência acessível sob `401` em atividades e `403` em notas).
   - `api-gateway`: **4/4** aprovados; `classroom-service`: `ClassroomSecurityAuthorizationTest` e `AttendanceIntegrationTest` aprovados.
+
+---
+
+## 2026-12-27 — `grade-service` PostgreSQL Upgrade Fix (`8f2caf4`) & Development Cycle II Planning Baseline
+
+- **Operational bug fixed (`fix/grade-excused-default-and-error-dispatch`, merged to `main` as `df95fc3`)**:
+  - **Symptom**: Running `scripts/seed-demo-data.py` failed at step `4/5` against local `grade-service` with `HTTP 401 Unauthorized (Authentication required)` on `path: "/error"`.
+  - **Root causes**:
+    1. Adding `@Column(nullable = false) private boolean excused = false;` in `Grade.java` caused Hibernate `ddl-auto=update` to emit `alter table if exists grades add column excused boolean not null` without a column default, which PostgreSQL rejected against populated `grades` rows (`ERROR: column "excused" of relation "grades" contains null values`). Subsequent `SELECT` queries threw `column g1_0.excused does not exist`.
+    2. `grade-service`'s `SecurityConfig` lacked `.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()`, causing Tomcat's internal `/error` dispatch for the unhandled 500 error to be intercepted and masked as `401 Unauthorized`.
+  - **Fix & verification**: Added `columnDefinition = "boolean default false"` on `Grade.excused` and `.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()` in `grade-service` `SecurityConfig`. Verified `grade-service` **32/32** automated tests, confirmed live PostgreSQL `public.grades` added `excused boolean not null default false` preserving existing rows, and confirmed `python3 scripts/seed-demo-data.py` completed `5/5` cleanly. This incident is recorded as live evidence in `docs/technical-debt-register.md` (TD-02) justifying Flyway versioned migrations in Sprint 28 (`#85`).
+- **Development Cycle II Planning (Production Readiness, Reliability & Product Maturity)**:
+  - Conducted a full repository, configuration, CI, and GitHub audit against `main` (`df95fc3`), classifying every area honestly (including confirming Sprint 14 AI Exploration remained formally deferred via closed Issue `#11` and ADR 0002, reconciled as Sprint 35 `#56`).
+  - Provisioned the complete Cycle II backlog on GitHub: **36 labels**, **12 milestones** (Sprints 24–35), **14 Epics** (`#45`–`#58`), and **78 detailed child issues** (`#59`–`#136`, **542** checklist tasks, **379 Story Points**), with **78/78 native GitHub Sub-Issues** linked and real `#number` cross-dependencies.
+  - Documented the verified OAuth token limitation preventing automated GitHub Project v2 creation (`project`/`read:project` scope absent) along with reproducible fallback CLI commands in `docs/roadmap-cycle-2.md`.
+  - Authored 15 new English planning documents under `docs/` and synchronized `README.md` on documentation-only branch `docs/development-cycle-2-roadmap` (no future sprint code implemented, no paid cloud infrastructure provisioned, no future implementation issues closed).
