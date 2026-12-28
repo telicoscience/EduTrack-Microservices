@@ -1,5 +1,5 @@
-import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { BoletimHeader } from "../components/BoletimHeader";
 import { Banner, FooterNote, Pill } from "../components/UiPrimitives";
 import {
@@ -7,7 +7,7 @@ import {
   translateAcademicResult,
   translatePublicationStatus,
 } from "../domain/academicHelpers";
-import { COLORS, RADII, SPACING } from "../theme/tokens";
+import { COLORS, RADII, SPACING, TOUCH_TARGET } from "../theme/tokens";
 
 export function SubjectReportDetailScreen({
   role,
@@ -18,11 +18,16 @@ export function SubjectReportDetailScreen({
   onBack,
   onSignOut,
 }) {
+  const [showFormula, setShowFormula] = useState(false);
   const resultMeta = translateAcademicResult(entry.academicResult);
   const pubMeta = translatePublicationStatus(entry.publicationStatus);
   const grades = entry.grades || [];
   const regularGrades = grades.filter((g) => g.activityType !== "RECOVERY");
+  const scoredRegularGrades = regularGrades.filter((g) => !g.excused && g.score !== null && g.score !== undefined);
+  const excusedRegularGrades = regularGrades.filter((g) => Boolean(g.excused));
   const recoveryGrades = grades.filter((g) => g.activityType === "RECOVERY");
+  const isWeighted = entry.policy?.averageStrategy !== "ARITHMETIC_AVERAGE";
+  const weightSum = scoredRegularGrades.reduce((acc, g) => acc + Number(g.activityWeight ?? 1), 0);
 
   const summaryBg =
     resultMeta.tone === "success"
@@ -76,6 +81,43 @@ export function SubjectReportDetailScreen({
         </View>
 
         <View style={styles.card}>
+          <Pressable
+            onPress={() => setShowFormula((prev) => !prev)}
+            style={styles.formulaToggle}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: showFormula }}
+          >
+            <Text style={styles.formulaToggleText}>
+              {showFormula ? "Ocultar: Como minha média foi calculada? ▲" : "Como minha média foi calculada? ▼"}
+            </Text>
+          </Pressable>
+          {showFormula ? (
+            <View style={styles.formulaBody}>
+              {scoredRegularGrades.length > 0 ? (
+                <Text style={styles.policyLine}>
+                  Cálculo com seus valores publicados:{" "}
+                  {isWeighted
+                    ? `(${scoredRegularGrades.map((g) => `${formatScore(g.score, 2)} × ${g.activityWeight ?? 1}`).join(" + ")}) ÷ ${weightSum} = ${formatScore(entry.regularAverage, 2)}`
+                    : `(${scoredRegularGrades.map((g) => formatScore(g.score, 2)).join(" + ")}) ÷ ${scoredRegularGrades.length} = ${formatScore(entry.regularAverage, 2)}`}
+                </Text>
+              ) : (
+                <Text style={styles.policyLine}>
+                  Ainda não há avaliações regulares publicadas com nota para o cálculo.
+                </Text>
+              )}
+              {excusedRegularGrades.length > 0 ? (
+                <Text style={styles.policyLine}>
+                  {excusedRegularGrades.length} avaliação(ões) com ausência justificada (Dispensado) não entram no denominador nem penalizam a média.
+                </Text>
+              ) : null}
+              <Text style={styles.policyLine}>
+                Apenas notas publicadas aparecem neste boletim; rascunhos do docente permanecem ocultos.
+              </Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.card}>
           <Text style={styles.sectionHeading}>Published assessments</Text>
           {regularGrades.length === 0 ? (
             <Text style={styles.emptyText}>No regular assessments published this term.</Text>
@@ -90,17 +132,20 @@ export function SubjectReportDetailScreen({
                   <Text style={styles.gradeSub}>
                     {grade.activityType} • Weight {formatScore(grade.activityWeight ?? 1, 1)} • Max.{" "}
                     {formatScore(grade.activityMaxScore ?? 10, 1)}
+                    {grade.excused ? " • Dispensado (ausência justificada)" : ""}
                   </Text>
                 </View>
                 <Text
                   style={styles.gradeScore}
                   accessibilityLabel={
-                    grade.score === null || grade.score === undefined
-                      ? "Pending grade"
-                      : `Grade ${formatScore(grade.score, 1)}`
+                    grade.excused
+                      ? "Dispensado por ausência justificada"
+                      : grade.score === null || grade.score === undefined
+                        ? "Pending grade"
+                        : `Grade ${formatScore(grade.score, 1)}`
                   }
                 >
-                  {formatScore(grade.score, 1)}
+                  {grade.excused ? "Disp." : formatScore(grade.score, 1)}
                 </Text>
               </View>
             ))
@@ -203,4 +248,7 @@ const styles = StyleSheet.create({
   gradeScore: { fontSize: 17, fontFamily: "DMSans_700Bold", color: COLORS.primary },
   emptyText: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted },
   policyLine: { fontFamily: "DMSans_400Regular", fontSize: 13, color: COLORS.textMuted, marginTop: 3 },
+  formulaToggle: { minHeight: TOUCH_TARGET.minHeight, justifyContent: "center" },
+  formulaToggleText: { fontSize: 14, fontFamily: "DMSans_700Bold", color: COLORS.primary },
+  formulaBody: { marginTop: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: COLORS.divider },
 });

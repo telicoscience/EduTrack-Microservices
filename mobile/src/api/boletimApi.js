@@ -31,8 +31,8 @@ export function clearAuthSession() {
   authUser = null;
 }
 
-export async function request(url, { method = "GET", data, signal, skipAuth = false } = {}) {
-  const headers = { Accept: "application/json" };
+export async function request(url, { method = "GET", data, signal, skipAuth = false, headers: extraHeaders } = {}) {
+  const headers = { Accept: "application/json", ...(extraHeaders || {}) };
   const options = { method, headers, signal };
 
   if (data !== undefined) {
@@ -188,9 +188,18 @@ export function getGrades({ studentId, activityId, classroomId, subjectId, acade
   return request(`${gradeUrl}/grades${qs ? `?${qs}` : ""}`, { signal });
 }
 
-export function recordGrade(payload) {
+export function recordGrade(payload, { idempotencyKey } = {}) {
   const { gradeUrl } = getServiceUrls();
-  return request(`${gradeUrl}/grades`, { method: "POST", data: payload });
+  return request(`${gradeUrl}/grades`, {
+    method: "POST",
+    data: payload,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
+}
+
+export function recordGradesBatch(items) {
+  const { gradeUrl } = getServiceUrls();
+  return request(`${gradeUrl}/grades/batch`, { method: "POST", data: { items } });
 }
 
 export function updateGrade(gradeId, payload) {
