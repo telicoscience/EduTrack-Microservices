@@ -48,6 +48,68 @@ export function formatAssignmentContext(assignment, lookups = {}) {
   };
 }
 
+export const MODULE_REQUIRED_RESOURCES = {
+  grades: ["roster", "activities", "grades"],
+  attendance: ["roster"],
+  journal: [],
+  activities: ["activities"],
+  closure: [],
+  roster: ["roster"],
+  plans: [],
+  reports: [],
+  analytics: ["analytics"],
+};
+
+export function classifyHttpError(error, resource = "") {
+  if (!error) return null;
+  const status = typeof error.status === "number" ? error.status : null;
+  const rawMessage = typeof error === "string" ? error : (error.message || "Falha ao carregar dados.");
+  if (status === 401) {
+    return {
+      status: 401,
+      kind: "auth",
+      resource,
+      message: rawMessage,
+    };
+  }
+  if (status === 403) {
+    return {
+      status: 403,
+      kind: "forbidden",
+      resource,
+      message: rawMessage,
+    };
+  }
+  if (status === 503 || status === 0 || status === null) {
+    return {
+      status: status ?? 0,
+      kind: "unavailable",
+      resource,
+      message: rawMessage,
+    };
+  }
+  return {
+    status,
+    kind: "error",
+    resource,
+    message: rawMessage,
+  };
+}
+
+export function getBlockingModuleErrors(moduleId, resourceErrors = {}) {
+  const required = MODULE_REQUIRED_RESOURCES[moduleId] || [];
+  return required
+    .map((key) => resourceErrors?.[key])
+    .filter(Boolean);
+}
+
+const EMPTY_RESOURCE_ERRORS = {
+  roster: null,
+  activities: null,
+  grades: null,
+  analytics: null,
+};
+
 export function createInitialWorkspaceState(initialAssignmentId = null, initialModule = "grades") {
   const validModule = WORKSPACE_MODULES.some((m) => m.id === initialModule) ? initialModule : "grades";
   return {
@@ -57,6 +119,7 @@ export function createInitialWorkspaceState(initialAssignmentId = null, initialM
     requestToken: 0,
     loading: false,
     error: "",
+    resourceErrors: { ...EMPTY_RESOURCE_ERRORS },
     roster: null,
     activities: null,
     grades: null,
@@ -74,6 +137,7 @@ function applyClassSwitch(state, targetAssignmentId) {
     requestToken: state.requestToken + 1,
     loading: Boolean(targetAssignmentId),
     error: "",
+    resourceErrors: { ...EMPTY_RESOURCE_ERRORS },
     // Synchronously clear all previous class data so stale rows never render under the new class
     roster: null,
     activities: null,
@@ -142,6 +206,7 @@ export function teacherWorkspaceReducer(state, action) {
         requestToken: state.requestToken + 1,
         loading: Boolean(state.activeAssignmentId),
         error: "",
+        resourceErrors: { ...EMPTY_RESOURCE_ERRORS },
       };
     }
 
@@ -157,6 +222,7 @@ export function teacherWorkspaceReducer(state, action) {
         ...state,
         loading: false,
         error: "",
+        resourceErrors: { ...EMPTY_RESOURCE_ERRORS, ...(action.payload.resourceErrors || {}) },
         roster: action.payload.roster ?? [],
         activities: action.payload.activities ?? [],
         grades: action.payload.grades ?? [],

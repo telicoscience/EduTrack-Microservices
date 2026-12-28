@@ -417,3 +417,133 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
 
   assert.deepEqual(errors, []);
 });
+
+test("Issue #44 regression: Attendance stays accessible when activity-service returns 401 and grade-service returns 403", { skip: !run, timeout: 120000 }, async (t) => {
+  const browser = await chromium.launch({ executablePath: env.CHROMIUM_PATH || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+
+  const cors = {
+    "Access-Control-Allow-Origin": base,
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization,Content-Type,Idempotency-Key",
+  };
+
+  await page.route("http://localhost:8085/auth/login", async (route) => {
+    if (route.request().method() === "OPTIONS") {
+      await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    await route.fulfill({
+      status: 200,
+      headers: cors,
+      json: {
+        accessToken: "tok-tea-44",
+        user: { id: "20", email: "teacher@edutrack.local", fullName: "Prof. Helena", role: "TEACHER", linkedEntityId: 1 },
+      },
+    });
+  });
+
+  await page.route("http://localhost:8081/**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    await route.fulfill({
+      status: 200,
+      headers: cors,
+      json: [{ id: 501, name: "Ana Silva", registration: "2026-001" }],
+    });
+  });
+
+  await page.route("http://localhost:8082/**", async (route) => {
+    const req = route.request();
+    const url = req.url();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    if (url.endsWith("/teachers/me/assignments")) {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        json: [{ id: 101, teacherId: 1, classroomId: 11, subjectId: 21, academicPeriodId: 31, status: "ACTIVE" }],
+      });
+    }
+    if (url.endsWith("/classrooms")) {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        json: [{ id: 11, schoolCode: "HORIZONTE", grade: "8º Ano", name: "B", shift: "Manhã", schoolYear: 2026 }],
+      });
+    }
+    if (url.endsWith("/subjects")) {
+      return route.fulfill({ status: 200, headers: cors, json: [{ id: 21, code: "MAT-8", name: "Matemática", active: true }] });
+    }
+    if (url.endsWith("/academic-periods")) {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        json: [{ id: 31, code: "2026-B4", name: "4º Bimestre", schoolYear: 2026, status: "ACTIVE" }],
+      });
+    }
+    if (url.includes("/classrooms/11/enrollments")) {
+      return route.fulfill({ status: 200, headers: cors, json: [{ id: 1, studentId: 501, status: "ACTIVE" }] });
+    }
+    if (url.endsWith("/attendance/assignments/101/grid")) {
+      return route.fulfill({
+        status: 200,
+        headers: cors,
+        json: {
+          teachingAssignmentId: 101,
+          classroomId: 11,
+          classroomLabel: "HORIZONTE · 8º Ano B (Manhã, 2026)",
+          schoolCode: "HORIZONTE",
+          subjectId: 21,
+          subjectLabel: "Matemática (MAT-8)",
+          academicPeriodId: 31,
+          academicPeriodCode: "2026-B4",
+          periodStartDate: "2026-10-01",
+          periodEndDate: "2026-12-20",
+          minimumAttendancePercentage: 75,
+          denominatorUnit: "TEACHING_PERIODS",
+          totalRecordedSessions: 0,
+          totalRecordedPeriods: 0,
+          dates: [],
+          students: [],
+        },
+      });
+    }
+    await route.fulfill({ status: 200, headers: cors, json: [] });
+  });
+
+  // activity-service fails with 401; grade-service fails with 403
+  await page.route("http://localhost:8083/**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    await route.fulfill({ status: 401, headers: cors, json: { message: "Authentication required" } });
+  });
+  await page.route("http://localhost:8084/**", async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
+    await route.fulfill({ status: 403, headers: cors, json: { message: "Forbidden for grades" } });
+  });
+
+  await page.goto(base + "/login");
+  await page.getByRole("button", { name: "Preencher conta de Professor" }).click();
+  await page.locator("form button[type=submit]").click();
+  await page.waitForURL(base + "/");
+
+  // Open Attendance directly from My Classes -> MUST render Attendance without showing "Authentication required"
+  await page.getByRole("link", { name: /Frequência/ }).first().click();
+  await page.waitForURL(/\/workspace\/101\?module=attendance/);
+  await page.getByRole("heading", { name: /Frequência — Matemática/ }).waitFor();
+  assert.equal(await page.getByText(/HTTP 401/).count(), 0);
+
+  // Switch to Activities -> clearly differentiates HTTP 401 with direct re-login button
+  await page.getByRole("tab", { name: "Avaliações" }).click();
+  await page.getByText(/HTTP 401/).first().waitFor();
+  await page.getByRole("link", { name: "Entrar novamente" }).waitFor();
+
+  // Switch to Analytics -> clearly differentiates HTTP 403 (forbidden, NOT 401 re-login)
+  await page.getByRole("tab", { name: "Indicadores" }).click();
+  await page.getByText(/Acesso negado para este módulo \(HTTP 403\)/).waitFor();
+  assert.equal(await page.getByRole("link", { name: "Entrar novamente" }).count(), 0);
+
+  assert.deepEqual(errors, []);
+});
