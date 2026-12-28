@@ -59,7 +59,7 @@ public class Grade {
     @Column(precision = 6, scale = 2)
     private BigDecimal score;
 
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean excused = false;
 
     @Column(name = "idempotency_key", unique = true, length = 128)
