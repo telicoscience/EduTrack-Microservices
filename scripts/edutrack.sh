@@ -60,7 +60,12 @@ http_ready() {
 
 pid_alive() {
   local pid="$1"
-  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" >/dev/null 2>&1
+  if [[ ! "$pid" =~ ^[0-9]+$ ]] || ! kill -0 "$pid" >/dev/null 2>&1; then
+    return 1
+  fi
+  local state
+  state="$(ps -o stat= -p "$pid" 2>/dev/null | tr -d '[:space:]' || true)"
+  [[ -n "$state" && "${state:0:1}" != "Z" ]]
 }
 
 process_pgid() {
@@ -87,8 +92,16 @@ write_pid_record() {
   local name="$1"
   local pid="$2"
   local signature="${3:-$name}"
-  local pgid start_time
-  pgid="$(process_pgid "$pid")"
+  local pgid="" start_time="" tries=0
+  # Wait briefly for setsid child to become its own process-group leader (avoids fork/exec race)
+  while (( tries < 10 )); do
+    pgid="$(process_pgid "$pid")"
+    if [[ "$pgid" == "$pid" ]] || ! pid_alive "$pid"; then
+      break
+    fi
+    sleep 0.05
+    tries=$((tries + 1))
+  done
   [[ -z "$pgid" ]] && pgid="$pid"
   start_time="$(process_start_time "$pid")"
   printf '%s|%s|%s|%s\n' "$pid" "$pgid" "$start_time" "$signature" > "$PID_DIR/$name.pid"

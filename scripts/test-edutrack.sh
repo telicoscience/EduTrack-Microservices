@@ -80,7 +80,8 @@ setsid sleep 30 </dev/null >/dev/null 2>&1 &
 managed_pid=$!
 write_pid_record "classroom-service" "$managed_pid" "classroom-service"
 stop_service "classroom-service" >/dev/null
-if kill -0 "$managed_pid" >/dev/null 2>&1; then
+wait "$managed_pid" 2>/dev/null || true
+if pid_alive "$managed_pid"; then
   kill -KILL "$managed_pid" >/dev/null 2>&1 || true
   echo "FAIL: stop_service failed to stop managed process group" >&2
   exit 1
