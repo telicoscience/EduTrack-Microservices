@@ -24,6 +24,8 @@ import br.com.telico.identity_service.dto.InviteUserResponse;
 import br.com.telico.identity_service.dto.LinkEntityRequest;
 import br.com.telico.identity_service.dto.LoginRequest;
 import br.com.telico.identity_service.dto.LoginResponse;
+import br.com.telico.identity_service.dto.LogoutRequest;
+import br.com.telico.identity_service.dto.RefreshTokenRequest;
 import br.com.telico.identity_service.dto.ResetPasswordRequest;
 import br.com.telico.identity_service.dto.UserProfileResponse;
 import br.com.telico.identity_service.model.UserRole;
@@ -54,9 +56,34 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    @Operation(summary = "Authenticate with email and password", description = "Returns a signed HS256 Bearer JWT and user profile.")
+    @Operation(summary = "Authenticate with email and password", description = "Returns a signed HS256 Bearer JWT, rotating refresh token, and user profile.")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {
         return authService.login(request);
+    }
+
+    @PostMapping("/refresh")
+    @Operation(summary = "Rotate refresh token and issue a fresh access JWT")
+    public LoginResponse refresh(@Valid @RequestBody RefreshTokenRequest request) {
+        return authService.refresh(request);
+    }
+
+    @PostMapping("/logout")
+    @Operation(summary = "Revoke the current refresh session family")
+    public ResponseEntity<Void> logout(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @RequestBody(required = false) LogoutRequest request
+    ) {
+        Long userId = principal != null ? Long.parseLong(principal.userId()) : null;
+        String refreshToken = request != null ? request.getRefreshToken() : null;
+        authService.logout(refreshToken, userId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/logout-all")
+    @Operation(summary = "Revoke all active sessions for the authenticated user")
+    public ResponseEntity<Void> logoutAll(@AuthenticationPrincipal AuthenticatedUser principal) {
+        authService.logoutAll(Long.parseLong(principal.userId()));
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/activate")

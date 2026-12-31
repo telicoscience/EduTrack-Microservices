@@ -17,6 +17,7 @@ import br.com.telico.identity_service.dto.InviteUserRequest;
 import br.com.telico.identity_service.dto.InviteUserResponse;
 import br.com.telico.identity_service.dto.LoginRequest;
 import br.com.telico.identity_service.dto.LoginResponse;
+import br.com.telico.identity_service.dto.RefreshTokenRequest;
 import br.com.telico.identity_service.dto.ResetPasswordRequest;
 import br.com.telico.identity_service.dto.UserProfileResponse;
 import br.com.telico.identity_service.exception.BusinessRuleException;
@@ -26,9 +27,11 @@ import br.com.telico.identity_service.exception.ResourceNotFoundException;
 import br.com.telico.identity_service.exception.TokenExpiredException;
 import br.com.telico.identity_service.model.AccountToken;
 import br.com.telico.identity_service.model.AccountTokenType;
+import br.com.telico.identity_service.model.RefreshSession;
 import br.com.telico.identity_service.model.UserAccount;
 import br.com.telico.identity_service.model.UserRole;
 import br.com.telico.identity_service.repository.AccountTokenRepository;
+import br.com.telico.identity_service.repository.RefreshSessionRepository;
 import br.com.telico.identity_service.repository.UserAccountRepository;
 import br.com.telico.identity_service.security.JwtTokenService;
 import br.com.telico.identity_service.security.JwtTokenService.IssuedToken;
@@ -40,31 +43,37 @@ public class AuthService {
 
     private final UserAccountRepository userRepository;
     private final AccountTokenRepository accountTokenRepository;
+    private final RefreshSessionRepository refreshSessionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService jwtTokenService;
     private final AccountTokenDeliveryPort tokenDeliveryPort;
     private final long activationTokenSeconds;
     private final long resetTokenSeconds;
+    private final long refreshTokenSeconds;
 
     public AuthService(
             UserAccountRepository userRepository,
             AccountTokenRepository accountTokenRepository,
+            RefreshSessionRepository refreshSessionRepository,
             PasswordEncoder passwordEncoder,
             JwtTokenService jwtTokenService,
             AccountTokenDeliveryPort tokenDeliveryPort,
             @Value("${app.security.activation-token-seconds:86400}") long activationTokenSeconds,
-            @Value("${app.security.reset-token-seconds:1800}") long resetTokenSeconds
+            @Value("${app.security.reset-token-seconds:1800}") long resetTokenSeconds,
+            @Value("${app.jwt.refresh-expiration-seconds:604800}") long refreshTokenSeconds
     ) {
         this.userRepository = userRepository;
         this.accountTokenRepository = accountTokenRepository;
+        this.refreshSessionRepository = refreshSessionRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtTokenService = jwtTokenService;
         this.tokenDeliveryPort = tokenDeliveryPort;
         this.activationTokenSeconds = activationTokenSeconds;
         this.resetTokenSeconds = resetTokenSeconds;
+        this.refreshTokenSeconds = refreshTokenSeconds;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = UserAccount.normalizeEmail(request.getEmail());
         UserAccount user = userRepository.findByEmailIgnoreCase(normalizedEmail)
@@ -75,14 +84,88 @@ public class AuthService {
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
+        return issueSessionResponse(user, UUID.randomUUID().toString());
+    }
+
+    @Transactional(noRollbackFor = InvalidCredentialsException.class)
+    public LoginResponse refresh(RefreshTokenRequest request) {
+        String hash = TokenHashUtil.sha256Hex(request.getRefreshToken().trim());
+        RefreshSession existing = refreshSessionRepository.findByTokenHash(hash)
+                .orElseThrow(() -> new InvalidCredentialsException("Invalid or expired refresh session"));
+
+        Instant now = Instant.now();
+        // Reuse detection: if an already-revoked or already-rotated refresh token is presented,
+        // assume compromise and immediately revoke the entire session family.
+        if (existing.getRevokedAt() != null || existing.getReplacedByHash() != null) {
+            revokeFamily(existing.getFamilyId(), now);
+            throw new InvalidCredentialsException("Refresh token reuse detected; session family revoked");
+        }
+
+        if (now.isAfter(existing.getExpiresAt())) {
+            existing.setRevokedAt(now);
+            refreshSessionRepository.saveAndFlush(existing);
+            throw new InvalidCredentialsException("Refresh session has expired");
+        }
+
+        UserAccount user = userRepository.findById(existing.getUserId())
+                .orElseThrow(() -> new InvalidCredentialsException("Account is unavailable"));
+        if (!user.isActive() || !user.isActivated()) {
+            revokeFamily(existing.getFamilyId(), now);
+            throw new InvalidCredentialsException("Account has been deactivated");
+        }
+
+        // Rotate refresh token within the same family
+        String newRawRefresh = TokenHashUtil.generateOpaqueToken();
+        String newHash = TokenHashUtil.sha256Hex(newRawRefresh);
+        Instant newRefreshExpiry = now.plusSeconds(refreshTokenSeconds);
+
+        existing.setRevokedAt(now);
+        existing.setLastUsedAt(now);
+        existing.setReplacedByHash(newHash);
+        refreshSessionRepository.saveAndFlush(existing);
+
+        RefreshSession rotated = new RefreshSession();
+        rotated.setFamilyId(existing.getFamilyId());
+        rotated.setUserId(user.getId());
+        rotated.setTokenHash(newHash);
+        rotated.setCreatedAt(now);
+        rotated.setExpiresAt(newRefreshExpiry);
+        refreshSessionRepository.saveAndFlush(rotated);
+
         IssuedToken issued = jwtTokenService.issueToken(user);
         return new LoginResponse(
                 issued.token(),
                 "Bearer",
                 issued.expiresIn(),
                 issued.expiresAt(),
+                newRawRefresh,
+                newRefreshExpiry,
                 UserProfileResponse.from(user)
         );
+    }
+
+    @Transactional
+    public void logout(String rawRefreshToken, Long authenticatedUserId) {
+        Instant now = Instant.now();
+        if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
+            String hash = TokenHashUtil.sha256Hex(rawRefreshToken.trim());
+            refreshSessionRepository.findByTokenHash(hash)
+                    .ifPresent(session -> revokeFamily(session.getFamilyId(), now));
+        } else if (authenticatedUserId != null) {
+            revokeAllUserSessions(authenticatedUserId, now);
+        }
+    }
+
+    @Transactional
+    public void logoutAll(Long userId) {
+        UserAccount user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("UserAccount", userId));
+        Instant now = Instant.now();
+        // Advance revocation watermark by +1s so any JWT issued in the current second is rejected immediately
+        user.setTokensValidAfter(now.plusSeconds(1));
+        user.setUpdatedAt(now);
+        userRepository.saveAndFlush(user);
+        revokeAllUserSessions(userId, now);
     }
 
     @Transactional(readOnly = true)
@@ -133,7 +216,6 @@ public class AuthService {
         UserAccount user = new UserAccount();
         user.setEmail(normalizedEmail);
         user.setFullName(request.getFullName().trim());
-        // Unusable random placeholder password until activation sets a user-chosen strong password
         user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString() + "!Aa1"));
         user.setRole(request.getRole());
         user.setLinkedEntityId(request.getLinkedEntityId());
@@ -192,9 +274,10 @@ public class AuthService {
         Instant now = Instant.now();
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setPasswordChangedAt(now);
-        user.setTokensValidAfter(now);
+        user.setTokensValidAfter(now.plusSeconds(1));
         user.setUpdatedAt(now);
         userRepository.saveAndFlush(user);
+        revokeAllUserSessions(userId, now);
     }
 
     @Transactional
@@ -222,7 +305,7 @@ public class AuthService {
         Instant now = Instant.now();
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setPasswordChangedAt(now);
-        user.setTokensValidAfter(now);
+        user.setTokensValidAfter(now.plusSeconds(1));
         user.setFailedLoginAttempts(0);
         user.setLockedUntil(null);
         user.setUpdatedAt(now);
@@ -230,6 +313,7 @@ public class AuthService {
 
         accountTokenRepository.saveAndFlush(token);
         userRepository.saveAndFlush(user);
+        revokeAllUserSessions(user.getId(), now);
     }
 
     @Transactional
@@ -247,11 +331,57 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("UserAccount", userId));
         Instant now = Instant.now();
         user.setActive(false);
-        user.setTokensValidAfter(now);
+        user.setTokensValidAfter(now.plusSeconds(1));
         user.setUpdatedAt(now);
         invalidateUnusedTokens(userId, AccountTokenType.ACTIVATION);
         invalidateUnusedTokens(userId, AccountTokenType.PASSWORD_RESET);
+        revokeAllUserSessions(userId, now);
         return UserProfileResponse.from(userRepository.saveAndFlush(user));
+    }
+
+    private LoginResponse issueSessionResponse(UserAccount user, String familyId) {
+        Instant now = Instant.now();
+        String rawRefresh = TokenHashUtil.generateOpaqueToken();
+        Instant refreshExpiry = now.plusSeconds(refreshTokenSeconds);
+
+        RefreshSession session = new RefreshSession();
+        session.setFamilyId(familyId);
+        session.setUserId(user.getId());
+        session.setTokenHash(TokenHashUtil.sha256Hex(rawRefresh));
+        session.setCreatedAt(now);
+        session.setExpiresAt(refreshExpiry);
+        refreshSessionRepository.saveAndFlush(session);
+
+        IssuedToken issued = jwtTokenService.issueToken(user);
+        return new LoginResponse(
+                issued.token(),
+                "Bearer",
+                issued.expiresIn(),
+                issued.expiresAt(),
+                rawRefresh,
+                refreshExpiry,
+                UserProfileResponse.from(user)
+        );
+    }
+
+    private void revokeFamily(String familyId, Instant now) {
+        List<RefreshSession> active = refreshSessionRepository.findByFamilyIdAndRevokedAtIsNull(familyId);
+        for (RefreshSession session : active) {
+            session.setRevokedAt(now);
+        }
+        if (!active.isEmpty()) {
+            refreshSessionRepository.saveAllAndFlush(active);
+        }
+    }
+
+    private void revokeAllUserSessions(Long userId, Instant now) {
+        List<RefreshSession> active = refreshSessionRepository.findByUserIdAndRevokedAtIsNull(userId);
+        for (RefreshSession session : active) {
+            session.setRevokedAt(now);
+        }
+        if (!active.isEmpty()) {
+            refreshSessionRepository.saveAllAndFlush(active);
+        }
     }
 
     private Instant issueAccountToken(UserAccount user, AccountTokenType type, long ttlSeconds) {

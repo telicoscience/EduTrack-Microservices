@@ -60,7 +60,13 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/auth/login", "/auth/activate", "/auth/password/forgot", "/auth/password/reset").permitAll()
+                        .requestMatchers(HttpMethod.POST,
+                                "/auth/login",
+                                "/auth/refresh",
+                                "/auth/logout",
+                                "/auth/activate",
+                                "/auth/password/forgot",
+                                "/auth/password/reset").permitAll()
                         .requestMatchers(HttpMethod.GET, "/auth/health").permitAll()
                         .requestMatchers("/auth/users/**").hasRole("MANAGER")
                         .anyRequest().authenticated()
