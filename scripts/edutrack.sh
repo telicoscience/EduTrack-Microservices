@@ -259,6 +259,42 @@ start_backend_service() {
   write_pid_record "$name" "$pid" "$name"
 }
 
+file_sha256() {
+  local file="$1"
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$file" | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$file" | awk '{print $1}'
+  else
+    python3 -c 'import hashlib,sys; print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$file"
+  fi
+}
+
+sync_npm_deps() {
+  local app_name="$1"
+  local app_dir="$ROOT_DIR/$app_name"
+  local lock_file="$app_dir/package-lock.json"
+  local node_modules_dir="$app_dir/node_modules"
+  local stamp_file="$node_modules_dir/.edutrack-lock.sha256"
+
+  if [[ ! -f "$lock_file" ]]; then
+    return 0
+  fi
+
+  local current_hash recorded_hash=""
+  current_hash="$(file_sha256 "$lock_file")"
+  if [[ -f "$stamp_file" ]]; then
+    IFS= read -r recorded_hash < "$stamp_file" || true
+  fi
+
+  if [[ ! -d "$node_modules_dir" || "$recorded_hash" != "$current_hash" ]]; then
+    echo -e "  ${YELLOW}→${NC} Sincronizando dependências de ${BOLD}${app_name}${NC} (npm ci — package-lock.json atualizado)..."
+    (cd "$app_dir" && npm ci)
+    mkdir -p "$node_modules_dir"
+    printf '%s\n' "$current_hash" > "$stamp_file"
+  fi
+}
+
 start_frontend() {
   local log_file="$LOG_DIR/frontend.log"
 
@@ -267,10 +303,7 @@ start_frontend() {
     return 0
   fi
 
-  if [[ ! -d "$ROOT_DIR/frontend/node_modules" ]]; then
-    echo -e "  ${YELLOW}→${NC} Instalando dependências do frontend (npm ci)..."
-    (cd "$ROOT_DIR/frontend" && npm ci)
-  fi
+  sync_npm_deps "frontend"
 
   echo -e "  ${CYAN}→${NC} Iniciando ${BOLD}frontend${NC} (EduTrack Web :5173)... log em logs/frontend.log"
   : > "$log_file"
@@ -290,10 +323,7 @@ start_mobile() {
     return 0
   fi
 
-  if [[ ! -d "$ROOT_DIR/mobile/node_modules" ]]; then
-    echo -e "  ${YELLOW}→${NC} Instalando dependências do mobile (npm ci)..."
-    (cd "$ROOT_DIR/mobile" && npm ci)
-  fi
+  sync_npm_deps "mobile"
 
   echo -e "  ${CYAN}→${NC} Iniciando ${BOLD}mobile${NC} (Boletim+ Expo Web :8088)... log em logs/mobile.log"
   : > "$log_file"
@@ -583,6 +613,13 @@ cmd_logs() {
   fi
 }
 
+cmd_sync_deps() {
+  echo -e "${CYAN}Verificando sincronização determinística de dependências npm (frontend e mobile)...${NC}"
+  sync_npm_deps "frontend"
+  sync_npm_deps "mobile"
+  echo -e "${GREEN}✓${NC} Dependências npm sincronizadas com package-lock.json."
+}
+
 cmd_help() {
   cat <<'EOF'
 EduTrack Microservices — Orquestrador local de desenvolvimento
@@ -591,6 +628,7 @@ Uso:
   ./scripts/edutrack.sh start [opções]     Sobe Docker + 7 microsserviços (incl. API Gateway) + Web + Mobile
   ./scripts/edutrack.sh stop [opções]      Para os processos iniciados pelo script
   ./scripts/edutrack.sh restart [serviço]  Reinicia tudo ou apenas um serviço específico
+  ./scripts/edutrack.sh sync-deps          Sincroniza frontend/ e mobile/ somente quando package-lock.json mudar
   ./scripts/edutrack.sh status             Exibe o status de todos os serviços e bancos
   ./scripts/edutrack.sh logs [serviço]     Acompanha logs em tempo real (Ctrl+C para sair)
 
@@ -618,10 +656,11 @@ main() {
   shift || true
 
   case "$command" in
-    start)   cmd_start "$@" ;;
-    stop)    cmd_stop "$@" ;;
-    restart) cmd_restart "$@" ;;
-    status)  cmd_status "$@" ;;
+    start)     cmd_start "$@" ;;
+    stop)      cmd_stop "$@" ;;
+    restart)   cmd_restart "$@" ;;
+    sync-deps) cmd_sync_deps "$@" ;;
+    status)    cmd_status "$@" ;;
     logs)    cmd_logs "$@" ;;
     help|-h|--help) cmd_help ;;
     *)
