@@ -15,10 +15,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import br.com.telico.identity_service.dto.ActivateAccountRequest;
+import br.com.telico.identity_service.dto.ChangePasswordRequest;
 import br.com.telico.identity_service.dto.CreateUserRequest;
+import br.com.telico.identity_service.dto.ForgotPasswordRequest;
+import br.com.telico.identity_service.dto.InviteUserRequest;
+import br.com.telico.identity_service.dto.InviteUserResponse;
 import br.com.telico.identity_service.dto.LinkEntityRequest;
 import br.com.telico.identity_service.dto.LoginRequest;
 import br.com.telico.identity_service.dto.LoginResponse;
+import br.com.telico.identity_service.dto.ResetPasswordRequest;
 import br.com.telico.identity_service.dto.UserProfileResponse;
 import br.com.telico.identity_service.model.UserRole;
 import br.com.telico.identity_service.security.AuthenticatedUser;
@@ -29,8 +35,11 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/auth")
-@Tag(name = "Identity & Authentication", description = "JWT login, current user profile, and manager user administration")
+@Tag(name = "Identity & Authentication", description = "JWT login, account lifecycle, password recovery, and manager administration")
 public class AuthController {
+
+    private static final String GENERIC_RECOVERY_MESSAGE =
+            "If an active account exists for this email, password recovery instructions have been queued.";
 
     private final AuthService authService;
 
@@ -50,6 +59,36 @@ public class AuthController {
         return authService.login(request);
     }
 
+    @PostMapping("/activate")
+    @Operation(summary = "Activate an invited user account using a single-use token")
+    public UserProfileResponse activate(@Valid @RequestBody ActivateAccountRequest request) {
+        return authService.activateAccount(request);
+    }
+
+    @PostMapping("/password/change")
+    @Operation(summary = "Change password for the currently authenticated user")
+    public Map<String, String> changePassword(
+            @AuthenticationPrincipal AuthenticatedUser principal,
+            @Valid @RequestBody ChangePasswordRequest request
+    ) {
+        authService.changePassword(Long.parseLong(principal.userId()), request);
+        return Map.of("message", "Password updated successfully");
+    }
+
+    @PostMapping("/password/forgot")
+    @Operation(summary = "Request a password recovery token (always returns 202 to prevent account enumeration)")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        authService.requestPasswordReset(request);
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message", GENERIC_RECOVERY_MESSAGE));
+    }
+
+    @PostMapping("/password/reset")
+    @Operation(summary = "Reset password using an unexpired single-use recovery token")
+    public Map<String, String> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return Map.of("message", "Password has been reset successfully");
+    }
+
     @GetMapping("/me")
     @Operation(summary = "Get authenticated user profile")
     public UserProfileResponse me(@AuthenticationPrincipal AuthenticatedUser principal) {
@@ -66,6 +105,12 @@ public class AuthController {
     @Operation(summary = "Create a user account (MANAGER only)")
     public ResponseEntity<UserProfileResponse> createUser(@Valid @RequestBody CreateUserRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(authService.createUser(request));
+    }
+
+    @PostMapping("/users/invite")
+    @Operation(summary = "Invite a user account with a single-use activation token (MANAGER only)")
+    public ResponseEntity<InviteUserResponse> inviteUser(@Valid @RequestBody InviteUserRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(authService.inviteUser(request));
     }
 
     @PatchMapping("/users/{id}/link")

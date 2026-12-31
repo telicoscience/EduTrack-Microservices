@@ -11,7 +11,9 @@ public record UserProfileResponse(
         String fullName,
         UserRole role,
         Long linkedEntityId,
+        String schoolCode,
         boolean active,
+        boolean activated,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -22,7 +24,9 @@ public record UserProfileResponse(
                 user.getFullName(),
                 user.getRole(),
                 user.getLinkedEntityId(),
+                user.getSchoolCode(),
                 user.isActive(),
+                user.isActivated(),
                 user.getCreatedAt(),
                 user.getUpdatedAt()
         );
