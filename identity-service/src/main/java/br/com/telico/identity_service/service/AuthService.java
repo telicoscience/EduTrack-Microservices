@@ -1,9 +1,12 @@
 package br.com.telico.identity_service.service;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -20,6 +23,7 @@ import br.com.telico.identity_service.dto.LoginResponse;
 import br.com.telico.identity_service.dto.RefreshTokenRequest;
 import br.com.telico.identity_service.dto.ResetPasswordRequest;
 import br.com.telico.identity_service.dto.UserProfileResponse;
+import br.com.telico.identity_service.exception.AccountLockedException;
 import br.com.telico.identity_service.exception.BusinessRuleException;
 import br.com.telico.identity_service.exception.DuplicateResourceException;
 import br.com.telico.identity_service.exception.InvalidCredentialsException;
@@ -36,10 +40,13 @@ import br.com.telico.identity_service.repository.UserAccountRepository;
 import br.com.telico.identity_service.security.JwtTokenService;
 import br.com.telico.identity_service.security.JwtTokenService.IssuedToken;
 import br.com.telico.identity_service.security.PasswordPolicyValidator;
+import br.com.telico.identity_service.security.PiiRedactor;
 import br.com.telico.identity_service.security.TokenHashUtil;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserAccountRepository userRepository;
     private final AccountTokenRepository accountTokenRepository;
@@ -50,6 +57,8 @@ public class AuthService {
     private final long activationTokenSeconds;
     private final long resetTokenSeconds;
     private final long refreshTokenSeconds;
+    private final int maxFailedLoginAttempts;
+    private final long lockoutSeconds;
 
     public AuthService(
             UserAccountRepository userRepository,
@@ -60,7 +69,9 @@ public class AuthService {
             AccountTokenDeliveryPort tokenDeliveryPort,
             @Value("${app.security.activation-token-seconds:86400}") long activationTokenSeconds,
             @Value("${app.security.reset-token-seconds:1800}") long resetTokenSeconds,
-            @Value("${app.jwt.refresh-expiration-seconds:604800}") long refreshTokenSeconds
+            @Value("${app.jwt.refresh-expiration-seconds:604800}") long refreshTokenSeconds,
+            @Value("${app.security.max-failed-attempts:5}") int maxFailedLoginAttempts,
+            @Value("${app.security.lockout-seconds:300}") long lockoutSeconds
     ) {
         this.userRepository = userRepository;
         this.accountTokenRepository = accountTokenRepository;
@@ -71,17 +82,56 @@ public class AuthService {
         this.activationTokenSeconds = activationTokenSeconds;
         this.resetTokenSeconds = resetTokenSeconds;
         this.refreshTokenSeconds = refreshTokenSeconds;
+        this.maxFailedLoginAttempts = maxFailedLoginAttempts;
+        this.lockoutSeconds = lockoutSeconds;
     }
 
-    @Transactional
+    @Transactional(noRollbackFor = {InvalidCredentialsException.class, AccountLockedException.class})
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = UserAccount.normalizeEmail(request.getEmail());
         UserAccount user = userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
 
-        if (!user.isActive() || !user.isActivated()
-                || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+        Instant now = Instant.now();
+        if (user.getLockedUntil() != null) {
+            if (now.isBefore(user.getLockedUntil())) {
+                long remaining = Math.max(1L, Duration.between(now, user.getLockedUntil()).getSeconds());
+                throw new AccountLockedException(
+                        "Account temporarily locked due to repeated failed login attempts. Try again later.",
+                        remaining
+                );
+            }
+            // Lockout window elapsed; clear lock before evaluating credentials
+            user.setLockedUntil(null);
+            user.setFailedLoginAttempts(0);
+        }
+
+        if (!user.isActive() || !user.isActivated()) {
             throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
+            int attempts = user.getFailedLoginAttempts() + 1;
+            user.setFailedLoginAttempts(attempts);
+            user.setUpdatedAt(now);
+            if (attempts >= maxFailedLoginAttempts) {
+                user.setLockedUntil(now.plusSeconds(lockoutSeconds));
+                userRepository.saveAndFlush(user);
+                audit("LOGIN_LOCKED", user.getId(), user.getEmail(), "attempts=" + attempts + " lockoutSeconds=" + lockoutSeconds);
+                throw new AccountLockedException(
+                        "Account temporarily locked due to repeated failed login attempts. Try again later.",
+                        lockoutSeconds
+                );
+            }
+            userRepository.saveAndFlush(user);
+            throw new InvalidCredentialsException("Invalid email or password");
+        }
+
+        if (user.getFailedLoginAttempts() > 0 || user.getLockedUntil() != null) {
+            user.setFailedLoginAttempts(0);
+            user.setLockedUntil(null);
+            user.setUpdatedAt(now);
+            userRepository.saveAndFlush(user);
         }
 
         return issueSessionResponse(user, UUID.randomUUID().toString());
@@ -94,10 +144,9 @@ public class AuthService {
                 .orElseThrow(() -> new InvalidCredentialsException("Invalid or expired refresh session"));
 
         Instant now = Instant.now();
-        // Reuse detection: if an already-revoked or already-rotated refresh token is presented,
-        // assume compromise and immediately revoke the entire session family.
         if (existing.getRevokedAt() != null || existing.getReplacedByHash() != null) {
             revokeFamily(existing.getFamilyId(), now);
+            audit("SESSION_REUSE_DETECTED", existing.getUserId(), null, "familyId=" + existing.getFamilyId());
             throw new InvalidCredentialsException("Refresh token reuse detected; session family revoked");
         }
 
@@ -114,7 +163,6 @@ public class AuthService {
             throw new InvalidCredentialsException("Account has been deactivated");
         }
 
-        // Rotate refresh token within the same family
         String newRawRefresh = TokenHashUtil.generateOpaqueToken();
         String newHash = TokenHashUtil.sha256Hex(newRawRefresh);
         Instant newRefreshExpiry = now.plusSeconds(refreshTokenSeconds);
@@ -149,10 +197,13 @@ public class AuthService {
         Instant now = Instant.now();
         if (rawRefreshToken != null && !rawRefreshToken.isBlank()) {
             String hash = TokenHashUtil.sha256Hex(rawRefreshToken.trim());
-            refreshSessionRepository.findByTokenHash(hash)
-                    .ifPresent(session -> revokeFamily(session.getFamilyId(), now));
+            refreshSessionRepository.findByTokenHash(hash).ifPresent(session -> {
+                revokeFamily(session.getFamilyId(), now);
+                audit("SESSION_REVOKED", session.getUserId(), null, "scope=family");
+            });
         } else if (authenticatedUserId != null) {
             revokeAllUserSessions(authenticatedUserId, now);
+            audit("SESSION_REVOKED", authenticatedUserId, null, "scope=user");
         }
     }
 
@@ -161,11 +212,11 @@ public class AuthService {
         UserAccount user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("UserAccount", userId));
         Instant now = Instant.now();
-        // Advance revocation watermark by +1s so any JWT issued in the current second is rejected immediately
         user.setTokensValidAfter(now.plusSeconds(1));
         user.setUpdatedAt(now);
         userRepository.saveAndFlush(user);
         revokeAllUserSessions(userId, now);
+        audit("SESSION_REVOKED", userId, user.getEmail(), "scope=all");
     }
 
     @Transactional(readOnly = true)
@@ -202,7 +253,9 @@ public class AuthService {
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
 
-        return UserProfileResponse.from(userRepository.saveAndFlush(user));
+        UserAccount saved = userRepository.saveAndFlush(user);
+        audit("USER_CREATED", saved.getId(), saved.getEmail(), "role=" + saved.getRole());
+        return UserProfileResponse.from(saved);
     }
 
     @Transactional
@@ -227,6 +280,7 @@ public class AuthService {
 
         UserAccount saved = userRepository.saveAndFlush(user);
         Instant expiresAt = issueAccountToken(saved, AccountTokenType.ACTIVATION, activationTokenSeconds);
+        audit("USER_INVITED", saved.getId(), saved.getEmail(), "role=" + saved.getRole());
 
         return new InviteUserResponse(UserProfileResponse.from(saved), expiresAt, "QUEUED");
     }
@@ -253,7 +307,9 @@ public class AuthService {
         token.setUsedAt(now);
 
         accountTokenRepository.saveAndFlush(token);
-        return UserProfileResponse.from(userRepository.saveAndFlush(user));
+        UserAccount saved = userRepository.saveAndFlush(user);
+        audit("ACCOUNT_ACTIVATED", saved.getId(), saved.getEmail(), "role=" + saved.getRole());
+        return UserProfileResponse.from(saved);
     }
 
     @Transactional
@@ -278,6 +334,7 @@ public class AuthService {
         user.setUpdatedAt(now);
         userRepository.saveAndFlush(user);
         revokeAllUserSessions(userId, now);
+        audit("PASSWORD_CHANGED", user.getId(), user.getEmail(), "sessionsRevoked=true");
     }
 
     @Transactional
@@ -314,6 +371,7 @@ public class AuthService {
         accountTokenRepository.saveAndFlush(token);
         userRepository.saveAndFlush(user);
         revokeAllUserSessions(user.getId(), now);
+        audit("PASSWORD_RESET_COMPLETED", user.getId(), user.getEmail(), "sessionsRevoked=true");
     }
 
     @Transactional
@@ -322,7 +380,9 @@ public class AuthService {
                 .orElseThrow(() -> new ResourceNotFoundException("UserAccount", userId));
         user.setLinkedEntityId(linkedEntityId);
         user.setUpdatedAt(Instant.now());
-        return UserProfileResponse.from(userRepository.saveAndFlush(user));
+        UserAccount saved = userRepository.saveAndFlush(user);
+        audit("USER_LINK_UPDATED", saved.getId(), saved.getEmail(), "linkedEntityId=" + linkedEntityId);
+        return UserProfileResponse.from(saved);
     }
 
     @Transactional
@@ -336,7 +396,14 @@ public class AuthService {
         invalidateUnusedTokens(userId, AccountTokenType.ACTIVATION);
         invalidateUnusedTokens(userId, AccountTokenType.PASSWORD_RESET);
         revokeAllUserSessions(userId, now);
-        return UserProfileResponse.from(userRepository.saveAndFlush(user));
+        UserAccount saved = userRepository.saveAndFlush(user);
+        audit("USER_DEACTIVATED", saved.getId(), saved.getEmail(), "sessionsRevoked=true");
+        return UserProfileResponse.from(saved);
+    }
+
+    private void audit(String event, Long userId, String email, String details) {
+        log.info("[SECURITY_AUDIT] event={} userId={} email={} {}",
+                event, userId, email != null ? PiiRedactor.maskEmail(email) : "n/a", details);
     }
 
     private LoginResponse issueSessionResponse(UserAccount user, String familyId) {
