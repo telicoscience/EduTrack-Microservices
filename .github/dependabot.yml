@@ -1,0 +1,97 @@
+version: 2
+updates:
+  # GitHub Actions workflows
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    labels:
+      - "area: devops"
+      - "type: technical-debt"
+
+  # EduTrack Web (React + Vite)
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      frontend-minor-and-patch:
+        update-types: ["minor", "patch"]
+    labels:
+      - "area: frontend"
+      - "type: technical-debt"
+
+  # Boletim+ Mobile (React Native + Expo)
+  - package-ecosystem: "npm"
+    directory: "/mobile"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      mobile-minor-and-patch:
+        update-types: ["minor", "patch"]
+    labels:
+      - "area: mobile"
+      - "type: technical-debt"
+
+  # Backend Microservices (Maven — grouped minor/patch to prevent PR noise)
+  - package-ecosystem: "maven"
+    directory: "/identity-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: identity", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/student-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: backend", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/classroom-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: backend", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/activity-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: backend", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/grade-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: backend", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/notification-service"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: messaging", "type: technical-debt"]
+
+  - package-ecosystem: "maven"
+    directory: "/api-gateway"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 3
+    labels: ["area: gateway", "type: technical-debt"]
