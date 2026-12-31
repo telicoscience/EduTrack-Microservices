@@ -1,0 +1,41 @@
+# Changelog
+
+All notable changes to **EduTrack Microservices** (EduTrack Web + Boletim+ Mobile + 7 Spring Boot Microservices) are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+> **Release Policy:** Tags and GitHub Releases (`v0.9.0-beta`, `v1.0.0-rc.1`) are created only after explicit owner validation against [docs/release-checklist.md](docs/release-checklist.md).
+
+---
+
+## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
+
+### Added
+- **Development Cycle II Planning & Governance (`PR #137`)**: Established 12 milestones (Sprints 24–35), 14 Epics (`#45`–`#58`), 78 implementation/portfolio/discovery issues (`#59`–`#136`), plus Education Network Management Epic (`#138`, issues `#139`–`#148`), and 16 planning documents under `docs/`.
+- **Launcher Regression Suite (`#61`, `#62`)**: Added `scripts/test-edutrack.sh` (7 automated Bash regression tests covering `set -euo pipefail` polling, stale PID cleanup, process-group ownership protection, and deterministic npm lockfile synchronization).
+- **Deterministic npm Sync (`#62`)**: Added `./scripts/edutrack.sh sync-deps` and SHA-256 `package-lock.json` stamping (`node_modules/.edutrack-lock.sha256`) for `frontend/` and `mobile/`.
+- **Dependency Health & Automation (`#63`)**: Configured `.github/dependabot.yml` across all 7 Maven services, `frontend`, `mobile`, and GitHub Actions; documented prod vs dev audit baseline in `docs/dependency-health.md`.
+- **Release Governance (`#65`)**: Added `CHANGELOG.md` and `docs/release-checklist.md`.
+
+### Changed
+- **CI Reliability (`#64`)**: Updated `.github/workflows/ci.yml` with workflow `concurrency`, `max-parallel: 4`, bounded exponential retry strictly on Maven dependency resolution (`HTTP 429`), unretried deterministic test execution, `mobile` ESLint (`expo lint`), ShellCheck validation, and `./scripts/test-edutrack.sh`.
+- **Error Dispatch Standardization (`#59`)**: Standardized `.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()` across all 6 domain microservices (`identity`, `student`, `classroom`, `activity`, `grade`, `notification`) so unexpected 500 errors are never masked as `401 Authentication required`.
+- **Repository Hygiene (`#59`, `#60`)**: Removed obsolete pre-JWT `teste-e2e.sh`, archived `testes.md` into `docs/labs/api-and-sql-lab.md`, and replaced 10 machine-specific `file://` links inside `docs/` with portable relative paths.
+
+### Fixed
+- **`grade-service` PostgreSQL Upgrade (`8f2caf4`)**: Added `columnDefinition = "boolean default false"` to `Grade.excused` so populated PostgreSQL `grades` tables upgrade cleanly without `contains null values` DDL failures.
+- **Launcher Arithmetic Exit (`#61`)**: Replaced `((elapsed++))` under `set -euo pipefail` in `scripts/edutrack.sh` with safe arithmetic (`elapsed=$((elapsed + 1))`) and added process-group/start-time ownership verification.
+
+---
+
+## Development Cycle I Summary (Sprints 1–23, Completed on `main`)
+
+- **Sprints 1–6**: `student-service` (`:8081`), `classroom-service` (`:8082`), PostgreSQL 16 database-per-service persistence, EduTrack Web React + Vite frontend (`:5173`), subjects, academic periods, teachers, teaching assignments, enrollments, and guardian-student relationships.
+- **Sprints 7–8**: `activity-service` (`:8083`), `grade-service` (`:8084`), versioned grading policies, `@Version` optimistic locking, immutable `GradeHistory`, and report cards.
+- **Sprint 9**: `identity-service` (`:8085`) with BCrypt + stateless HS256 JWT, RBAC/ownership authorization across all services, actor-attributed grade audit, and LGPD CPF masking.
+- **Sprint 10**: **Boletim+ Mobile** (`mobile/`, React Native + Expo, `:8088`) for Student, Guardian, and Teacher flows with WCAG 2.1 AA contrast & touch targets.
+- **Sprint 11**: RabbitMQ `edutrack.events` TopicExchange + `notification-service` (`:8086`) with `eventId` idempotency, exponential retry, and DLQ (`edutrack.notifications.dlq`).
+- **Sprint 12**: Centralized **API Gateway** (`api-gateway`, `:8080`), full multi-stage non-root Dockerization (`docker-compose.full.yml`), HTTPS-ready Nginx config, and GitHub Actions CI.
+- **Sprint 13**: Learning Analytics (`/analytics/overview`, `/analytics/data-quality`, `/analytics/students/{id}/trends`) and Web `/analytics` dashboard.
+- **Sprint 14**: Formally **DEFERRED** via Issue `#11` and `docs/adr/0002-ai-exploration-decision.md`; reconciled as Sprint 35 (`#56`).
+- **Sprints 15–23 + Orbit + Boletim+ IHC Hardening + Issue `#44`**: Orbit role portals, resilient `Promise.allSettled` Teacher Workspace, school calendar & make-ups (`referenceWeekday`/`replacesDate`), daily attendance (`UNRECORDED` default), lesson journals, BNCC catalog & reusable teaching plans, diary closure (`OPEN -> SUBMITTED -> CLOSED`), accessible CSV/HTML reports, read-only supervision overview, `excused` grades, `Idempotency-Key`, and partial-success `POST /grades/batch` (`207 Multi-Status`).

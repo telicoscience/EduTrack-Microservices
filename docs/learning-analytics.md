@@ -42,6 +42,6 @@ Este documento descreve os indicadores descritivos de desempenho, a análise de 
 
 ## 4. Painel Web Autorizado (`/analytics`)
 
-Implementado em [AnalyticsPage.jsx](file:///home/telico/EduTrack-Microservices/frontend/src/pages/AnalyticsPage.jsx):
+Implementado em [AnalyticsPage.jsx](../frontend/src/pages/AnalyticsPage.jsx):
 - **`MANAGER` / `TEACHER`**: filtros por turma, período letivo, disciplina e `publishedOnly`; cards de KPIs; barras acessíveis de distribuição (`role="progressbar"` com texto e percentual explícitos); tabela de tendência por período; tabela por disciplina; painel de qualidade de dados com avisos acionáveis.
 - **`STUDENT` / `GUARDIAN`**: visualização de tendência individual via `/analytics/students/{studentId}/trends` (somente notas publicadas), respeitando o isolamento server-side (`403` para outros estudantes ou vínculos revogados).

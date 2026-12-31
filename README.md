@@ -6,7 +6,7 @@ EduTrack is an educational management and academic progress platform built with 
 
 **EduTrack Web** is the full workspace for managers and teachers. **Boletim+** supports quick classroom tasks and personal progress. Teachers start with an assigned class on the web. Students open their own grades and guardians choose a linked student. The individual gradebook remains available to staff.
 
-[Product direction](docs/product-vision.md) · [Role matrix and delivery order](docs/platform-capabilities.md) · [Acceptance journeys](docs/user-journeys.md) · [ADR 0001](docs/adr/0001-web-mobile-strategy.md)
+[Product direction](docs/product-vision.md) · [Role matrix and delivery order](docs/platform-capabilities.md) · [Acceptance journeys](docs/user-journeys.md) · [ADR 0001](docs/adr/0001-web-mobile-strategy.md) · [Cycle II Roadmap](docs/roadmap-cycle-2.md) · [Changelog](CHANGELOG.md) · [Release checklist](docs/release-checklist.md) · [Dependency health](docs/dependency-health.md)
 
 Teachers manage assigned classes, assessments and grades; students monitor their own published progress; guardians follow actively linked dependents; school managers oversee registrations, enrollments, grading policies and audit trails. Both **EduTrack Web** (`frontend/`) and **Boletim+ Mobile** (`mobile/`) share the same REST contracts and server-side RBAC/ownership enforcement, supporting either direct local ports or unified routing via `api-gateway` (`:8080/api`). Local development uses synthetic data over HTTP, while HTTPS/TLS termination is provided via `deploy/nginx/edutrack-https.conf` (`docker-compose.full.yml --profile https`).
 
