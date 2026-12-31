@@ -36,8 +36,10 @@
 | Resource / Action | `MANAGER` | `TEACHER` | `STUDENT` | `GUARDIAN` | Unauthenticated |
 | --- | --- | --- | --- | --- | --- |
 | `POST /auth/login` | Allowed | Allowed | Allowed | Allowed | Allowed |
+| `POST /auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/activate`, `/auth/password/forgot`, `/auth/password/reset` | Public | Public | Public | Public | Public |
+| `POST /auth/password/change`, `POST /auth/logout-all` | Own account | Own account | Own account | Own account | `401` |
 | `GET /auth/me` | Own profile | Own profile | Own profile | Own profile | `401` |
-| `GET/POST/PATCH /auth/users/**` | Allowed | `403` | `403` | `403` | `401` |
+| `GET/POST/PATCH /auth/users/**` (incl. `/invite`, `/link`, `/deactivate`) | Allowed | `403` | `403` | `403` | `401` |
 | `GET /students` | All (full PII) | All (`cpf` redacted) | Own only (masked `cpf`) | Active dependents only (masked `cpf`) | `401` |
 | `GET /students/{id}` | Any (full PII) | Any (`cpf` redacted) | Own only, else `403` | Active dependent only, else `403` | `401` |
 | `GET /students/search` | Allowed | `403` | `403` | `403` | `401` |
@@ -54,6 +56,17 @@
 | `POST/PUT /grades/**` | Allowed | Assigned classroom/subject/period only; creation also requires valid student enrollment, else `403` | `403` | `403` | `401` |
 | `GET /grades/student/{studentId}`, `/average`, `/report-cards/student/{studentId}` | Any (`publishedOnly` optional) | Allowed (assigned scope) | Own only (`publishedOnly=true` forced), else `403` | Active dependent only (`publishedOnly=true` forced), else `403` | `401` |
 | `GET /grades/{id}/history`, `/grades/student/{studentId}/history` | Allowed | Allowed (assigned scope) | `403` | `403` | `401` |
+| `POST /grades/batch` (`207 Multi-Status`) | Allowed | Assigned classroom/subject/period only, else per-item `403` | `403` | `403` | `401` |
+| `GET /calendar-events/**`, `/bncc-skills/**` | Allowed | Allowed | Allowed (read-only) | Allowed (read-only) | `401` |
+| `POST/PUT/PATCH/DELETE /calendar-events/**`, `/bncc-skills/**` | Allowed | `403` | `403` | `403` | `401` |
+| `GET /attendance/**` | Allowed | Assigned classes | Own student only, else `403` | Active dependents only, else `403` | `401` |
+| `POST/PUT /attendance/**` | Allowed | Assigned classes (blocked when diary closed) | `403` | `403` | `401` |
+| `GET/POST/PUT/DELETE /lesson-journals/**`, `/teaching-plans/**`, `/diary-closures/**` | Allowed (incl. reopen/close) | Assigned classes (`submit`, draft plans, own journals) | `403` | `403` | `401` |
+| `GET /reports/assignments/**` (diary preview & CSV/HTML export) | Allowed | Assigned classes only, else `403` | `403` | `403` | `401` |
+| `GET /reports/supervision/**` (read-only school supervision) | Allowed | `403` | `403` | `403` | `401` |
+| `GET /analytics/overview`, `/analytics/data-quality` | Allowed | Assigned classes | `403` | `403` | `401` |
+| `GET /analytics/students/{studentId}/trends` | Any | Assigned scope | Own only, else `403` | Active dependent only, else `403` | `401` |
+| `GET/PATCH /notifications/**` | All staff/own | Own/staff scope | Own published only (`DRAFT` hidden) | Active dependents published only (`403` if revoked) | `401` |
 
 ---
 
@@ -66,18 +79,21 @@
   "name": "Prof. Helena Costa",
   "role": "TEACHER",
   "linkedEntityId": 1,
+  "schoolCode": "ESC-01",
   "iss": "edutrack-identity-service",
   "iat": 1766490000,
-  "exp": 1766493600
+  "exp": 1766490900
 }
 ```
 
-- `sub` is the immutable string ID of `UserAccount` in `identity_db` and matches `Student.identityUserId`, `Teacher.identityUserId`, and `Guardian.identityUserId`.
+- `sub` is the immutable string ID of `UserAccount` in `identity_db`.
 - `linkedEntityId` is an optional numeric correlation ID (`studentId`, `teacherId`, or `guardianId`) maintained by `MANAGER` accounts when provisioning academic users.
+- `schoolCode` is an optional uppercase school isolation claim (see [ADR 0004](adr/0004-multi-school-isolation.md)): `null` for network-wide administrators, populated for school-scoped managers and staff.
 - OpenAPI endpoints (`/v3/api-docs/**`, `/swagger-ui/**`) remain accessible for contract inspection and declare a `bearerAuth` HTTP Bearer scheme.
+- All 6 domain services permit `DispatcherType.ERROR` so unexpected internal server exceptions are never masked as `401 Unauthorized`.
 
-## 4. Development and production boundaries
+## 4. Development and Production Boundaries (Updated in Sprint 25)
 
-- The identity service disables new logins for deactivated accounts. Stateless JWTs already issued can remain valid until their expiration; immediate account-wide token revocation is not implemented. Guardian-link revocation is checked live against the academic service.
-- Demo bootstrap and the default JWT configuration are development-only. Disable demo accounts, inject unique secrets, and enforce HTTPS before storing real educational records. Infrastructure hardening is tracked in Sprint 12. The manager's ability to amend historical data and the documented teacher directory read policy are unchanged by the validation fixes.
-- See [Sprint 9 validation evidence](sprint-9-validation.md) for actual test results and remaining E2E/PostgreSQL verification.
+- **Profile separation (`#69`)**: All 7 services ship explicit `application-staging.properties` and `application-prod.properties` profiles (`show-sql=false`, externalized secrets, HTTPS CORS). `ProductionSecurityProfileGuard` fails fast on boot if `prod`/`staging` uses the development default JWT secret, enables demo user seeding in `prod`, or permits `localhost`/`*` CORS in `prod`. Client production builds (`VITE_ENABLE_DEMO_ACCOUNTS=false`, `EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS=false`) strip demo credentials from bundles.
+- **Session lifecycle & revocation (`#66`, `#67`)**: `identity-service` enforces strong password rules on activation/change/reset, stores activation/reset/refresh tokens hashed (`SHA-256`), rotates refresh tokens with family-wide reuse detection, and revokes sessions immediately on logout, password rotation, or account deactivation (see [ADR 0003](adr/0003-session-and-revocation-strategy.md)). Guardian-link revocation continues to be checked live against `student-service`.
+- **Multi-school isolation (`#68`)**: Formalized in [ADR 0004](adr/0004-multi-school-isolation.md) with `schoolCode` claim issuance ready in `identity-service` and incremental enforcement planned ahead of multi-school network workflows (`#142`, `#148`).
