@@ -2,9 +2,13 @@ name: EduTrack CI
 
 on:
   push:
-    branches: [main, "feature/**", "fix/**"]
+    branches: [main, "feature/**", "fix/**", "chore/**", "docs/**", "test/**", "infra/**"]
   pull_request:
     branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
@@ -15,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         service:
           - identity-service
@@ -35,9 +40,39 @@ jobs:
           java-version: "21"
           cache: maven
 
-      - name: Run Maven tests
+      - name: Resolve Maven dependencies (bounded retry on transient registry HTTP 429)
         working-directory: ${{ matrix.service }}
-        run: chmod +x mvnw && ./mvnw -B test
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x mvnw
+          max_attempts=3
+          delay=10
+          attempt=1
+          while true; do
+            log_file="$(mktemp)"
+            if ./mvnw -B -ntp dependency:go-offline >"$log_file" 2>&1; then
+              rm -f "$log_file"
+              echo "Maven dependency resolution succeeded on attempt ${attempt}."
+              break
+            fi
+            cat "$log_file"
+            if (( attempt < max_attempts )) && grep -qiE "status code: 429|HTTP 429|Too Many Requests|Connection reset|Read timed out|503 Service Unavailable" "$log_file"; then
+              rm -f "$log_file"
+              echo "::warning::Transient Maven registry failure on attempt ${attempt}/${max_attempts}; retrying in ${delay}s..."
+              sleep "$delay"
+              delay=$((delay * 3))
+              attempt=$((attempt + 1))
+            else
+              rm -f "$log_file"
+              echo "::error::Maven dependency resolution failed (non-transient or retries exhausted)."
+              exit 1
+            fi
+          done
+
+      - name: Run Maven tests (no retry — deterministic test execution)
+        working-directory: ${{ matrix.service }}
+        run: ./mvnw -B -ntp test
 
   frontend-web:
     name: EduTrack Web (lint, test, build)
@@ -62,7 +97,7 @@ jobs:
         run: npm run lint && npm test && npm run build
 
   boletim-mobile:
-    name: Boletim+ Mobile (tests)
+    name: Boletim+ Mobile (lint, tests)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -79,19 +114,24 @@ jobs:
         working-directory: mobile
         run: npm ci
 
-      - name: Run mobile automated tests
+      - name: Lint and run mobile automated tests
         working-directory: mobile
-        run: npm test
+        run: npm run lint && npm test
 
   docker-and-scripts:
-    name: Docker Compose & Scripts Validation
+    name: Docker Compose, ShellCheck & Launcher Regression Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Validate launcher script syntax
-        run: bash -n scripts/edutrack.sh
+      - name: Validate shell script syntax and ShellCheck
+        run: |
+          bash -n scripts/edutrack.sh scripts/test-edutrack.sh scripts/qa-classroom.sh
+          shellcheck -x scripts/edutrack.sh scripts/test-edutrack.sh
+
+      - name: Run edutrack.sh regression test suite
+        run: ./scripts/test-edutrack.sh
 
       - name: Validate Docker Compose manifests
         env:
