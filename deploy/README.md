@@ -52,3 +52,26 @@ docker compose -f docker-compose.full.yml --profile https up --build -d
 2. Mount Let's Encrypt certificates (`fullchain.pem` / `privkey.pem`) or terminate TLS at your cloud load balancer forwarding `X-Forwarded-Proto: https` to `api-gateway:8080`.
 3. Restrict `APP_CORS_ALLOWED_ORIGINS` to your exact HTTPS origins (e.g. `https://edutrack.school.edu.br`).
 4. Keep PostgreSQL (`5432`) and RabbitMQ (`5672`/`15672`) on private internal networks only.
+
+---
+
+## 3. Environment Profiles (`local`, `test`, `staging`, `prod`)
+
+Every Spring Boot microservice ships explicit `application-staging.properties` and `application-prod.properties` profiles:
+
+| Profile | SQL Logging | Demo Accounts Seeder | `APP_JWT_SECRET` | CORS / HTTPS |
+| --- | --- | --- | --- | --- |
+| `default` / `local` | Enabled | Enabled (`true`) | Dev fallback allowed | `localhost` origins, HTTP allowed |
+| `test` | Disabled | Disabled | Test secret | H2 in-memory isolated test DB |
+| `staging` | Disabled (`show-sql=false`) | Opt-in (`false` by default) | External 32+ byte secret required (fail-fast) | Explicit `APP_CORS_ALLOWED_ORIGINS`, HSTS enabled |
+| `prod` | Disabled (`show-sql=false`) | **Hard-blocked (`false`)** | External 32+ byte secret required (fail-fast) | Explicit `https://` `APP_CORS_ALLOWED_ORIGINS` only (no `localhost` or `*`), HSTS enforced |
+
+### Stripping demo credentials from production Web & Mobile builds
+
+```bash
+# EduTrack Web production build (0 occurrences of demo passwords in frontend/dist/)
+(cd frontend && VITE_ENABLE_DEMO_ACCOUNTS=false npm run build)
+
+# Boletim+ Mobile production export
+(cd mobile && EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS=false npm run export:web)
+```

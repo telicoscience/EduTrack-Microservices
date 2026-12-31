@@ -6,26 +6,32 @@ import { useAuth } from "../context/AuthContext";
 import { getApiHost, setApiHost } from "../api/config";
 import { COLORS, RADII, SPACING, TOUCH_TARGET } from "../theme/tokens";
 
-const SYNTHETIC_PROFILES = [
-  {
-    role: "TEACHER",
-    title: "Teacher",
-    email: "teacher@edutrack.local",
-    password: "Teacher123!",
-  },
-  {
-    role: "STUDENT",
-    title: "Student",
-    email: "student@edutrack.local",
-    password: "Student123!",
-  },
-  {
-    role: "GUARDIAN",
-    title: "Guardian",
-    email: "guardian@edutrack.local",
-    password: "Guardian123!",
-  },
-];
+const ENABLE_DEMO_ACCOUNTS =
+  process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS === "true" ||
+  ((typeof __DEV__ === "undefined" || __DEV__) && process.env.EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS !== "false");
+
+const SYNTHETIC_PROFILES = ENABLE_DEMO_ACCOUNTS
+  ? [
+      {
+        role: "TEACHER",
+        title: "Teacher",
+        email: "teacher@edutrack.local",
+        password: "Teacher123!",
+      },
+      {
+        role: "STUDENT",
+        title: "Student",
+        email: "student@edutrack.local",
+        password: "Student123!",
+      },
+      {
+        role: "GUARDIAN",
+        title: "Guardian",
+        email: "guardian@edutrack.local",
+        password: "Guardian123!",
+      },
+    ]
+  : [];
 
 export function LoginScreen() {
   const { signIn } = useAuth();
@@ -124,21 +130,25 @@ export function LoginScreen() {
           </View>
         </View>
 
-        <Text style={styles.profileTitle} accessibilityRole="header">Demo accounts</Text>
-        <Text style={styles.helperText}>Choose a role to fill the form with sample credentials.</Text>
-        <View style={styles.profiles}>
-          {SYNTHETIC_PROFILES.map(account => (
-            <Pressable
-              key={account.role}
-              onPress={() => applySyntheticAccount(account)}
-              style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`Fill credentials for ${account.title}`}
-            >
-              <Text style={styles.profileAction}>{account.title}</Text>
-            </Pressable>
-          ))}
-        </View>
+        {ENABLE_DEMO_ACCOUNTS && SYNTHETIC_PROFILES.length > 0 ? (
+          <>
+            <Text style={styles.profileTitle} accessibilityRole="header">Demo accounts</Text>
+            <Text style={styles.helperText}>Choose a role to fill the form with sample credentials.</Text>
+            <View style={styles.profiles}>
+              {SYNTHETIC_PROFILES.map(account => (
+                <Pressable
+                  key={account.role}
+                  onPress={() => applySyntheticAccount(account)}
+                  style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Fill credentials for ${account.title}`}
+                >
+                  <Text style={styles.profileAction}>{account.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        ) : null}
 
         <Pressable
           onPress={() => setShowHostConfig((prev) => !prev)}

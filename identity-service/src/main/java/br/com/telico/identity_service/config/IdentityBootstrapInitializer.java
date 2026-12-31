@@ -4,6 +4,8 @@ import java.time.Instant;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
@@ -16,21 +18,24 @@ public class IdentityBootstrapInitializer implements CommandLineRunner {
 
     private final UserAccountRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final Environment environment;
     private final boolean bootstrapEnabled;
 
     public IdentityBootstrapInitializer(
             UserAccountRepository userRepository,
             PasswordEncoder passwordEncoder,
+            Environment environment,
             @Value("${app.security.bootstrap-demo-users:false}") boolean bootstrapEnabled
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.environment = environment;
         this.bootstrapEnabled = bootstrapEnabled;
     }
 
     @Override
     public void run(String... args) {
-        if (!bootstrapEnabled || userRepository.count() > 0) {
+        if (environment.acceptsProfiles(Profiles.of("prod")) || !bootstrapEnabled || userRepository.count() > 0) {
             return;
         }
         seed("manager@edutrack.local", "Coord. Marina Silva", "Manager123!", UserRole.MANAGER, null);
