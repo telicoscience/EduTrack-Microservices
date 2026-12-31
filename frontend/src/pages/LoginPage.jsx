@@ -4,12 +4,18 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getSafeReturnPath } from "../navigation/roleNavigation";
 
-const SYNTHETIC_DEV_ACCOUNTS = [
-  { role: "MANAGER", label: "Direção / Gestão", email: "manager@edutrack.local", password: "Manager123!" },
-  { role: "TEACHER", label: "Professor", email: "teacher@edutrack.local", password: "Teacher123!" },
-  { role: "STUDENT", label: "Estudante", email: "student@edutrack.local", password: "Student123!" },
-  { role: "GUARDIAN", label: "Responsável", email: "guardian@edutrack.local", password: "Guardian123!" },
-];
+const ENABLE_DEMO_ACCOUNTS =
+  import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS === "true" ||
+  (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_ACCOUNTS !== "false");
+
+const SYNTHETIC_DEV_ACCOUNTS = ENABLE_DEMO_ACCOUNTS
+  ? [
+      { role: "MANAGER", label: "Direção / Gestão", email: "manager@edutrack.local", password: "Manager123!" },
+      { role: "TEACHER", label: "Professor", email: "teacher@edutrack.local", password: "Teacher123!" },
+      { role: "STUDENT", label: "Estudante", email: "student@edutrack.local", password: "Student123!" },
+      { role: "GUARDIAN", label: "Responsável", email: "guardian@edutrack.local", password: "Guardian123!" },
+    ]
+  : [];
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -200,23 +206,25 @@ export default function LoginPage() {
           </div>
         </form>
 
-        <section className="demo" aria-labelledby="dev-accounts-heading">
-          <h2 id="dev-accounts-heading">Contas sintéticas de demonstração</h2>
-          <p>Escolha um perfil fictício para preencher o formulário de teste local.</p>
-          <div className="actions">
-            {SYNTHETIC_DEV_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.role}
-                type="button"
-                className="button secondary"
-                onClick={() => fillSyntheticAccount(acc)}
-                aria-label={`Preencher conta de ${acc.label}`}
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </section>
+        {ENABLE_DEMO_ACCOUNTS && SYNTHETIC_DEV_ACCOUNTS.length > 0 && (
+          <section className="demo" aria-labelledby="dev-accounts-heading">
+            <h2 id="dev-accounts-heading">Contas sintéticas de demonstração</h2>
+            <p>Escolha um perfil fictício para preencher o formulário de teste local.</p>
+            <div className="actions">
+              {SYNTHETIC_DEV_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.role}
+                  type="button"
+                  className="button secondary"
+                  onClick={() => fillSyntheticAccount(acc)}
+                  aria-label={`Preencher conta de ${acc.label}`}
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </section>
   );

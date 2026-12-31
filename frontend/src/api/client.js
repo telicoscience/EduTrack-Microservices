@@ -31,9 +31,11 @@ export const identityUrl = urls.identityUrl;
 export const notificationUrl = urls.notificationUrl;
 
 const TOKEN_KEY = "edutrack_access_token";
+const REFRESH_TOKEN_KEY = "edutrack_refresh_token";
 const USER_KEY = "edutrack_auth_user";
 
 let memoryToken = null;
+let memoryRefreshToken = null;
 let memoryUser = null;
 let sharedDeviceMode = false;
 
@@ -62,6 +64,15 @@ export function getAuthToken() {
   return memoryToken;
 }
 
+export function getRefreshToken() {
+  if (sharedDeviceMode) return memoryRefreshToken;
+  const storage = getStorage();
+  if (storage) {
+    return storage.getItem(REFRESH_TOKEN_KEY) || memoryRefreshToken;
+  }
+  return memoryRefreshToken;
+}
+
 export function getAuthUser() {
   if (sharedDeviceMode) return memoryUser;
   const storage = getStorage();
@@ -78,14 +89,16 @@ export function getAuthUser() {
   return memoryUser;
 }
 
-export function setAuthSession({ accessToken, user, sharedDevice = false }) {
+export function setAuthSession({ accessToken, refreshToken, user, sharedDevice = false }) {
   sharedDeviceMode = Boolean(sharedDevice);
   memoryToken = accessToken || null;
+  memoryRefreshToken = refreshToken || null;
   memoryUser = user || null;
   const storage = getStorage();
   if (storage) {
     if (sharedDeviceMode) {
       storage.removeItem(TOKEN_KEY);
+      storage.removeItem(REFRESH_TOKEN_KEY);
       storage.removeItem(USER_KEY);
       clearStoredGradeDrafts(storage);
       return;
@@ -94,6 +107,11 @@ export function setAuthSession({ accessToken, user, sharedDevice = false }) {
       storage.setItem(TOKEN_KEY, accessToken);
     } else {
       storage.removeItem(TOKEN_KEY);
+    }
+    if (refreshToken) {
+      storage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+    } else {
+      storage.removeItem(REFRESH_TOKEN_KEY);
     }
     if (user) {
       storage.setItem(USER_KEY, JSON.stringify(user));
@@ -116,11 +134,13 @@ function clearStoredGradeDrafts(storage) {
 
 export function clearAuthSession() {
   memoryToken = null;
+  memoryRefreshToken = null;
   memoryUser = null;
   sharedDeviceMode = false;
   const storage = getStorage();
   if (storage) {
     storage.removeItem(TOKEN_KEY);
+    storage.removeItem(REFRESH_TOKEN_KEY);
     storage.removeItem(USER_KEY);
     // Clear scoped grade drafts on sign-out so no unsaved edits leak across accounts
     clearStoredGradeDrafts(storage);

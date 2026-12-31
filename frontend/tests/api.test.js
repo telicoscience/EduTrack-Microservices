@@ -5,14 +5,14 @@ import { createStudent, deleteStudent, getStudentById, searchStudentsByName } fr
 import { updateClassroom, deleteClassroom } from "../src/api/ClassroomsApi.js";
 import { getActivities, updateActivity, updateActivityStatus, cancelActivity } from "../src/api/ActivitiesApi.js";
 import { getStudentReportCard, recordGrade, recordGradesBatch } from "../src/api/GradesApi.js";
-import { login, logout } from "../src/api/AuthApi.js";
+import { login, logout, refreshSession } from "../src/api/AuthApi.js";
 import { applyBatchMakeUp, cancelCalendarEvent, listCalendarEvents, previewBatchMakeUp } from "../src/api/CalendarApi.js";
 import { bulkMarkDayAttendance, getStudentAttendanceSummary, getTermAttendanceGrid, saveDailyAttendance } from "../src/api/AttendanceApi.js";
 import { applyCopyLessonJournal, cancelLessonJournal, createLessonJournal, listLessonJournals, previewCopyLessonJournal, updateLessonJournal } from "../src/api/LessonJournalApi.js";
 import { applyTeachingPlan, archiveTeachingPlan, createTeachingPlan, listTeachingPlans, previewApplyTeachingPlan, searchBnccSkills } from "../src/api/TeachingPlanApi.js";
 import { finalizeDiaryClosure, getDiaryClosureStatus, listMyDiaryReminders, reopenDiaryClosure, submitDiaryClosure } from "../src/api/DiaryClosureApi.js";
 import { downloadDiaryReport, getDiaryReportPreview, getSupervisionOverview } from "../src/api/ReportsApi.js";
-import { clearAuthSession, isSharedDeviceMode, resolveServiceUrls } from "../src/api/client.js";
+import { clearAuthSession, getAuthToken, getRefreshToken, isSharedDeviceMode, resolveServiceUrls } from "../src/api/client.js";
 
 test("search encodes accents and query delimiters", async t => {
   const fetch = t.mock.method(globalThis, "fetch", async () => Response.json([]));
@@ -345,4 +345,59 @@ test("recordGrade sends Idempotency-Key header, recordGradesBatch posts to /grad
 
   logout();
   assert.equal(isSharedDeviceMode(), false);
+});
+
+test("refreshSession rotates tokens and shared-device logout leaves zero tokens or drafts in storage", async t => {
+  const store = new Map();
+  const fakeStorage = {
+    get length() { return store.size; },
+    key: (i) => Array.from(store.keys())[i] ?? null,
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); },
+  };
+  const previousStorage = globalThis.localStorage;
+  globalThis.localStorage = fakeStorage;
+  store.set("edutrack_grade_draft:7:1:1", '{"score":"9.0"}');
+
+  try {
+    clearAuthSession();
+    const fetchMock = t.mock.method(globalThis, "fetch", async (url) => {
+      if (url.endsWith("/auth/login")) {
+        return Response.json({
+          accessToken: "access-1",
+          refreshToken: "refresh-1",
+          tokenType: "Bearer",
+          user: { id: 7, email: "teacher@edutrack.local", fullName: "Prof. Ana", role: "TEACHER" },
+        });
+      }
+      if (url.endsWith("/auth/refresh")) {
+        return Response.json({
+          accessToken: "access-2",
+          refreshToken: "refresh-2",
+          tokenType: "Bearer",
+          user: { id: 7, email: "teacher@edutrack.local", fullName: "Prof. Ana", role: "TEACHER" },
+        });
+      }
+      return new Response(null, { status: 204 });
+    });
+
+    await login("teacher@edutrack.local", "Teacher123!", { sharedDevice: true });
+    assert.equal(store.size, 0);
+    assert.equal(getAuthToken(), "access-1");
+    assert.equal(getRefreshToken(), "refresh-1");
+
+    await refreshSession();
+    assert.equal(getAuthToken(), "access-2");
+    assert.equal(getRefreshToken(), "refresh-2");
+    assert.equal(store.size, 0);
+
+    logout();
+    assert.equal(getAuthToken(), null);
+    assert.equal(getRefreshToken(), null);
+    assert.equal(store.size, 0);
+    assert.equal(fetchMock.mock.calls.at(-1).arguments[0], "http://localhost:8085/auth/logout");
+  } finally {
+    globalThis.localStorage = previousStorage;
+  }
 });

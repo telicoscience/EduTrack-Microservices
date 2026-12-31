@@ -1,7 +1,7 @@
 # EduTrack — Security Roadmap (Sprint 25)
 
 > **Parent Epic:** [#46 — Sprint 25: Identity, Security & Privacy](https://github.com/telicoscience/EduTrack-Microservices/issues/46) | **Milestone:** [Milestone 2](https://github.com/telicoscience/EduTrack-Microservices/milestone/2) | **Priority:** `P0`  
-> **Status:** Planned work. Sections explicitly separate *Current implementation* from *Planned improvements*.
+> **Status:** **Implemented and verified on `main` (2026-12-31)** — all 6 Sprint 25 tasks (`#66`–`#71`) completed with automated tests, ADR 0003, ADR 0004, `SECURITY.md`, and LGPD column inventory. Remaining Phase-2 multi-school query enforcement (`#142`, `#148`) and cloud KMS/Secrets Manager integration (Sprint 26 `#73`) remain explicitly scheduled.
 
 ---
 

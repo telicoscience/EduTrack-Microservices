@@ -22,6 +22,7 @@ class JwtTokenServiceTest {
         user.setFullName("Prof. Helena");
         user.setRole(UserRole.TEACHER);
         user.setLinkedEntityId(7L);
+        user.setSchoolCode("esc-01");
 
         JwtTokenService.IssuedToken issued = service.issueToken(user);
         AuthenticatedUser verified = service.verify(issued.token()).orElseThrow();
@@ -31,6 +32,8 @@ class JwtTokenServiceTest {
         assertThat(verified.fullName()).isEqualTo("Prof. Helena");
         assertThat(verified.role()).isEqualTo("TEACHER");
         assertThat(verified.linkedEntityId()).isEqualTo(7L);
+        assertThat(verified.schoolCode()).isEqualTo("ESC-01");
+        assertThat(verified.issuedAt()).isNotNull();
     }
 
     @Test

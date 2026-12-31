@@ -64,6 +64,9 @@ public class JwtTokenService {
         if (user.getLinkedEntityId() != null) {
             payload.put("linkedEntityId", user.getLinkedEntityId());
         }
+        if (user.getSchoolCode() != null && !user.getSchoolCode().isBlank()) {
+            payload.put("schoolCode", user.getSchoolCode());
+        }
         payload.put("iss", issuer);
         payload.put("iat", now.getEpochSecond());
         payload.put("exp", expiresAt.getEpochSecond());
@@ -110,16 +113,20 @@ public class JwtTokenService {
                 return Optional.empty();
             }
 
+            Number iat = (Number) claims.get("iat");
+            Instant issuedAt = iat != null ? Instant.ofEpochSecond(iat.longValue()) : null;
+
             String sub = stringClaim(claims.get("sub"));
             String email = stringClaim(claims.get("email"));
             String name = stringClaim(claims.get("name"));
             String role = stringClaim(claims.get("role"));
             Long linkedEntityId = claims.get("linkedEntityId") instanceof Number n ? n.longValue() : null;
+            String schoolCode = stringClaim(claims.get("schoolCode"));
 
             if (sub == null || email == null || role == null) {
                 return Optional.empty();
             }
-            return Optional.of(new AuthenticatedUser(sub, email, name, role, linkedEntityId, token));
+            return Optional.of(new AuthenticatedUser(sub, email, name, role, linkedEntityId, schoolCode, issuedAt, token));
         } catch (Exception ex) {
             return Optional.empty();
         }
