@@ -30,4 +30,4 @@
 
 - **`classroom-service` (`./mvnw test`)**: **66/66 passing** (+3 new tests: 2 in `AttendanceServiceTest`, 1 comprehensive multi-role E2E integration test in `AttendanceIntegrationTest`).
 - **`api-gateway` (`./mvnw test`)**: **4/4 passing** (verifying `/api/attendance/assignments/1/grid` forwarding + JWT passthrough).
-- **EduTrack Web (`frontend`)**: ESLint 0 errors, **27/27 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint19-attendance.e2e.js](file:///home/telico/EduTrack-Microservices/frontend/tests/sprint19-attendance.e2e.js)) passing with 0 `pageerror` and zero page horizontal overflow at `320×768`, `360×768`, `1015×954`, and `1366×768`.
+- **EduTrack Web (`frontend`)**: ESLint 0 errors, **27/27 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint19-attendance.e2e.js](../frontend/tests/sprint19-attendance.e2e.js)) passing with 0 `pageerror` and zero page horizontal overflow at `320×768`, `360×768`, `1015×954`, and `1366×768`.

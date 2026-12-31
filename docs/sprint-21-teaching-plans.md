@@ -15,10 +15,10 @@
    - Routed `/api/bncc-skills/**` and `/api/teaching-plans/**` to `classroom-service`, verified in `ApiGatewayIntegrationTest`.
 
 3. **EduTrack Web (`TeacherWorkspacePage` — `Teaching Plans` tab)**:
-   - [ClassTeachingPlansPanel.jsx](file:///home/telico/EduTrack-Microservices/frontend/src/components/ClassTeachingPlansPanel.jsx) + [TeachingPlanApi.js](file:///home/telico/EduTrack-Microservices/frontend/src/api/TeachingPlanApi.js): searchable BNCC skill picker, private/school-shared plan templates, and preview-before-apply draft wizard.
+   - [ClassTeachingPlansPanel.jsx](../frontend/src/components/ClassTeachingPlansPanel.jsx) + [TeachingPlanApi.js](../frontend/src/api/TeachingPlanApi.js): searchable BNCC skill picker, private/school-shared plan templates, and preview-before-apply draft wizard.
 
 ## Verification Evidence
 
 - **`classroom-service` (`./mvnw test`)**: **70/70 passing** (including `TeachingPlanAndBnccIntegrationTest`).
 - **`api-gateway` (`./mvnw test`)**: **4/4 passing** (13 verified routes including `/api/bncc-skills` & `/api/teaching-plans`).
-- **EduTrack Web**: ESLint 0 errors, **29/29 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint21-teaching-plans.e2e.js](file:///home/telico/EduTrack-Microservices/frontend/tests/sprint21-teaching-plans.e2e.js)) passing with 0 `pageerror` and 0 overflow across `320px`, `360px`, `1015×954`, and `1366×768`.
+- **EduTrack Web**: ESLint 0 errors, **29/29 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint21-teaching-plans.e2e.js](../frontend/tests/sprint21-teaching-plans.e2e.js)) passing with 0 `pageerror` and 0 overflow across `320px`, `360px`, `1015×954`, and `1366×768`.

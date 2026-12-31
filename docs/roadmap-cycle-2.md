@@ -215,4 +215,6 @@ Configure the built-in `Status` field options in the GitHub Project UI to: `Back
 - [Product Strategy & Commercial Discovery](product-strategy.md)
 - [Developer Portfolio Roadmap](portfolio-roadmap.md)
 - [Technical Interview & Learning Roadmap](learning-roadmap.md)
+- [Dependency Health & Audit Baseline](dependency-health.md)
+- [Education Network Management & Public-Sector Capabilities Epic (#138, Issues #139–#148)](https://github.com/telicoscience/EduTrack-Microservices/issues/138)
 - [Engineering Journal](engineering-journal.md)

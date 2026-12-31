@@ -21,10 +21,10 @@
    - Routed `/api/diary-closures/**` to `classroom-service`, verified in `ApiGatewayIntegrationTest`.
 
 3. **EduTrack Web (`TeacherWorkspacePage` — `Diary Closure` tab)**:
-   - [ClassDiaryClosurePanel.jsx](file:///home/telico/EduTrack-Microservices/frontend/src/components/ClassDiaryClosurePanel.jsx) + [DiaryClosureApi.js](file:///home/telico/EduTrack-Microservices/frontend/src/api/DiaryClosureApi.js): live readiness KPIs, actionable reminder cards with direct tab navigation (including unpublished `DRAFT` grades cross-check), and accessible confirmation dialogs explaining lock consequences (`CW05`).
+   - [ClassDiaryClosurePanel.jsx](../frontend/src/components/ClassDiaryClosurePanel.jsx) + [DiaryClosureApi.js](../frontend/src/api/DiaryClosureApi.js): live readiness KPIs, actionable reminder cards with direct tab navigation (including unpublished `DRAFT` grades cross-check), and accessible confirmation dialogs explaining lock consequences (`CW05`).
 
 ## Verification Evidence
 
 - **`classroom-service` (`./mvnw test`)**: **71/71 passing** (including `DiaryClosureIntegrationTest`).
 - **`api-gateway` (`./mvnw test`)**: **4/4 passing** (14 verified routes including `/api/diary-closures/reminders/me`).
-- **EduTrack Web**: ESLint 0 errors, **30/30 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint22-diary-closure.e2e.js](file:///home/telico/EduTrack-Microservices/frontend/tests/sprint22-diary-closure.e2e.js)) passing with 0 `pageerror` and 0 overflow across `320px`, `360px`, `1015×954`, and `1366×768`.
+- **EduTrack Web**: ESLint 0 errors, **30/30 unit tests**, clean Vite build, and real Chromium Playwright E2E ([sprint22-diary-closure.e2e.js](../frontend/tests/sprint22-diary-closure.e2e.js)) passing with 0 `pageerror` and 0 overflow across `320px`, `360px`, `1015×954`, and `1366×768`.

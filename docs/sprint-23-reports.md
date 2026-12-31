@@ -16,7 +16,7 @@
    - Routed `/api/reports/**` to `classroom-service`, verified in `ApiGatewayIntegrationTest` (15 verified routes).
 
 3. **EduTrack Web (`TeacherWorkspacePage` — `Reports` tab)**:
-   - [ClassReportsPanel.jsx](file:///home/telico/EduTrack-Microservices/frontend/src/components/ClassReportsPanel.jsx) + [ReportsApi.js](file:///home/telico/EduTrack-Microservices/frontend/src/api/ReportsApi.js): renders the full accessible report preview with `@media print` styling, requiring explicit preview verification (**Flow F08**) before activating **Export CSV (UTF-8)**, **Export Accessible HTML**, or **Print / Save PDF**.
+   - [ClassReportsPanel.jsx](../frontend/src/components/ClassReportsPanel.jsx) + [ReportsApi.js](../frontend/src/api/ReportsApi.js): renders the full accessible report preview with `@media print` styling, requiring explicit preview verification (**Flow F08**) before activating **Export CSV (UTF-8)**, **Export Accessible HTML**, or **Print / Save PDF**.
 
 ## Verification Evidence
 
