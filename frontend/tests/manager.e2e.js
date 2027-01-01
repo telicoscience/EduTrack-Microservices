@@ -93,7 +93,7 @@ test("manager destinations, menu focus, deep link and sign out", async (t) => {
   await p.getByRole("button", { name: "Menu" }).click();
   await p.locator('dialog a[href="/"]').click();
   await p.waitForURL(base + "/");
-  await p.locator("dialog").waitFor({ state: "hidden" });
+  await p.locator("#manager-menu").waitFor({ state: "hidden" });
   await p.getByRole("button", { name: "Sair" }).click();
   await p.waitForURL(base + "/login");
   assert.equal(
@@ -155,7 +155,11 @@ test("read-only queue, search, details and stale refresh", async (t) => {
   await meter.waitFor();
   assert.equal(await meter.getAttribute("value"), "3");
   assert.equal(await meter.getAttribute("max"), "24");
-  await page.getByText("API online").nth(2).waitFor();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^[0-9]+$/ })
+    .nth(2)
+    .waitFor();
   for (const width of [1440, 390, 320, 720]) {
     await page.setViewportSize({ width, height: 960 });
     await fits(page);
@@ -233,4 +237,63 @@ test("distinguish unavailable, malformed, empty and healthy data", async (t) => 
   await page.setViewportSize({ width: 320, height: 800 });
   await fits(page);
   assert.equal(await page.locator("meter").getAttribute("value"), "0");
+});
+
+test("isolated directory retry and keyboard access to all five shortcuts", async (t) => {
+  const page = await open(t);
+  let failed = true;
+  const calls = {};
+  await page.route(/\/((teachers)|(classrooms)|(students))$/, (route) => {
+    const key = new URL(route.request().url()).pathname;
+    calls[key] = (calls[key] ?? 0) + 1;
+    const bad = failed && key === "/teachers";
+    return route.fulfill({
+      status: bad ? 503 : 200,
+      json: Array(key === "/students" ? 1234 : 0).fill({ id: 1 }),
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  });
+  await page.goto(base);
+  const retry = page.getByRole("button", {
+    name: /Tentar novamente · Docentes/,
+  });
+  await retry.waitFor();
+  await page.getByText("1234", { exact: true }).waitFor();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^0$/ })
+    .first()
+    .waitFor();
+  const before = { ...calls };
+  failed = false;
+  await retry.click();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^0$/ })
+    .nth(1)
+    .waitFor();
+  assert.deepEqual(calls, { ...before, "/teachers": before["/teachers"] + 1 });
+  for (const width of [320, 390, 720, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const trigger = page.getByRole("button", { name: "Novo cadastro" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.deepEqual(
+      await dialog
+        .locator("a")
+        .evaluateAll((links) => links.map((a) => a.pathname)),
+      ["/students/new", "/classrooms/new", "/teachers/new"],
+    );
+    await fits(page);
+    await page.keyboard.press("Escape");
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+  }
+  assert.deepEqual(
+    await page
+      .locator(".directory-tools a")
+      .evaluateAll((links) => links.map((a) => a.pathname)),
+    ["/students/search", "/calendar"],
+  );
 });

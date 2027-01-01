@@ -270,3 +270,52 @@
 .directory .orbit-row {
   padding-block: 10px;
 }
+.home-heading,
+.directory-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.home-heading dialog {
+  width: min(350px, 92vw);
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  color: inherit;
+}
+.home-heading dialog::backdrop {
+  background: #14234a66;
+}
+.home-heading dialog a {
+  display: block;
+  padding: 12px 0;
+}
+.home-heading dialog button {
+  margin-top: 12px;
+}
+.directory-tools {
+  font-size: 0.9rem;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.directory .orbit-row strong {
+  font:
+    600 1rem "DM Sans Variable",
+    sans-serif;
+}
+.directory .orbit-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.directory .orbit-copy {
+  flex: 1 0 92px;
+}
+.directory-value {
+  font-weight: 700;
+  color: var(--accent);
+}
+.directory li button {
+  margin-bottom: 10px;
+}

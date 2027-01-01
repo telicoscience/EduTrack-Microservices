@@ -16,7 +16,7 @@ test("School login and manager navigation at narrow widths", { skip: env.EDUTRAC
   await button("Preencher conta de Direção / Gestão").click();
   await button("Entrar").click();
   await page.getByText("Visão geral da escola").waitFor();
-  await page.getByText("API online").nth(2).waitFor();
+  await page.locator(".directory-value").filter({hasText:/^[0-9]+$/}).nth(2).waitFor();
   for (const width of [320, 375, 768, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await fits();
