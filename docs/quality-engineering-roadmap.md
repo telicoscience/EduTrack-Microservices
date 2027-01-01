@@ -227,3 +227,10 @@ Reproducible k6 scripts live in `perf/edutrack-load.js` (with usage and safety r
 1. **BCrypt login tail latency (`p99 = 611.77 ms` at 4 VUs on 4 cores):** Expected defensive cost, but school-wide morning bursts (>50 concurrent logins/sec) will require CPU sizing or horizontal `identity-service` replicas (feeds Sprint 26 `#72` & Sprint 27 `#83` SLO targets).
 2. **Concurrent first-insert race on `PUT /attendance/assignments/{id}/daily` (2/185 failures = 1.08%):** Two VUs creating the same unrecorded date at the exact same millisecond collided on the unique `(teaching_assignment_id, attendance_date)` constraint; add retry-on-conflict or PostgreSQL upsert handling in a follow-up reliability task.
 3. **Combined JVM memory footprint (~1.48 GB RSS across 7 JVMs):** Directly informs Sprint 26 (`#72`, `#74`) container memory limits (`-XX:MaxRAMPercentage`) before deploying the public demonstration stack.
+
+---
+
+## 9. Native Mobile Verification & Expo Web Gap Matrix (#97)
+
+- **Native UX fixes applied:** Added `KeyboardAvoidingView` (`padding` on iOS, `height` on Android) to `LoginScreen.js` and `TeacherGradesScreen.js`, added `"bottom"` safe-area protection to `App.js` `SafeAreaView`, and added automated regression checks in `mobile/tests/accessibility.test.mjs` (**14/14** mobile unit tests + `expo lint` 0 errors + clean `EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS=false npm run export:web`).
+- **Honest hardware boundary:** `adb devices` reported 0 attached Android devices/emulators and macOS/iOS Simulator is unavailable on the Linux host. Neither Android physical-device execution nor iOS execution was fabricated; both are explicitly tracked with a reproducible owner verification matrix and Expo Web vs. Native gap table in [`docs/boletim-plus-mobile.md`](boletim-plus-mobile.md) §4.
