@@ -517,6 +517,9 @@ export default function TeacherWorkspacePage() {
                   <ClassGradeGrid
                     userId={user.id}
                     assignmentId={activeAssignment.id}
+                    activeAssignment={activeAssignment}
+                    assignments={assignments}
+                    periodsLookup={lookups.periods}
                     activeContext={activeContext}
                     roster={state.roster}
                     activities={state.activities}
@@ -526,6 +529,7 @@ export default function TeacherWorkspacePage() {
                     sharedDevice={sharedDevice}
                     onDirtyChange={handleGridDirtyChange}
                     onGradeSynced={handleGradeSynced}
+                    onSelectAssignment={handleSelectClass}
                   />
                 </>
               )}
