@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 26 Cloud Deployment, IaC & FinOps (`#47`, `#72`–`#77`)**:
+  - Authored [ADR 0007](docs/adr/0007-cloud-deployment-architecture.md) comparing single-VM EC2 Docker Compose (consolidated 6-DB PostgreSQL 16) vs managed ECS/RDS/EKS with USD/BRL cost ceilings (≤ USD 35/month), RAM/CPU budgets, and one-command teardown (`#72`).
+  - Created modular Terraform IaC baseline under `infra/terraform/` (`network`, `compute`, `finops` with 50%/80%/100% AWS Budgets alerts + optional off-hours EC2 scheduler, least-privilege SG/IAM, IMDSv2, encrypted `gp3` EBS, `backend.tf.example`), validated offline via `terraform fmt -check -recursive && terraform validate` in CI (`#73`, `#77`).
+  - Hardened all 8 Dockerfiles with `-XX:MaxRAMPercentage=65.0` JVM caps and `HEALTHCHECK`, and upgraded `docker-compose.full.yml` with `mem_limit`, `cpus`, `condition: service_healthy`, and bounded `json-file` log rotation (`#74`).
+  - Prepared public demo specification (`docker-compose.demo.yml`, `deploy/postgres/init-six-databases.sql`, hardened `deploy/nginx/edutrack-demo-https.conf` with TLS 1.2/1.3 + rate limits + admin path blocking, `scripts/reset-demo-environment.sh`, and opt-in `VITE_DEMO_BANNER`) without provisioning paid cloud resources (`#75`).
+  - Added `.github/workflows/cd.yml` for immutable SHA/SemVer GHCR publishing, staging `/gateway/health` probe with automatic rollback, and manual production reviewer gate (`#76`).
 - **Sprint 28 Data Reliability & Disaster Recovery (`#49`, `#85`–`#90`)**:
   - Replaced Hibernate `ddl-auto=update` with Flyway versioned SQL migrations (`V1__baseline.sql` across all 6 domain databases + `V2__outbox_events.sql` in `grade-service`) and `ddl-auto=validate`, documented in [ADR 0005](docs/adr/0005-database-migrations-flyway.md) and verified on fresh & pre-existing PostgreSQL 16 databases (`#85`).
   - Added automated AES-256-CBC + PBKDF2 encrypted 6-database backup pipeline (`scripts/backup-postgres.sh`), disposable restore & cross-service integrity drill (`scripts/restore-drill.sh`, `scripts/test-dr-pipeline.sh` — verified 2s backup, 6s 6-DB restore, 0 orphans), and formal RPO/RTO/restoration runbook in `docs/disaster-recovery-plan.md` (`#86`, `#87`, `#88`).

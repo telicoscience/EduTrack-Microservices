@@ -5,7 +5,8 @@ EduTrack Microservices provides two Docker Compose files:
 | File | Purpose |
 | --- | --- |
 | `docker-compose.yml` | Local development infrastructure only (6 PostgreSQL 16 databases + RabbitMQ) — pair with `./scripts/edutrack.sh start` |
-| `docker-compose.full.yml` | Complete containerized stack: 6 DBs + RabbitMQ + all 7 Spring Boot services (`api-gateway` on `:8080`) + Nginx `frontend` (`:8089`) + optional `https` TLS edge profile |
+| `docker-compose.full.yml` | Complete hardened containerized stack: 6 DBs + RabbitMQ + all 7 Spring Boot services (`api-gateway` on `:8080`, JVM heap caps, healthchecks, log rotation) + Nginx `frontend` (`:8089`) + optional `https` TLS edge profile |
+| `docker-compose.demo.yml` | Consolidated public demo stack for `demo.edutrack.telicooliveira.com.br` (1 PostgreSQL 16 hosting 6 logical DBs, zero public DB/RabbitMQ/service ports, hardened `deploy/nginx/edutrack-demo-https.conf` with rate limiting & admin-path blocking) |
 
 ---
 
