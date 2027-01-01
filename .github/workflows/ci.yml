@@ -198,10 +198,11 @@ jobs:
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh
 
-      - name: Validate OpenAPI contract baselines and negative breaking-change checks
+      - name: Validate OpenAPI contract baselines, breaking-change checks and SUS utility
         run: |
           python3 scripts/test-openapi-contracts.py
           python3 scripts/check-openapi-contracts.py --validate-dir docs/contracts/openapi
+          python3 scripts/sus_report.py --self-test
 
       - name: Validate Docker Compose manifests
         env:
@@ -247,9 +248,12 @@ jobs:
           pid=$!
           trap 'kill "$pid" || true' EXIT
           curl --fail --retry 10 --retry-connrefused --retry-delay 1 "$EDUTRACK_WEB_URL" -o /dev/null
-          node --test --test-reporter=spec --test-reporter-destination=stdout \
+          node --test --test-concurrency=1 --test-reporter=spec --test-reporter-destination=stdout \
             --test-reporter=junit --test-reporter-destination=test-results/junit.xml \
-            tests/manager.e2e.js tests/ihc-boletim-plus.e2e.js
+            tests/manager.e2e.js tests/ihc-boletim-plus.e2e.js \
+            tests/sprint30-gradebook-spreadsheet.e2e.js \
+            tests/sprint30-calendar-month.e2e.js \
+            tests/sprint30-report-card-print.e2e.js
       - name: Publish browser evidence
         if: always()
         uses: actions/upload-artifact@v4

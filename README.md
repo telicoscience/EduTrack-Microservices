@@ -38,9 +38,10 @@ EduTrack Web and Boletim+ Mobile share the same academic services. Managers set 
 
 | Start here | React browser captures | Editable Figma flow |
 | --- | --- | --- |
-| My Classes | [Teacher](screenshot/orbit/teacher.png) | [Grades and attendance](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-3) |
-| My Grades | [Subjects](screenshot/orbit/student.png) · [Activities](screenshot/orbit/activities.png) | [Student](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-184) |
-| My Students | [Guardian](screenshot/orbit/guardian.png) · [Mobile list](screenshot/orbit/guardian-mobile.png) · [Mobile report](screenshot/orbit/family-mobile.png) | [Switch students](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-286) |
+| My Classes | [Teacher](screenshot/orbit/teacher.png) · [4-Term Spreadsheet Gradebook (#182)](screenshot/orbit/sprint30-gradebook-spreadsheet.png) | [Grades and attendance](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-3) |
+| School Calendar | [Semantic Month Table & Make-Up Saturday (#183)](screenshot/orbit/sprint30-calendar-month.png) | [Orbit parity audit](docs/orbit.md#figma-to-implementation-consistency-audit--drift-matrix-sprint-30--102) |
+| My Grades | [Subjects](screenshot/orbit/student.png) · [Activities](screenshot/orbit/activities.png) · [Printable School Report Card (#184)](screenshot/orbit/sprint30-report-card.png) | [Student](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-184) |
+| My Students | [Guardian](screenshot/orbit/guardian.png) · [A4 Print Preview (#184)](screenshot/orbit/sprint30-report-card-print-preview.png) · [Mobile list](screenshot/orbit/guardian-mobile.png) · [Mobile report](screenshot/orbit/family-mobile.png) | [Switch students](https://www.figma.com/design/efHN7QRm0pOxsoJZnoC5vr?node-id=7-286) |
 
 Captured with synthetic fixtures. See [Orbit design decisions, tests and follow-up](docs/orbit.md).
 

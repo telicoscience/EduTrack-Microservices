@@ -107,3 +107,33 @@ All brand and semantic tokens are synchronized 1-to-1 between **EduTrack Web** (
 | 13 | **Notifications & badges** | `.badge`, `.badge-good/warn/danger/muted`, `.orbit-alert-*` | `Banner`, `Pill` | Always pairs status color with explicit text/symbol |
 | 14 | **Confirmation dialogs** | `.workspace-dialog-backdrop`, `role="dialog"`, `aria-modal` | Inline preview / explicit confirm buttons | Focus moves to safe action on open; `Escape` cancels & returns focus |
 | 15 | **Accessibility focus & motion** | `:focus-visible` (`3px solid #1646AD`), `prefers-reduced-motion` | `accessibilityRole`, `accessibilityLabel`, `accessibilityHint` | Checked by automated `axe-core` WCAG 2.2 AA CI job (`#96`) |
+
+---
+
+## Figma-to-Implementation Consistency Audit & Drift Matrix (Sprint 30 / #102)
+
+Audit against Figma design file `efHN7QRm0pOxsoJZnoC5vr` (Orbit frames + legacy Cycle I setup frames) and live React Web (`frontend/`) / React Native (`mobile/`) implementations as of Sprint 30.
+
+| Figma Frame (`efHN7QRm0pOxsoJZnoC5vr`) | Live Route / Screen | Status | Resolved in Sprint 30 | Remaining / Deferred Deltas |
+| --- | --- | --- | --- | --- |
+| `node-id=23-2` Sign in | `/login` (`LoginPage.jsx`) | **Aligned** | Orbit tokens, shared-computer memory mode, `pt-BR` validation, production demo-credential gating (`#66`) | Multi-locale `en-US`/`es` switcher deferred to Sprint 31 (`#104`–`#108`) |
+| `node-id=23-14` Manager Dashboard | `/` (`Dashboard.jsx` — Manager) | **Aligned** | Read-only supervision queue (`meter` + search + stale banner), 5 keyboard shortcuts, `<dialog>` nav on `<= 1100px` | None blocking |
+| `node-id=7-3` Teacher — My Classes | `/` (`Portal.jsx` — Teacher) | **Aligned** | Direct `Frequência` and `Notas →` links, school/shift/period disambiguation | None blocking |
+| *(New post-Figma)* Teacher 4-Term Gradebook | `/workspace/:id?module=grades` (`ClassGradeGrid.jsx`) | **Implemented (`#182`)** | 4-term annual spreadsheet, sticky student + registration, visible pre-hover edit affordances, Escape cancel, honest `Pendente` annual state; synthetic capture: `screenshot/orbit/sprint30-gradebook-spreadsheet.png` | Authoritative backend annual closure calculation tracked in `#115`; Figma frame update optional follow-up |
+| *(New post-Figma)* School Calendar Month Table | `/calendar` (`CalendarPage.jsx`) | **Implemented (`#183`)** | Semantic month `<table>`, 6-row grid, words+symbols legend, make-up Saturday timetable (`Sábado letivo · horário de segunda-feira`), `Mês/Lista` filter parity, `Escape` focus return; synthetic capture: `screenshot/orbit/sprint30-calendar-month.png` | Figma frame update optional follow-up |
+| `node-id=7-184` Student — My Grades | `/` (`Portal.jsx` — Student) | **Upgraded (`#184`)** | Unified on-screen & A4 printable `SchoolReportCard` with 4-term columns, attendance, grayscale-safe status symbols, secondary *"Como minha média foi calculada?"* drilldown, and non-official disclaimer; synthetic captures: `screenshot/orbit/sprint30-report-card.png` & `sprint30-report-card-print-preview.png` | Official signed PDF issuance tracked in `#117`/`#143` |
+| `node-id=7-286` Guardian — My Students | `/` (`Portal.jsx` — Guardian) | **Upgraded (`#184`)** | Dependent list + shared `SchoolReportCard`, synchronous stale-state clear on switch, link revocation check, zero draft leakage | Empirical family wording validation tracked in `#100` |
+| `node-id=1-935` Individual Gradebook | `/gradebook` (`GradebookPage.jsx`) | **Upgraded (`#184`)** | Reuses shared `SchoolReportCard` with A4 print preview/printout; operational edit form and audit history strictly excluded via `.no-print` | Legacy Figma frame predates shared printable sheet |
+| `node-id=1-136`, `1-220`, `1-339`, `1-445`, `1-509`, `1-594`, `1-759`, `1-852`, `1-1116`, `1-1235` | Manager CRUD & Status routes | **Aligned (Legacy Frame Reference)** | Shared Orbit CSS tokens (`--orbit-*`), `>= 44px` hit targets, focus rings, responsive tables | Some manager CRUD labels remain mixed `en-US`/`pt-BR` pending Sprint 31 i18n (`#105`) |
+| `node-id=25-2`, `25-34` Boletim+ Mobile | `mobile/` (`LoginScreen`, `TeacherClassesScreen`, `TeacherGradesScreen`, `StudentReportScreen`, `GuardianReportScreen`) | **Aligned (Expo Web Verified)** | 1-to-1 Orbit tokens (`tokens.js` + `EmptyState`), `KeyboardAvoidingView`, 4-edge `SafeAreaView`, `15/15` automated tests | Physical Android/iOS native verification remains open in `#97`; offline sync in Sprint 32 (`#53`) |
+
+### Reproducible Synthetic Screenshot Capture Command (Sprint 30)
+
+All PNGs in `screenshot/orbit/sprint30-*.png` are generated deterministically from synthetic in-browser Playwright fixtures (zero real PII):
+
+```bash
+cd frontend
+npx vite --host 127.0.0.1 --port 5182 --strictPort &
+EDUTRACK_DISPOSABLE=yes EDUTRACK_WEB_URL=http://127.0.0.1:5182 SPRINT30_CAPTURE=../screenshot/orbit \
+  node --test tests/sprint30-gradebook-spreadsheet.e2e.js tests/sprint30-calendar-month.e2e.js tests/sprint30-report-card-print.e2e.js
+```
