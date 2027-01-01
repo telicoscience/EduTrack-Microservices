@@ -194,10 +194,12 @@ jobs:
         run: |
           bash -n scripts/edutrack.sh scripts/test-edutrack.sh scripts/qa-classroom.sh \
             scripts/backup-postgres.sh scripts/restore-drill.sh \
-            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh
+            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh \
+            scripts/reset-demo-environment.sh
           shellcheck -x scripts/edutrack.sh scripts/test-edutrack.sh \
             scripts/backup-postgres.sh scripts/restore-drill.sh \
-            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh
+            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh \
+            scripts/reset-demo-environment.sh
 
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh
@@ -208,16 +210,32 @@ jobs:
           python3 scripts/check-openapi-contracts.py --validate-dir docs/contracts/openapi
           python3 scripts/sus_report.py --self-test
 
+      - name: Set up Terraform (offline IaC validation — zero AWS credentials)
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Validate Terraform formatting and configuration
+        working-directory: infra/terraform
+        run: |
+          terraform fmt -check -recursive
+          terraform init -backend=false -input=false
+          terraform validate
+
       - name: Validate Docker Compose manifests
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: ci_synthetic_password
           RABBITMQ_USER: guest
           RABBITMQ_PASSWORD: ci_synthetic_password
+          APP_JWT_SECRET: edutrack-ci-secret-min-32-bytes-0001
+          IMAGE_TAG: sha-0000000
         run: |
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.full.yml config --quiet
           docker compose -f docker-compose.full.yml --profile https config --quiet
+          docker compose -f docker-compose.demo.yml config --quiet
 
   web-journeys:
     name: Chromium journeys and accessibility

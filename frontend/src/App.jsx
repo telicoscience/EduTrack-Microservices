@@ -28,6 +28,8 @@ import CalendarPage from "./pages/CalendarPage";
 import AnalyticsPage from "./pages/AnalyticsPage";
 import LoginPage from "./pages/LoginPage";
 
+const SHOW_DEMO_BANNER = String(import.meta.env.VITE_DEMO_BANNER ?? "false").toLowerCase() === "true";
+
 function AppShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
@@ -41,6 +43,11 @@ function AppShell() {
 
   return (
     <div className={portal ? "orbit" : user ? "orbit school manager" : "orbit school guest"}>
+      {SHOW_DEMO_BANNER && (
+        <div className="orbit-demo-banner no-print" role="note">
+          Ambiente de demonstração pública (EduTrack) — todos os dados são 100% sintéticos e redefinidos periodicamente.
+        </div>
+      )}
       <Navbar />
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {routeTitle}

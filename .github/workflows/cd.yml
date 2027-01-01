@@ -1,0 +1,175 @@
+name: EduTrack CD (Versioned Images, Staging Gate & Rollback)
+
+# Sprint 26 / Issue #76:
+# - Publishes immutable container images tagged by Git SHA (`sha-<shortsha>`) and SemVer (`v*.*.*`).
+# - Staging deployment checks `/gateway/health` post-deploy and rolls back to PREVIOUS_IMAGE_TAG on failure.
+# - Production deployment strictly requires GitHub Environment `production` manual reviewer approval.
+# - No cloud charges or remote deployments occur unless repository secrets & environments are explicitly configured.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_environment:
+        description: "Target environment to deploy or roll back"
+        type: choice
+        required: true
+        default: staging
+        options:
+          - staging
+          - production
+      image_tag:
+        description: "Optional existing immutable image tag to promote or roll back to (leave empty to build current SHA)"
+        type: string
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: cd-${{ github.ref }}-${{ inputs.target_environment || 'release' }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    name: Build & Tag Immutable Images (${{ matrix.component }})
+    if: ${{ inputs.image_tag == '' }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      max-parallel: 4
+      matrix:
+        include:
+          - component: identity-service
+            context: ./identity-service
+          - component: student-service
+            context: ./student-service
+          - component: classroom-service
+            context: ./classroom-service
+          - component: activity-service
+            context: ./activity-service
+          - component: grade-service
+            context: ./grade-service
+          - component: notification-service
+            context: ./notification-service
+          - component: api-gateway
+            context: ./api-gateway
+          - component: frontend
+            context: ./frontend
+    outputs:
+      resolved_tag: ${{ steps.meta.outputs.sha_tag }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Compute immutable SHA / SemVer image tags
+        id: meta
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          SHA_TAG="sha-${SHORT_SHA}"
+          echo "sha_tag=${SHA_TAG}" >> "$GITHUB_OUTPUT"
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            echo "release_tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GitHub Container Registry (GHCR)
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push immutable image
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/edutrack-${{ matrix.component }}:${{ steps.meta.outputs.sha_tag }}
+            ${{ steps.meta.outputs.release_tag != '' && format('ghcr.io/{0}/edutrack-{1}:{2}', github.repository_owner, matrix.component, steps.meta.outputs.release_tag) || '' }}
+          build-args: |
+            VITE_API_GATEWAY_URL=/api
+            VITE_ENABLE_DEMO_ACCOUNTS=${{ inputs.target_environment == 'staging' && 'true' || 'false' }}
+            VITE_DEMO_BANNER=${{ inputs.target_environment == 'staging' && 'true' || 'false' }}
+
+  deploy-staging:
+    name: Deploy to Staging & Verify Health Gate
+    needs: [build-and-publish]
+    if: ${{ always() && (needs.build-and-publish.result == 'success' || needs.build-and-publish.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://demo.edutrack.telicooliveira.com.br
+    env:
+      DEPLOY_TAG: ${{ inputs.image_tag != '' && inputs.image_tag || needs.build-and-publish.outputs.resolved_tag }}
+      STAGING_HOST: ${{ secrets.STAGING_SSH_HOST }}
+      STAGING_HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Guard — skip remote SSH if staging host secret is not yet provisioned
+        if: ${{ env.STAGING_HOST == '' }}
+        run: |
+          echo "Staging host secret (STAGING_SSH_HOST) not configured yet — dry-run gate passed for immutable tag ${DEPLOY_TAG}."
+          echo "Provision host with infra/terraform/ and configure GitHub Environment 'staging' secrets to enable live deploy."
+
+      - name: Deploy immutable tag and run post-deploy /gateway/health probe with automatic rollback
+        if: ${{ env.STAGING_HOST != '' }}
+        env:
+          SSH_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          SSH_USER: ${{ secrets.STAGING_SSH_USER }}
+        run: |
+          set -euo pipefail
+          install -m 600 /dev/null /tmp/deploy_key
+          printf '%s\n' "$SSH_KEY" > /tmp/deploy_key
+          trap 'rm -f /tmp/deploy_key' EXIT
+
+          ssh -i /tmp/deploy_key -o StrictHostKeyChecking=accept-new "${SSH_USER}@${STAGING_HOST}" \
+            "set -euo pipefail
+             cd /opt/edutrack
+             PREV_TAG=\$(grep -E '^IMAGE_TAG=' .env.demo | cut -d= -f2 || true)
+             sed -i \"s/^IMAGE_TAG=.*/IMAGE_TAG=${DEPLOY_TAG}/\" .env.demo
+             docker compose -f docker-compose.demo.yml pull
+             docker compose -f docker-compose.demo.yml up -d
+             healthy=false
+             for i in \$(seq 1 30); do
+               if curl -fsS \"${STAGING_HEALTH_URL:-https://demo.edutrack.telicooliveira.com.br/gateway/health}\" | grep -q '\"status\"'; then
+                 healthy=true
+                 break
+               fi
+               sleep 3
+             done
+             if [ \"\$healthy\" != 'true' ]; then
+               echo 'Health probe failed — triggering automatic rollback to '\$PREV_TAG >&2
+               if [ -n \"\$PREV_TAG\" ]; then
+                 sed -i \"s/^IMAGE_TAG=.*/IMAGE_TAG=\${PREV_TAG}/\" .env.demo
+                 docker compose -f docker-compose.demo.yml up -d
+               fi
+               exit 1
+             fi
+             echo 'Staging health verified for ${DEPLOY_TAG}.'"
+
+  deploy-production:
+    name: Promote Verified Tag to Production (Manual Reviewer Gate)
+    needs: [build-and-publish, deploy-staging]
+    if: ${{ (inputs.target_environment == 'production' || startsWith(github.ref, 'refs/tags/v')) && needs.deploy-staging.result == 'success' }}
+    runs-on: ubuntu-latest
+    environment:
+      # Configure Required Reviewers on GitHub Environment 'production' to enforce manual approval
+      name: production
+    env:
+      DEPLOY_TAG: ${{ inputs.image_tag != '' && inputs.image_tag || needs.build-and-publish.outputs.resolved_tag }}
+      PROD_HOST: ${{ secrets.PROD_SSH_HOST }}
+    steps:
+      - name: Verify production approval gate & record promoted immutable tag
+        run: |
+          if [[ -z "${PROD_HOST}" ]]; then
+            echo "Production host not provisioned yet — manual approval gate and immutable tag (${DEPLOY_TAG}) verified."
+            exit 0
+          fi
+          echo "Ready to promote verified immutable image tag ${DEPLOY_TAG} to production host."

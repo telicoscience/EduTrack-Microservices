@@ -1,0 +1,13 @@
+# Copy to backend.tf and substitute your private S3 state bucket and DynamoDB lock table
+# BEFORE running `terraform init` against a real AWS account.
+# Never commit real AWS account IDs or bucket credentials.
+#
+# terraform {
+#   backend "s3" {
+#     bucket         = "edutrack-terraform-state-<account-id>"
+#     key            = "demo/terraform.tfstate"
+#     region         = "us-east-1"
+#     dynamodb_table = "edutrack-terraform-locks"
+#     encrypt        = true
+#   }
+# }
