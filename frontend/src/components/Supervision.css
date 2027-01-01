@@ -121,9 +121,6 @@
   .directory {
     order: 1;
   }
-  .manager-home > section:last-child {
-    order: 2;
-  }
   .diary-overview {
     background-size: min(43%, 270px);
     padding-right: 41%;

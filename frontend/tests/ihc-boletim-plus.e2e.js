@@ -1,3 +1,4 @@
+import {accessibility} from "./accessibility.js";
 import assert from "node:assert/strict";
 import { env } from "node:process";
 import { test } from "./browser.js";
@@ -39,6 +40,10 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
       });
       return;
     }
+    if (body.email.startsWith("guardian")) {
+      await route.fulfill({headers:cors,json:{accessToken:"tok-family",user:{id:40,role:"GUARDIAN",email:body.email,linkedEntityId:50}}});
+      return;
+    }
     if (body.email.startsWith("student")) {
       currentRole = "STUDENT";
       await route.fulfill({
@@ -62,6 +67,10 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
       await route.fulfill({ status: 204, headers: cors });
       return;
     }
+    if(url.endsWith("/guardians/me/students")){
+      await route.fulfill({headers:cors,json:[{studentId:501,studentName:"Ana Silva",status:"ACTIVE"}]});
+      return;
+    }
     if (url.endsWith("/students/me")) {
       await route.fulfill({ status: 200, headers: cors, json: { id: 501, name: "Ana Silva", registration: "2026-001" } });
       return;
@@ -82,6 +91,10 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
     const url = req.url();
     if (req.method() === "OPTIONS") {
       await route.fulfill({ status: 204, headers: cors });
+      return;
+    }
+    if(url.endsWith("/diary-closures/assignments/101")){
+      await route.fulfill({headers:cors,json:{status:"OPEN",readyToSubmit:true,checklist:[],warningCount:0,attendancePeriodsRecorded:2,attendanceSessionsCount:1,enrolledStudentsCount:3,recordedJournalCount:1,draftJournalCount:0}});
       return;
     }
     if (url.endsWith("/teachers/me/assignments") || url.includes("/teaching-assignments")) {
@@ -325,6 +338,9 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
 
   // 1. Login em modo Computador compartilhado -> 0 chaves em localStorage (navegação SPA sem reload)
   await page.goto(base + "/login");
+  const {audit,finish}=accessibility(page);
+  await page.locator('#login-email').waitFor();
+  await audit("login");
   await page.getByRole("button", { name: "Preencher conta de Professor" }).click();
   await page.locator("#login-shared-device").check();
   await page.locator("form button[type=submit]").click();
@@ -334,6 +350,8 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   await page.waitForURL(/\/workspace\/101\?module=grades/);
   await page.getByText("Computador compartilhado ativo").waitFor();
 
+  await page.locator("#score-501").waitFor();
+  await audit("grades");
   // 2. Digitar 7,5 / 11 (inválido) / 0 -> Sumário de erros GOV.UK focado + âncora ao campo
   await page.locator("#score-501").fill("7,5");
   await page.locator("#score-502").fill("11");
@@ -360,6 +378,7 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
 
   const anaSel = page.getByLabel("Frequência de Ana Silva em 2026-11-03");
   const brunoSel = page.getByLabel("Frequência de Bruno Costa em 2026-11-03");
+  await audit("attendance");
   assert.equal(await anaSel.inputValue(), "UNRECORDED");
   assert.equal(await brunoSel.inputValue(), "UNRECORDED");
 
@@ -384,6 +403,10 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   await page.getByText(/Data sincronizada com a aba Frequência: 2026-11-03/).waitFor();
   assert.equal(await page.locator('input[name="lessonDate"]').inputValue(), "2026-11-03");
 
+  await audit("journal");
+  await page.getByRole("tab",{name:"Fechamento"}).click();
+  await page.getByText(/Diary Status: OPEN/).waitFor();
+  await audit("closure");
   // 5. Direção: Supervisão read-only gera 0 escritas de frequência
   await page.getByRole("button", { name: "Sair" }).click();
   await page.getByRole("button", { name: /Preencher conta de Direção/ }).click();
@@ -395,6 +418,11 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   await page.getByText(/HORIZONTE · 8º Ano B/).waitFor();
   assert.equal(attendanceWriteCount, 1, "Supervision refresh must execute 0 attendance writes");
 
+  await audit("manager");
+  await page.locator(".directory-tools a[href='/calendar']").click();
+  await page.waitForURL(base+"/calendar");
+  await page.locator("main h1").waitFor();
+  await audit("calendar");
   // 6. Estudante: "Como minha média foi calculada?" + Dispensado (excused)
   await page.getByRole("button", { name: "Sair" }).click();
   await page.getByRole("button", { name: /Preencher conta de Estudante/ }).click();
@@ -405,6 +433,13 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   await page.getByText(/8,5 × 2/).waitFor();
   await page.getByText("Dispensado").first().waitFor();
 
+  await audit("student");
+  await page.getByRole("button",{name:"Sair"}).click();
+  await page.getByRole("button",{name:/Preencher conta de Responsável/}).click();
+  await page.locator("form button[type=submit]").click();
+  await page.getByText("Ana Silva").first().waitFor();
+  await audit("guardian");
+  await finish();
   // 7. Responsividade sem overflow em 360px, 768px e 1440px
   for (const [width, height] of [[360, 780], [768, 900], [1440, 900]]) {
     await page.setViewportSize({ width, height });
