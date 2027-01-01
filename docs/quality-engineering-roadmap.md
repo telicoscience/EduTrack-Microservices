@@ -67,3 +67,59 @@ For an intermittent failure, record the SHA, browser version, viewport, failing 
 ### Accessibility limits
 
 Nine checkpoints cover login, grades, attendance, journal, closure, manager supervision, calendar, student results and guardian selection. Each uses 320, 360 and 1440 CSS px plus a 720 × 480 CSS viewport equivalent to 200% layout reflow on a 1440 × 960 screen. This models reflow, not native zoom or OS text scaling. The job checks the visible keyboard skip link, focus transfer, overflow, page errors and serious or critical violations under axe WCAG A/AA tags through 2.2. Review incomplete contrast targets in accessibility.json manually. Check real browser zoom, reading order, announcements and dialog focus with NVDA and VoiceOver before making accessibility claims. Automated scans cannot certify WCAG compliance.
+
+---
+
+## 5. JaCoCo Coverage Baseline & Static Analysis (#93)
+
+`jacoco-maven-plugin` (`0.8.12`, Java 21 compatible) is configured across all 7 Java services with `prepare-agent` and `report` bound to the `test` phase. Running `./mvnw -B -ntp test jacoco:report` in any service generates `target/site/jacoco/jacoco.xml` and `target/site/jacoco/index.html`.
+
+### Measured Service Coverage Baseline (`feat/sprint-29-quality-performance`)
+
+| Service | Classes Analyzed | Line Coverage | Branch Coverage | Instruction Coverage |
+| --- | ---: | ---: | ---: | ---: |
+| `identity-service` | 41 | **88.8%** (752/847) | **69.0%** (156/226) | 86.9% (3114/3585) |
+| `student-service` | 35 | **85.9%** (660/768) | **52.1%** (75/144) | 83.0% (2552/3073) |
+| `classroom-service` | 117 | **84.9%** (2887/3401) | **52.7%** (575/1091) | 81.5% (12320/15108) |
+| `activity-service` | 28 | **88.5%** (515/582) | **63.1%** (101/160) | 88.6% (2253/2542) |
+| `grade-service` | 62 | **83.1%** (1264/1521) | **63.6%** (328/516) | 82.8% (5609/6776) |
+| `notification-service` | 26 | **76.4%** (388/508) | **53.8%** (107/199) | 79.1% (1749/2212) |
+| `api-gateway` | 5 | **89.6%** (103/115) | **45.8%** (11/24) | 94.4% (714/756) |
+
+### Critical Calculation, Security & Access-Policy Targets
+
+Global vanity thresholds (e.g., forcing 100% on DTOs or `SpringApplication.run`) are intentionally avoided. Quality targets focus on calculation engines, state machines, and authorization policies:
+
+| Service | Critical Class | Baseline Line | Baseline Branch | Target Line | Target Branch | Status |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `grade-service` | `GradeCalculationEngine` | 98.8% (84/85) | 84.6% (44/52) | ≥ 90% | ≥ 80% | Meets target |
+| `grade-service` | `LearningAnalyticsEngine` | 97.8% (174/178) | 86.9% (73/84) | ≥ 90% | ≥ 80% | Meets target |
+| `grade-service` | `GradeService` | 80.9% (131/162) | 59.8% (49/82) | ≥ 80% | ≥ 60% | Near target (branch) |
+| `grade-service` | `GradeAccessPolicy` | 76.5% (65/85) | 62.0% (57/92) | ≥ 80% | ≥ 65% | Below target — add edge branches |
+| `identity-service` | `PasswordPolicyValidator` | 100.0% (20/20) | 88.5% (23/26) | ≥ 95% | ≥ 85% | Meets target |
+| `identity-service` | `ProductionSecurityProfileGuard` | 96.8% (30/31) | 64.7% (22/34) | ≥ 90% | ≥ 65% | Near target (branch) |
+| `identity-service` | `AuthService` | 91.3% (263/288) | 71.8% (56/78) | ≥ 85% | ≥ 70% | Meets target |
+| `identity-service` | `JwtTokenService` | 87.8% (65/74) | 67.5% (27/40) | ≥ 85% | ≥ 65% | Meets target |
+| `classroom-service` | `AttendanceService` | 93.4% (281/301) | 61.1% (80/131) | ≥ 85% | ≥ 65% | Below target (branch) |
+| `classroom-service` | `EnrollmentService` | 82.4% (89/108) | 68.8% (22/32) | ≥ 80% | ≥ 65% | Meets target |
+| `classroom-service` | `DiaryClosureService` | 80.6% (150/186) | 64.0% (64/100) | ≥ 80% | ≥ 65% | Near target (branch) |
+| `classroom-service` | `SchoolCalendarService` | 86.9% (253/291) | 58.9% (113/192) | ≥ 85% | ≥ 65% | Below target (branch) |
+| `classroom-service` | `ClassroomAccessPolicy` | 58.6% (34/58) | 40.0% (20/50) | ≥ 80% | ≥ 65% | Priority branch gap |
+| `student-service` | `StudentService` | 93.5% (43/46) | 50.0% (4/8) | ≥ 85% | ≥ 60% | Small branch denominator |
+| `student-service` | `GuardianRelationshipService` | 85.2% (52/61) | 70.0% (14/20) | ≥ 80% | ≥ 65% | Meets target |
+| `student-service` | `StudentAccessPolicy` | 68.1% (47/69) | 42.9% (18/42) | ≥ 80% | ≥ 65% | Priority branch gap |
+| `activity-service` | `ActivityService` | 96.2% (175/182) | 71.6% (73/102) | ≥ 85% | ≥ 70% | Meets target |
+| `notification-service` | `NotificationEventProcessor` | 91.7% (77/84) | 62.3% (33/53) | ≥ 85% | ≥ 65% | Near target (branch) |
+| `notification-service` | `NotificationAccessPolicy` | 89.2% (58/65) | 70.6% (48/68) | ≥ 80% | ≥ 65% | Meets target |
+| `api-gateway` | `CorrelationAndSecurityHeadersFilter` | 100.0% (17/17) | 66.7% (8/12) | ≥ 90% | ≥ 65% | Meets target |
+
+### Static Analysis, Complexity & Duplication Review
+
+| Tool / Area | Status | Evaluation & Decision |
+| --- | --- | --- |
+| **ESLint (Web & Mobile)** | Enforced in CI | Catches React Hooks, unused vars, and accessibility lint issues in `frontend/` and `mobile/`. |
+| **ShellCheck (`scripts/`)** | Enforced in CI | Guards `scripts/edutrack.sh` and `scripts/test-edutrack.sh` against Bash pitfalls (`set -e`, quoting). |
+| **SpotBugs + FindSecBugs** | Recommended next (non-blocking first) | High signal-to-noise for null dereferences, resource leaks, and security sinks in Java 21 bytecode without formatting churn; adopt via opt-in Maven profile before making blocking in CI. |
+| **Checkstyle** | Deferred | Formatting-focused rules create high churn on a solo-maintained multi-module repo without a shared Maven parent POM; prefer SpotBugs over stylistic checks. |
+| **Cross-service duplication (`JwtTokenVerifier`, `JwtAuthenticationFilter`)** | Documented trade-off | Five domain services share near-identical JWT HMAC verification code to preserve zero shared-library coupling during rapid iteration. Tracked in `docs/technical-debt-register.md` for optional extraction into an internal starter module once a parent POM is introduced. |
+| **High-branch hotspots** | Tracked | `TeachingPlanService` (70.0% line / 37.9% branch, 174 branches), `SchoolCalendarService` (192 branches), `ClassroomAccessPolicy` (58.6% / 40.0%), and `StudentAccessPolicy` (68.1% / 42.9%) are the top candidates for focused branch tests and method decomposition. |
