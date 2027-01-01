@@ -1,27 +1,44 @@
-# Complete Dockerized EduTrack Microservices stack (databases + RabbitMQ + 7 services + frontend + optional HTTPS edge)
+# Complete Dockerized EduTrack Microservices stack (6 DBs + RabbitMQ + 7 services + frontend + optional HTTPS edge)
+# Hardened in Sprint 26 (#74): explicit container memory/CPU limits, healthchecks, dependency health gating,
+# bounded json-file log rotation, and restart policies.
+#
 # Usage:
 #   docker compose -f docker-compose.full.yml up --build -d
 #   docker compose -f docker-compose.full.yml --profile https up --build -d
+
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   rabbitmq:
     image: rabbitmq:3-management
     container_name: edutrack-full-rabbitmq
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
     environment:
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-guest}
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
-      interval: 10s
+      interval: 15s
       timeout: 5s
       retries: 10
 
   student-db:
     image: postgres:16
     container_name: edutrack-full-student-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: student_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -30,13 +47,17 @@ services:
       - full_student_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d student_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   classroom-db:
     image: postgres:16
     container_name: edutrack-full-classroom-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: classroom_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -45,13 +66,17 @@ services:
       - full_classroom_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d classroom_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   activity-db:
     image: postgres:16
     container_name: edutrack-full-activity-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: activity_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -60,13 +85,17 @@ services:
       - full_activity_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d activity_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   grade-db:
     image: postgres:16
     container_name: edutrack-full-grade-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: grade_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -75,13 +104,17 @@ services:
       - full_grade_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d grade_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   identity-db:
     image: postgres:16
     container_name: edutrack-full-identity-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: identity_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -90,13 +123,17 @@ services:
       - full_identity_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d identity_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   notification-db:
     image: postgres:16
     container_name: edutrack-full-notification-db
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
       POSTGRES_DB: notification_db
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -105,14 +142,19 @@ services:
       - full_notification_db_data:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d notification_db"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
       retries: 10
 
   identity-service:
     build: ./identity-service
     container_name: edutrack-identity-service
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       DB_URL: jdbc:postgresql://identity-db:5432/identity_db
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -124,7 +166,12 @@ services:
   student-service:
     build: ./student-service
     container_name: edutrack-student-service
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://student-db:5432/student_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -141,7 +188,12 @@ services:
   classroom-service:
     build: ./classroom-service
     container_name: edutrack-classroom-service
+    restart: unless-stopped
+    mem_limit: 448m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://classroom-db:5432/classroom_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -151,12 +203,17 @@ services:
       classroom-db:
         condition: service_healthy
       student-service:
-        condition: service_started
+        condition: service_healthy
 
   activity-service:
     build: ./activity-service
     container_name: edutrack-activity-service
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://activity-db:5432/activity_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -169,14 +226,19 @@ services:
       activity-db:
         condition: service_healthy
       classroom-service:
-        condition: service_started
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 
   grade-service:
     build: ./grade-service
     container_name: edutrack-grade-service
+    restart: unless-stopped
+    mem_limit: 448m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       SPRING_DATASOURCE_URL: jdbc:postgresql://grade-db:5432/grade_db
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -191,18 +253,23 @@ services:
       grade-db:
         condition: service_healthy
       student-service:
-        condition: service_started
+        condition: service_healthy
       classroom-service:
-        condition: service_started
+        condition: service_healthy
       activity-service:
-        condition: service_started
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
 
   notification-service:
     build: ./notification-service
     container_name: edutrack-notification-service
+    restart: unless-stopped
+    mem_limit: 384m
+    cpus: "0.50"
+    logging: *default-logging
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       DB_URL: jdbc:postgresql://notification-db:5432/notification_db
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
@@ -221,9 +288,14 @@ services:
   api-gateway:
     build: ./api-gateway
     container_name: edutrack-api-gateway
+    restart: unless-stopped
+    mem_limit: 320m
+    cpus: "0.50"
+    logging: *default-logging
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       IDENTITY_SERVICE_URL: http://identity-service:8085
       STUDENT_SERVICE_URL: http://student-service:8081
       CLASSROOM_SERVICE_URL: http://classroom-service:8082
@@ -233,27 +305,44 @@ services:
       APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:8088,http://localhost:8089}
       APP_HTTPS_HSTS_ENABLED: ${APP_HTTPS_HSTS_ENABLED:-false}
     depends_on:
-      - identity-service
-      - student-service
-      - classroom-service
-      - activity-service
-      - grade-service
-      - notification-service
+      identity-service:
+        condition: service_healthy
+      student-service:
+        condition: service_healthy
+      classroom-service:
+        condition: service_healthy
+      activity-service:
+        condition: service_healthy
+      grade-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
 
   frontend:
     build:
       context: ./frontend
       args:
         VITE_API_GATEWAY_URL: /api
+        VITE_ENABLE_DEMO_ACCOUNTS: ${VITE_ENABLE_DEMO_ACCOUNTS:-false}
+        VITE_DEMO_BANNER: ${VITE_DEMO_BANNER:-false}
     container_name: edutrack-frontend
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: "0.25"
+    logging: *default-logging
     ports:
       - "${FRONTEND_PORT:-8089}:80"
     depends_on:
-      - api-gateway
+      api-gateway:
+        condition: service_healthy
 
   edge-https:
     image: nginx:1.27-alpine
     container_name: edutrack-edge-https
+    restart: unless-stopped
+    mem_limit: 64m
+    cpus: "0.25"
+    logging: *default-logging
     profiles: ["https"]
     ports:
       - "80:80"
@@ -261,9 +350,16 @@ services:
     volumes:
       - ./deploy/nginx/edutrack-https.conf:/etc/nginx/conf.d/default.conf:ro
       - ./deploy/certs:/etc/nginx/certs:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nginx -t >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     depends_on:
-      - frontend
-      - api-gateway
+      frontend:
+        condition: service_healthy
+      api-gateway:
+        condition: service_healthy
 
 volumes:
   full_student_db_data:
