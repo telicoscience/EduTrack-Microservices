@@ -26,7 +26,7 @@ test("School login and manager navigation at narrow widths", { skip: env.EDUTRAC
     await button("Fechar").click();
   }
   await button("Menu").click();
-  await page.getByRole("navigation").getByText("Estudantes", { exact: true }).click();
+  await page.locator("dialog").getByText("Estudantes", { exact: true }).click();
   await page.getByRole("heading", { name: "Students" }).waitFor();
   assert.equal(await button("Menu").getAttribute("aria-expanded"), "false");
 });

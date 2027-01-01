@@ -1,3 +1,4 @@
+import DiaryQueue from "./DiaryQueue";
 import { useState, useEffect, useRef } from "react";
 import { getSupervisionOverview } from "../api/ReportsApi";
 import "./Supervision.css";
@@ -7,7 +8,12 @@ function valid(data) {
   const { totalAssignments, assignmentsNeedingAttention, items } = data;
   return (
     totalAssignments === items.length &&
-    items.every((item) => Array.isArray(item?.attentionReasons)) &&
+    items.every(
+      (item) =>
+        item?.assignmentId != null &&
+        Array.isArray(item.attentionReasons) &&
+        item.attentionReasons.every((r) => typeof r === "string"),
+    ) &&
     assignmentsNeedingAttention ===
       items.filter((item) => item.attentionReasons.length > 0).length &&
     typeof data.refreshedAt === "string" &&
@@ -53,6 +59,7 @@ function useOverview() {
 
 export default function SupervisionPanel({ children }) {
   const { data, error, loading, refresh } = useOverview();
+  const [reset, setReset] = useState(0);
   const queue = useRef(null);
   const total = data?.totalAssignments;
   const count = data?.assignmentsNeedingAttention;
@@ -96,7 +103,14 @@ export default function SupervisionPanel({ children }) {
             </p>
           )}
           {total > 0 && (
-            <button type="button" onClick={() => queue.current.focus()}>
+            <button
+              type="button"
+              onClick={() => {
+                setReset((value) => value + 1);
+                queue.current.focus();
+                queue.current.scrollIntoView({ block: "start" });
+              }}
+            >
               {count ? "Ver pendências" : "Ver diários"} ↓
             </button>
           )}
@@ -129,54 +143,7 @@ export default function SupervisionPanel({ children }) {
             {loading ? "Atualizando…" : "Atualizar"}
           </button>
         </div>
-        {total > 0 && (
-          <div className="table-container">
-            <table className="students-table">
-              <thead>
-                <tr>
-                  <th>Turma e Disciplina</th>
-                  <th>Docente</th>
-                  <th>Previstas</th>
-                  <th>Registradas</th>
-                  <th>Reposições</th>
-                  <th>Sem chamada</th>
-                  <th>Status / Atenção</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.items.map((item) => (
-                  <tr key={item.assignmentId}>
-                    <td>
-                      <strong>{item.classroomLabel}</strong>
-                      <div className="hint">
-                        {item.subjectLabel} · {item.academicPeriodCode}
-                      </div>
-                    </td>
-                    <td>{item.teacherName}</td>
-                    <td>{item.plannedPeriods}t</td>
-                    <td>{item.recordedPeriods}t</td>
-                    <td>{item.makeupPeriods}t</td>
-                    <td>
-                      <span
-                        className={`badge ${item.unrecordedPeriods > 0 ? "badge-warn" : "badge-good"}`}
-                      >
-                        {item.unrecordedPeriods}t
-                      </span>
-                    </td>
-                    <td>
-                      <span className="badge">{item.diaryStatus}</span>
-                      {item.attentionReasons?.length > 0 && (
-                        <div className="hint" style={{ marginTop: 4 }}>
-                          {item.attentionReasons.join(" · ")}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        {total > 0 && <DiaryQueue data={data} key={reset} />}
       </section>
     </>
   );

@@ -97,7 +97,7 @@ export default function Dashboard() {
   const { user } = useAuth();
 
   if (!user) return <SignedOutHome />;
-  if (user.role === "MANAGER") return <ManagerHome />;
+  if (user.role === "MANAGER") return <ManagerHome key={user.id ?? user.email} />;
   if (["TEACHER", "STUDENT", "GUARDIAN"].includes(user.role)) {
     return <Portal key={user.id ?? user.email} role={user.role} />;
   }

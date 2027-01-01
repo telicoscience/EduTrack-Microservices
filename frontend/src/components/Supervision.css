@@ -133,3 +133,140 @@
     font-size: 0.88rem;
   }
 }
+.diary-filters,
+.diary-filters div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+.diary-filters {
+  margin-bottom: 18px;
+}
+.diary-filters div {
+  margin-right: auto;
+  background: #f2f5fb;
+  border-radius: 12px;
+  gap: 0;
+  padding: 4px;
+}
+.diary-filters :is(input, select) {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #cbd5e4;
+  color: #14234a;
+  background: white;
+  font-size: 0.9rem;
+}
+.diary-queue button:not(.button) {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+  min-height: 42px;
+  padding: 8px 12px;
+  border-radius: 9px;
+}
+.diary-filters button[aria-pressed="false"] {
+  color: var(--muted);
+}
+.diary-filters button[aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #14234a20;
+}
+.diaries {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  text-align: left;
+}
+.diaries th,
+.diaries td {
+  padding: 14px 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.diaries th:first-child {
+  width: 29%;
+}
+.diaries th:last-child {
+  width: 110px;
+}
+.diaries thead th {
+  background: #f5f7fb;
+  color: var(--muted);
+  font-size: 0.84rem;
+  text-align: left;
+}
+.diaries th span {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.diaries :is(.reason, .clear) {
+  display: block;
+  width: fit-content;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #fff2d3;
+  color: #804900;
+  font-size: 0.82rem;
+  font-weight: 650;
+  margin: 3px 0;
+}
+.diaries .clear {
+  background: #dcf7ef;
+  color: #136356;
+}
+.diaries [id] td {
+  background: #f6f8fc;
+}
+@media (max-width: 900px) {
+  .diaries,
+  .diaries tbody,
+  .diaries tr:not([hidden]),
+  .diaries td,
+  .diaries th:first-child {
+    display: block;
+    width: 100%;
+  }
+  .diaries thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .diaries tr:not([hidden]) {
+    border-top: 1px solid var(--line);
+    padding: 12px 0;
+  }
+  .diaries td,
+  .diaries th {
+    border: none;
+    padding: 3px 0;
+  }
+  .diary-filters :is(input, select) {
+    width: 100%;
+  }
+  .diary-filters div {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .diary-filters button:not(.button) {
+    padding: 6px;
+    font-size: 0.84rem;
+  }
+}
+@media (min-width: 901px) {
+  .diary-filters input[type="search"] {
+    width: 260px;
+  }
+}
+.directory .orbit-row {
+  padding-block: 10px;
+}

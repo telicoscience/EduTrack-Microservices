@@ -100,3 +100,7 @@
     padding: 14px 8px 0;
   }
 }
+.management .rail a {
+  padding-inline: 10px;
+  gap: 9px;
+}
