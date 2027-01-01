@@ -152,3 +152,35 @@ Fast H2 unit/slice suites (`./mvnw test`) remain intact for sub-minute local ite
 | `notification-service` | `NotificationPostgresAndRabbitMqTCIT` | `postgres:16` + `rabbitmq:3-management` | Real RabbitMQ `edutrack.events` → `grade.published` delivery → `NotificationEventConsumer` persistence in PostgreSQL (`STUDENT_AND_GUARDIAN`), authorized student read via REST API, duplicate `eventId` idempotency, and poison-message retry exhaustion routing via `edutrack.dlx` into `edutrack.notifications.dlq`. |
 
 > **Flyway note (`#85`):** Services currently initialize PostgreSQL schemas via Hibernate DDL until Sprint 28 (`#85`) introduces versioned Flyway migrations. Once Flyway migrations are added, the exact same `-Pintegration-tc` profile will validate every migration script against real PostgreSQL 16 automatically.
+
+---
+
+## 7. API Contract Testing & OpenAPI Compatibility Gate (#94)
+
+All 6 domain services expose live OpenAPI 3.1 JSON documents at `/v3/api-docs` and export them deterministically during `./mvnw test` (`OpenApiContractExportTest` → `target/openapi/<service>.json`). Committed baseline snapshots live under `docs/contracts/openapi/` (92 path templates, 99 DTO schemas).
+
+### Cross-Service REST Contract Inventory
+
+| Consumer | Provider | Endpoints Consumed | Critical Fields / Behavior |
+| --- | --- | --- | --- |
+| `classroom-service` | `student-service` | `GET /students/{id}`, `GET /students/me`, `GET /guardians/me/students` | `id`, `name`, `registration`, `status`; `404` on unknown student, `503` mapped to `ExternalServiceUnavailableException` |
+| `activity-service` | `classroom-service` | `GET /classrooms/{id}`, `GET /subjects/{id}`, `GET /academic-periods/{id}`, `GET /teaching-assignments/{id}`, `GET /teachers/me/assignments` | Active period/assignment status & scope IDs; `503` blocks creation cleanly |
+| `grade-service` | `student-service` | `GET /students/{id}`, `GET /students/me`, `GET /guardians/me/students` | `id`, `name`, `registration`, active guardian links (for strict ownership authorization) |
+| `grade-service` | `activity-service` | `GET /activities/{id}` | `id`, `title`, `type`, `status`, `classroomId`, `subjectId`, `academicPeriodId`, `maxScore`, `weight` |
+| `grade-service` | `classroom-service` | `GET /teachers/me/assignments`, `GET /classrooms/{id}/enrollments` | Teacher assignment ownership (`ACTIVE`) and classroom roster scope |
+| `notification-service` | `student-service` & `classroom-service` | `GET /students/me`, `GET /guardians/me/students`, `GET /teachers/me/assignments` | Strict audience filtering (`STUDENT_AND_GUARDIAN` vs `STAFF_ONLY`) |
+| `frontend` & `mobile` | All 6 via `api-gateway` (`:8080/api/*`) | Full REST surface (`docs/endpoints.md`) | `Authorization: Bearer`, `Idempotency-Key`, `expectedVersion`, `207 Multi-Status` batch grades |
+
+### Automated Validation & Breaking-Change Detection
+
+- **Structural validator & diff tool:** `scripts/check-openapi-contracts.py` validates OpenAPI 3.x structure, non-empty operations/responses, and `$ref` resolution, and fails CI on backwards-incompatible changes (removed paths/HTTP methods, removed 2xx responses, removed response DTO properties, changed property types, newly required request fields/parameters). Additive backwards-compatible fields pass.
+- **Negative test suite:** `scripts/test-openapi-contracts.py` proves that removing `/grades`, deleting `GradeResponse.excused`, changing `GradeResponse.score` to `string`, or making `RecordGradeRequest.reason` required all trigger breaking-change failures, while additive fields pass.
+- **CI integration:** `.github/workflows/ci.yml` executes `scripts/test-openapi-contracts.py` in `docker-and-scripts` and compares each service's freshly exported `target/openapi/<service>.json` against `docs/contracts/openapi/<service>.json` inside every `backend-tests` matrix job.
+
+### Evaluation: OpenAPI Schema Diff vs. Spring Cloud Contract vs. Pact
+
+| Approach | Strengths for EduTrack | Trade-offs / Decision |
+| --- | --- | --- |
+| **OpenAPI 3.x Snapshot + Breaking-Change Diff (`scripts/check-openapi-contracts.py`)** | Zero extra broker infrastructure; covers **both** cross-service Java RestClients **and** React Web / React Native clients from one authoritative SpringDoc source; sub-second CI execution. | **Adopted now.** Best ROI for a solo-maintained 6-service + Web + Mobile monorepo. |
+| **Spring Cloud Contract** | Generates JVM WireMock stubs directly from Groovy/YAML contracts for Java-to-Java RestClients. | Does not naturally cover React/Expo consumers without duplicate specs; adds Maven plugin/stub-publishing complexity unnecessary while all services live in one repo. |
+| **Pact (Consumer-Driven Contracts)** | Strongest guarantee when independent teams deploy consumers and providers on separate schedules with a Pact Broker. | Requires hosting/managing a Pact Broker and maintaining consumer pact tests in Java + JS + RN; revisit only if EduTrack splits into multi-team independent repositories. |

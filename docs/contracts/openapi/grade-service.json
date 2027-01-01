@@ -1,0 +1,1753 @@
+{
+  "components": {
+    "schemas": {
+      "AnalyticsOverviewResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "classroomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "dataQuality": {
+            "$ref": "#/components/schemas/DataQualityReport"
+          },
+          "distinctClassrooms": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "distinctStudents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "distinctSubjects": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "distribution": {
+            "$ref": "#/components/schemas/PerformanceBands"
+          },
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxScore": {
+            "type": "number"
+          },
+          "meanScore": {
+            "type": "number"
+          },
+          "medianScore": {
+            "type": "number"
+          },
+          "minScore": {
+            "type": "number"
+          },
+          "missingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "passingThreshold": {
+            "type": "number"
+          },
+          "periodTrends": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodTrendMetric"
+            },
+            "type": "array"
+          },
+          "publishedOnly": {
+            "type": "boolean"
+          },
+          "recoveryThreshold": {
+            "type": "number"
+          },
+          "subjectBreakdown": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectPerformanceMetric"
+            },
+            "type": "array"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalRecords": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "viewerRole": {
+            "type": "string"
+          },
+          "zeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "BatchGradeItem": {
+        "properties": {
+          "activityId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "excused": {
+            "type": "boolean"
+          },
+          "expectedVersion": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "feedback": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          },
+          "gradeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "idempotencyKey": {
+            "maxLength": 128,
+            "minLength": 0,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string"
+          },
+          "score": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activityId",
+          "studentId"
+        ],
+        "type": "object"
+      },
+      "BatchGradeRequest": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchGradeItem"
+            },
+            "maxItems": 200,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "BatchGradeResponse": {
+        "properties": {
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/FailedItem"
+            },
+            "type": "array"
+          },
+          "failedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "partialSuccess": {
+            "type": "boolean"
+          },
+          "saved": {
+            "items": {
+              "$ref": "#/components/schemas/GradeResponse"
+            },
+            "type": "array"
+          },
+          "savedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "DataQualityReport": {
+        "properties": {
+          "completenessRatePercent": {
+            "type": "number"
+          },
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "missingScoreCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "publicationRatePercent": {
+            "type": "number"
+          },
+          "publishedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "qualityStatus": {
+            "type": "string"
+          },
+          "smallSampleWarning": {
+            "type": "boolean"
+          },
+          "totalRecords": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unpublishedDraftCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "zeroScoreCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "FailedItem": {
+        "properties": {
+          "activityId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "type": "string"
+          },
+          "gradeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "index": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GradeHistoryResponse": {
+        "properties": {
+          "activityId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "actorEmail": {
+            "type": "string"
+          },
+          "actorRole": {
+            "type": "string"
+          },
+          "actorUserId": {
+            "type": "string"
+          },
+          "changeReason": {
+            "type": "string"
+          },
+          "changedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "gradeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newScore": {
+            "type": "number"
+          },
+          "newStatus": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          },
+          "previousScore": {
+            "type": "number"
+          },
+          "previousStatus": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GradeResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "activityId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "activityMaxScore": {
+            "type": "number"
+          },
+          "activityTitle": {
+            "type": "string"
+          },
+          "activityType": {
+            "type": "string"
+          },
+          "activityWeight": {
+            "type": "number"
+          },
+          "classroomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "excused": {
+            "type": "boolean"
+          },
+          "feedback": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "recordedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "score": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "GradingPolicyRequest": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "averageStrategy": {
+            "enum": [
+              "WEIGHTED_AVERAGE",
+              "ARITHMETIC_AVERAGE"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "maxLength": 64,
+            "minLength": 0,
+            "type": "string"
+          },
+          "missingGradeAsZero": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string"
+          },
+          "passingScore": {
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "recoveryStrategy": {
+            "enum": [
+              "REPLACE_IF_HIGHER",
+              "AVERAGE_WITH_REGULAR",
+              "HIGHEST_SCORE"
+            ],
+            "type": "string"
+          },
+          "roundingScale": {
+            "format": "int32",
+            "maximum": 4,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "roundingStrategy": {
+            "enum": [
+              "HALF_UP",
+              "HALF_EVEN",
+              "DOWN",
+              "UP"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "averageStrategy",
+          "code",
+          "name",
+          "passingScore",
+          "recoveryStrategy",
+          "roundingScale",
+          "roundingStrategy"
+        ],
+        "type": "object"
+      },
+      "GradingPolicyResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "averageStrategy": {
+            "enum": [
+              "WEIGHTED_AVERAGE",
+              "ARITHMETIC_AVERAGE"
+            ],
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "missingGradeAsZero": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passingScore": {
+            "type": "number"
+          },
+          "policyVersion": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "recoveryStrategy": {
+            "enum": [
+              "REPLACE_IF_HIGHER",
+              "AVERAGE_WITH_REGULAR",
+              "HIGHEST_SCORE"
+            ],
+            "type": "string"
+          },
+          "roundingScale": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roundingStrategy": {
+            "enum": [
+              "HALF_UP",
+              "HALF_EVEN",
+              "DOWN",
+              "UP"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PerformanceBands": {
+        "properties": {
+          "abovePassingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "belowRecoveryCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "passingRatePercent": {
+            "type": "number"
+          },
+          "recoveryRangeCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PeriodTrendMetric": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "deltaFromPreviousPeriod": {
+            "type": "number"
+          },
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "meanScore": {
+            "type": "number"
+          },
+          "missingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "passingRatePercent": {
+            "type": "number"
+          },
+          "trendDirection": {
+            "type": "string"
+          },
+          "zeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PolicyAppliedSummary": {
+        "properties": {
+          "averageStrategy": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "missingGradeAsZero": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "passingScore": {
+            "type": "number"
+          },
+          "policyVersion": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "recoveryStrategy": {
+            "type": "string"
+          },
+          "roundingScale": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "roundingStrategy": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RecordGradeRequest": {
+        "properties": {
+          "activityId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "excused": {
+            "type": "boolean"
+          },
+          "feedback": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string"
+          },
+          "score": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "activityId",
+          "studentId"
+        ],
+        "type": "object"
+      },
+      "ReportCardResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "overallAverage": {
+            "type": "number"
+          },
+          "publishedOnly": {
+            "type": "boolean"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "studentName": {
+            "type": "string"
+          },
+          "studentRegistration": {
+            "type": "string"
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectReportEntry"
+            },
+            "type": "array"
+          },
+          "totalGradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalMissingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "totalZeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "StudentAverageResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "average": {
+            "type": "number"
+          },
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "missingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "publicationStatus": {
+            "type": "string"
+          },
+          "publishedOnly": {
+            "type": "boolean"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "zeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "StudentProgressTrendResponse": {
+        "properties": {
+          "dataQuality": {
+            "$ref": "#/components/schemas/DataQualityReport"
+          },
+          "overallMeanScore": {
+            "type": "number"
+          },
+          "overallMedianScore": {
+            "type": "number"
+          },
+          "overallTrendDirection": {
+            "type": "string"
+          },
+          "passingThreshold": {
+            "type": "number"
+          },
+          "periodTrends": {
+            "items": {
+              "$ref": "#/components/schemas/PeriodTrendMetric"
+            },
+            "type": "array"
+          },
+          "publishedOnly": {
+            "type": "boolean"
+          },
+          "studentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "subjectBreakdown": {
+            "items": {
+              "$ref": "#/components/schemas/SubjectPerformanceMetric"
+            },
+            "type": "array"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SubjectPerformanceMetric": {
+        "properties": {
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxScore": {
+            "type": "number"
+          },
+          "meanScore": {
+            "type": "number"
+          },
+          "medianScore": {
+            "type": "number"
+          },
+          "minScore": {
+            "type": "number"
+          },
+          "missingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "passingRatePercent": {
+            "type": "number"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "zeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "SubjectReportEntry": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "academicResult": {
+            "type": "string"
+          },
+          "classroomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "draftCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "finalAverage": {
+            "type": "number"
+          },
+          "gradedCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/GradeResponse"
+            },
+            "type": "array"
+          },
+          "missingCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "policy": {
+            "$ref": "#/components/schemas/PolicyAppliedSummary"
+          },
+          "publicationStatus": {
+            "type": "string"
+          },
+          "recoveryScore": {
+            "type": "number"
+          },
+          "regularAverage": {
+            "type": "number"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "zeroCount": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateGradeRequest": {
+        "properties": {
+          "excused": {
+            "type": "boolean"
+          },
+          "expectedVersion": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "feedback": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 300,
+            "minLength": 0,
+            "type": "string"
+          },
+          "score": {
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "name": "bearerAuth",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Grades, grading policies, immutable actor-attributed audit logs and report cards",
+    "title": "EduTrack Grade Service API",
+    "version": "1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/analytics/data-quality": {
+      "get": {
+        "description": "Reports completeness, publication rate, missing (null) entries, explicit zeros and small-sample warnings.",
+        "operationId": "getDataQuality",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classroomId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataQualityReport"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Run data quality checks on grade records",
+        "tags": [
+          "Learning Analytics"
+        ]
+      }
+    },
+    "/analytics/overview": {
+      "get": {
+        "description": "Restricted to MANAGER (full scope) and TEACHER (active teaching assignments). Excludes null missing entries from averages.",
+        "operationId": "getOverview",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classroomId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publishedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOverviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get descriptive performance overview and trends",
+        "tags": [
+          "Learning Analytics"
+        ]
+      }
+    },
+    "/analytics/students/{studentId}/trends": {
+      "get": {
+        "description": "Students and active guardians receive published-only trends for their authorized studentId(s); teachers are scoped to assigned classes.",
+        "operationId": "getStudentTrends",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publishedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentProgressTrendResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get student progress trends across academic periods",
+        "tags": [
+          "Learning Analytics"
+        ]
+      }
+    },
+    "/grades": {
+      "get": {
+        "description": "Filter by studentId, activityId, classroomId, subjectId, academicPeriodId and/or status.",
+        "operationId": "findAll_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "studentId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "activityId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "classroomId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GradeResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List grades",
+        "tags": [
+          "Grades"
+        ]
+      },
+      "post": {
+        "description": "Validates studentId in student-service and activityId in activity-service. Supports optional Idempotency-Key header, excused flag, and score null (pending) or >= 0.00 up to activity.maxScore.",
+        "operationId": "record",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Record a grade",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/batch": {
+      "post": {
+        "description": "Saves each valid entry independently and returns 207 Multi-Status when some entries fail, preserving every confirmed grade.",
+        "operationId": "recordBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BatchGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchGradeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Record or update a batch of grades with item-level partial success",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/student/{studentId}": {
+      "get": {
+        "operationId": "findByStudent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GradeResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List grades for a student",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/student/{studentId}/average": {
+      "get": {
+        "description": "Applies the active GradingPolicy while preserving zero distinctly from missing grades.",
+        "operationId": "getStudentAverage",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publishedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StudentAverageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Calculate student average",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/student/{studentId}/history": {
+      "get": {
+        "operationId": "getStudentGradeHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GradeHistoryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get grade audit history for a student",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/{id}": {
+      "get": {
+        "operationId": "findById_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get grade by ID",
+        "tags": [
+          "Grades"
+        ]
+      },
+      "put": {
+        "description": "Records an immutable GradeHistory audit entry and enforces optional expectedVersion optimistic locking.",
+        "operationId": "update_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateGradeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Update a grade",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grades/{id}/history": {
+      "get": {
+        "operationId": "getGradeHistory",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GradeHistoryResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get audit history for a grade",
+        "tags": [
+          "Grades"
+        ]
+      }
+    },
+    "/grading-policies": {
+      "get": {
+        "operationId": "findAll",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "activeOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/GradingPolicyResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List grading policies",
+        "tags": [
+          "Grading Policies"
+        ]
+      },
+      "post": {
+        "description": "Configure passing score, average strategy, recovery rule and rounding mode.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradingPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingPolicyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Create a grading policy",
+        "tags": [
+          "Grading Policies"
+        ]
+      }
+    },
+    "/grading-policies/{id}": {
+      "delete": {
+        "operationId": "deactivate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Deactivate a grading policy",
+        "tags": [
+          "Grading Policies"
+        ]
+      },
+      "get": {
+        "operationId": "findById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingPolicyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get grading policy by ID",
+        "tags": [
+          "Grading Policies"
+        ]
+      },
+      "put": {
+        "description": "Increments policyVersion for transparent recalculation.",
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GradingPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/GradingPolicyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Update a grading policy",
+        "tags": [
+          "Grading Policies"
+        ]
+      }
+    },
+    "/report-cards/student/{studentId}": {
+      "get": {
+        "description": "Groups grades by period and subject, applies active GradingPolicy, separates regular from recovery scores, and distinguishes PROVISIONAL vs FINAL.",
+        "operationId": "getStudentReportCard",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "studentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "publishedOnly",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportCardResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Generate student report card",
+        "tags": [
+          "Report Cards"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "grade-service baseline",
+      "url": "http://localhost:8084"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Consolidated student report cards with transparent grading policy details",
+      "name": "Report Cards"
+    },
+    {
+      "description": "Grade recording, optimistic concurrency updates, audit history and averages",
+      "name": "Grades"
+    },
+    {
+      "description": "Configurable, versioned average, weight, rounding and recovery policies",
+      "name": "Grading Policies"
+    },
+    {
+      "description": "Descriptive performance indicators, progress trends and data quality checks",
+      "name": "Learning Analytics"
+    }
+  ]
+}

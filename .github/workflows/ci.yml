@@ -74,6 +74,13 @@ jobs:
         working-directory: ${{ matrix.service }}
         run: ./mvnw -B -ntp test
 
+      - name: Verify OpenAPI 3.x contract compatibility (domain services)
+        if: matrix.service != 'api-gateway'
+        run: |
+          python3 scripts/check-openapi-contracts.py \
+            --baseline "docs/contracts/openapi/${{ matrix.service }}.json" \
+            --candidate "${{ matrix.service }}/target/openapi/${{ matrix.service }}.json"
+
   testcontainers-integration:
     name: Testcontainers PG16/RabbitMQ (${{ matrix.service }})
     runs-on: ubuntu-latest
@@ -190,6 +197,11 @@ jobs:
 
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh
+
+      - name: Validate OpenAPI contract baselines and negative breaking-change checks
+        run: |
+          python3 scripts/test-openapi-contracts.py
+          python3 scripts/check-openapi-contracts.py --validate-dir docs/contracts/openapi
 
       - name: Validate Docker Compose manifests
         env:
