@@ -1,0 +1,246 @@
+/* EduTrack Orbit School Calendar Month Table Styles (#183) */
+
+.calendar-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.calendar-nav-group,
+.calendar-view-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.calendar-view-toggle .button {
+  min-height: 44px;
+}
+
+.calendar-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 0.84rem;
+}
+
+.calendar-month-wrap {
+  background: var(--orbit-surface, #ffffff);
+  border: 1px solid var(--orbit-line, #e3e8f2);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 20px;
+  overflow-x: auto;
+}
+
+.calendar-month-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+}
+
+.calendar-month-table caption {
+  font-family: var(--orbit-font-display, "Space Grotesk Variable", sans-serif);
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--orbit-ink, #14234a);
+  text-align: left;
+  margin-bottom: 12px;
+}
+
+.calendar-month-table thead th {
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--orbit-muted, #536488);
+  border-bottom: 1px solid var(--orbit-line, #e3e8f2);
+}
+
+.calendar-month-table tbody td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.calendar-day-btn {
+  width: 100%;
+  min-height: 76px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1.5px solid var(--orbit-line, #e3e8f2);
+  background: var(--orbit-surface, #ffffff);
+  color: var(--orbit-ink, #14234a);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.calendar-day-btn:hover {
+  border-color: var(--orbit-cobalt, #214cdb);
+  background: #f8faff;
+}
+
+.calendar-day-btn:focus-visible {
+  outline: 3px solid var(--orbit-focus-ring, #1646ad);
+  outline-offset: 2px;
+}
+
+.calendar-day-outside {
+  background: var(--orbit-canvas, #f6f8fc);
+  color: var(--orbit-muted, #536488);
+  border-style: dotted;
+}
+
+.calendar-day-today {
+  border-color: var(--orbit-cobalt, #214cdb);
+  box-shadow: inset 0 0 0 1px var(--orbit-cobalt, #214cdb);
+}
+
+.calendar-day-selected {
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  border-color: var(--orbit-cobalt-dark, #1536a4);
+  border-width: 2px;
+}
+
+.calendar-day-makeup {
+  background: #eef6ff;
+  border-color: var(--orbit-cobalt, #214cdb);
+}
+
+.calendar-day-holiday {
+  background: var(--orbit-danger-bg, #fff1f2);
+  border-color: #fda4af;
+}
+
+.calendar-day-recess {
+  background: var(--orbit-warning-bg, #fef0c7);
+  border-color: #fcd34d;
+}
+
+.calendar-day-school {
+  background: var(--orbit-success-bg, #dcfce7);
+  border-color: #86efac;
+}
+
+.calendar-day-cancelled {
+  background: var(--orbit-canvas, #f6f8fc);
+  border-style: dashed;
+  border-color: var(--orbit-input-border, #9fb1c2);
+}
+
+.calendar-day-top {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 2px;
+}
+
+.calendar-day-num {
+  font-weight: 700;
+  font-size: 0.95rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar-day-today-pill {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: var(--orbit-cobalt, #214cdb);
+  color: #ffffff;
+}
+
+.calendar-day-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--orbit-ink, #14234a);
+  word-break: break-word;
+}
+
+.calendar-day-count {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  color: var(--orbit-cobalt-dark, #1536a4);
+}
+
+.calendar-detail-panel {
+  background: var(--orbit-surface, #ffffff);
+  border: 2px solid var(--orbit-cobalt, #214cdb);
+  border-radius: 20px;
+  padding: 18px;
+  margin-bottom: 20px;
+}
+
+.calendar-detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.calendar-detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.calendar-detail-item {
+  border: 1px solid var(--orbit-line, #e3e8f2);
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: var(--orbit-canvas, #f6f8fc);
+}
+
+.calendar-detail-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 6px;
+  font-size: 0.88rem;
+  color: var(--orbit-ink, #14234a);
+}
+
+@media (max-width: 700px) {
+  .calendar-month-wrap {
+    padding: 10px 6px;
+  }
+  .calendar-month-table {
+    border-spacing: 2px;
+  }
+  .calendar-day-btn {
+    min-height: 48px;
+    padding: 4px 2px;
+    align-items: center;
+  }
+  .calendar-day-top {
+    justify-content: center;
+  }
+  .calendar-day-today-pill,
+  .calendar-day-tag-text {
+    display: none;
+  }
+  .calendar-day-tag {
+    font-size: 0.82rem;
+  }
+}
