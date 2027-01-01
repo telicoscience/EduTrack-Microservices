@@ -123,3 +123,32 @@ Global vanity thresholds (e.g., forcing 100% on DTOs or `SpringApplication.run`)
 | **Checkstyle** | Deferred | Formatting-focused rules create high churn on a solo-maintained multi-module repo without a shared Maven parent POM; prefer SpotBugs over stylistic checks. |
 | **Cross-service duplication (`JwtTokenVerifier`, `JwtAuthenticationFilter`)** | Documented trade-off | Five domain services share near-identical JWT HMAC verification code to preserve zero shared-library coupling during rapid iteration. Tracked in `docs/technical-debt-register.md` for optional extraction into an internal starter module once a parent POM is introduced. |
 | **High-branch hotspots** | Tracked | `TeachingPlanService` (70.0% line / 37.9% branch, 174 branches), `SchoolCalendarService` (192 branches), `ClassroomAccessPolicy` (58.6% / 40.0%), and `StudentAccessPolicy` (68.1% / 42.9%) are the top candidates for focused branch tests and method decomposition. |
+
+---
+
+## 6. PostgreSQL 16 & RabbitMQ 3 Integration Suite with Testcontainers (#91)
+
+Fast H2 unit/slice suites (`./mvnw test`) remain intact for sub-minute local iteration. Real infrastructure verification runs under the dedicated opt-in Maven profile **`-Pintegration-tc`** (`maven-failsafe-plugin` executing `**/*TCIT.java`) and in the parallel GitHub Actions job `testcontainers-integration`.
+
+### Command to Reproduce Locally (Requires Docker)
+
+```bash
+# Run real PostgreSQL 16 / RabbitMQ 3 Testcontainers suite for any domain service
+(cd notification-service && ./mvnw -B -ntp verify -Pintegration-tc -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false)
+
+# Or run full H2 + Testcontainers verification together
+(cd grade-service && ./mvnw -B -ntp verify -Pintegration-tc)
+```
+
+### Real-Container Verification Scope
+
+| Service | Suite (`*TCIT.java`) | Containers | Verified Real-Infrastructure Behavior |
+| --- | --- | --- | --- |
+| `identity-service` | `IdentityPostgresTCIT` | `postgres:16` | PostgreSQL DDL schema, case-insensitive login, rotating `RefreshSession` persistence, reuse-detection token family revocation (`401`), and unique email constraint (`409`). |
+| `student-service` | `StudentPostgresTCIT` | `postgres:16` | PostgreSQL DDL schema, normalized unique guardian email (`409`), unique `active_relationship_key` enforcement (`409`), PostgreSQL FK constraint blocking hard delete of linked student (`409`), and revocation history + re-creation. |
+| `classroom-service` | `ClassroomPostgresTCIT` | `postgres:16` | PostgreSQL DDL schema, 4-thread concurrent enrollment enforcing `enrollments_active_student_period_key_key` (1 created `201`, 3 conflicts `409`), and zero-row rollback when `student-service` returns `503 Service Unavailable`. |
+| `activity-service` | `ActivityPostgresTCIT` | `postgres:16` | PostgreSQL DDL schema, activity persistence, and zero-row rollback on downstream `classroom-service` `503 Service Unavailable`. |
+| `grade-service` | `GradePostgresTCIT` | `postgres:16` | PostgreSQL DDL schema (including `excused boolean default false`), unique `(student_id, activity_id)` constraint (`409`), `@Version` optimistic locking (`409` on stale version preserving latest score), audit history persistence, and zero-row rollback on `student-service` `503`. |
+| `notification-service` | `NotificationPostgresAndRabbitMqTCIT` | `postgres:16` + `rabbitmq:3-management` | Real RabbitMQ `edutrack.events` → `grade.published` delivery → `NotificationEventConsumer` persistence in PostgreSQL (`STUDENT_AND_GUARDIAN`), authorized student read via REST API, duplicate `eventId` idempotency, and poison-message retry exhaustion routing via `edutrack.dlx` into `edutrack.notifications.dlq`. |
+
+> **Flyway note (`#85`):** Services currently initialize PostgreSQL schemas via Hibernate DDL until Sprint 28 (`#85`) introduces versioned Flyway migrations. Once Flyway migrations are added, the exact same `-Pintegration-tc` profile will validate every migration script against real PostgreSQL 16 automatically.
