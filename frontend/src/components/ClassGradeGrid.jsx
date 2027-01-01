@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { getGradeById, recordGrade, recordGradesBatch, updateGrade } from "../api/GradesApi.js";
+import { getGradeById, getGradesFiltered, recordGrade, recordGradesBatch, updateGrade } from "../api/GradesApi.js";
 import { isSharedDeviceMode } from "../api/client.js";
 import {
   clearScopedDrafts,
@@ -9,6 +9,12 @@ import {
   parseGridScore,
   saveScopedDrafts,
 } from "../domain/gradeDraftStore.js";
+import {
+  buildAnnualSpreadsheetRows,
+  mapAuthorizedTermAssignments,
+  resolveYearPeriods,
+} from "../domain/gradeSpreadsheet.js";
+import "./ClassGradeGrid.css";
 
 function formatScore(value) {
   return value === null || value === undefined ? "—" : Number(value).toFixed(2).replace(".", ",");
@@ -48,6 +54,7 @@ function SyncBadge({ state, serverStatus, excused }) {
 function ClassGradeGridBody({
   userId,
   assignmentId,
+  activePeriodClosed,
   activeContext,
   activeActivities,
   effectiveActivityId,
@@ -60,6 +67,8 @@ function ClassGradeGridBody({
   sharedDevice,
   onDirtyChange,
   onGradeSynced,
+  externalFocusStudentId,
+  onExternalFocusConsumed,
 }) {
   const initialDrafts = useMemo(
     () => loadScopedDrafts(getLocalStorageSafe(sharedDevice), userId, assignmentId, effectiveActivityId),
@@ -90,8 +99,22 @@ function ClassGradeGridBody({
   const [pastePreview, setPastePreview] = useState(null);
 
   const inputRefs = useRef({});
+  const excusedRefs = useRef({});
   const errorSummaryRef = useRef(null);
   const confirmPublishRef = useRef(null);
+  const [focusedRowSid, setFocusedRowSid] = useState(null);
+  const [focusedColKey, setFocusedColKey] = useState(null);
+
+  useEffect(() => {
+    if (!externalFocusStudentId) return;
+    const el = inputRefs.current[String(externalFocusStudentId)];
+    if (el) {
+      el.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      el.focus();
+      el.select?.();
+    }
+    onExternalFocusConsumed?.();
+  }, [externalFocusStudentId, onExternalFocusConsumed]);
 
   const serverGradeByStudent = useMemo(() => {
     const map = {};
@@ -510,7 +533,22 @@ function ClassGradeGridBody({
     setPasteText("");
   }
 
-  function handleCellKeyDown(event, index) {
+  function cancelSingleDraft(sid) {
+    removeDraft(sid);
+    setRowStates((prev) => ({
+      ...prev,
+      [sid]: { syncState: "SYNCED", error: "", conflictServerGrade: null },
+    }));
+    setErrorSummary((prev) => prev.filter((item) => item.sid !== sid));
+    setBatchMessage("Edição cancelada (Esc). Valor confirmado restaurado.");
+  }
+
+  function handleCellKeyDown(event, index, row) {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelSingleDraft(row.sid);
+      return;
+    }
     if (event.key === "ArrowDown" || event.key === "Enter") {
       event.preventDefault();
       const nextRow = rows[index + 1];
@@ -524,6 +562,13 @@ function ClassGradeGridBody({
       if (prevRow) {
         inputRefs.current[prevRow.sid]?.focus();
         inputRefs.current[prevRow.sid]?.select?.();
+      }
+    } else if (event.key === "ArrowRight") {
+      const target = event.currentTarget;
+      const atEnd = target.selectionStart == null || target.selectionStart === target.value.length;
+      if (atEnd) {
+        event.preventDefault();
+        excusedRefs.current[row.sid]?.focus();
       }
     }
   }
@@ -553,7 +598,7 @@ function ClassGradeGridBody({
             <button
               type="button"
               className="button"
-              disabled={savingBatch || (summary.pendingSyncCount === 0 && summary.failedCount === 0)}
+              disabled={activePeriodClosed || savingBatch || (summary.pendingSyncCount === 0 && summary.failedCount === 0)}
               onClick={handleSaveAllPending}
             >
               {savingBatch
@@ -563,7 +608,7 @@ function ClassGradeGridBody({
             <button
               type="button"
               className="button secondary"
-              disabled={publishing || publishableDraftRows.length === 0 || hasUnsavedWork}
+              disabled={activePeriodClosed || publishing || publishableDraftRows.length === 0 || hasUnsavedWork}
               onClick={() => setPublishDialogOpen(true)}
             >
               Publicar notas ({publishableDraftRows.length})
@@ -583,10 +628,16 @@ function ClassGradeGridBody({
         </div>
 
         <p className="hint" style={{ margin: 0 }}>
-          Teclado: pressione <strong>Enter</strong> ou <strong>↑</strong> / <strong>↓</strong> para avançar entre estudantes.
+          Teclado: <strong>Enter</strong> / <strong>↑</strong> / <strong>↓</strong> navegam entre estudantes; <strong>→</strong> / <strong>←</strong> alternam para <strong>Disp.</strong>; <strong>Esc</strong> cancela a edição da célula.
           Em branco = pendente (—); <code>0</code> = nota zero; <strong>Disp.</strong> = ausência justificada (não entra na média). Média provisória:{" "}
           <strong>{formatScore(summary.provisionalMean)}</strong> (Lançadas: {summary.gradedCount}, Pendentes: {summary.missingCount}, Zeros: {summary.zeroCount}).
         </p>
+
+        {activePeriodClosed && (
+          <p className="orbit-alert orbit-alert-warning" role="status" style={{ marginTop: 10, marginBottom: 0 }}>
+            <strong>Período encerrado (somente leitura):</strong> este bimestre está fechado ({activeContext.periodLabel}). Novas notas ou edições não são permitidas.
+          </p>
+        )}
 
         {isShared && (
           <p className="workspace-dirty-banner" role="status" style={{ marginTop: 10, marginBottom: 0 }}>
@@ -724,22 +775,27 @@ function ClassGradeGridBody({
       {rows.length === 0 ? (
         <p>Nenhum estudante ativo matriculado nesta turma e período.</p>
       ) : (
-        <div className="table-container">
+        <div className="table-container" tabIndex={0} role="region" aria-label="Grade de notas da avaliação ativa">
           <table className="students-table grade-grid-table">
             <thead>
               <tr>
-                <th>Estudante</th>
+                <th className="grade-sticky-col">Estudante</th>
                 <th>Matrícula</th>
-                <th>Nota (0 a {formatScore(activeActivity?.maxScore)})</th>
-                <th>Disp.</th>
+                <th className={focusedColKey === "score" ? "sheet-col-focused" : undefined}>
+                  Nota (0 a {formatScore(activeActivity?.maxScore)})
+                </th>
+                <th className={focusedColKey === "excused" ? "sheet-col-focused" : undefined}>Disp.</th>
                 <th>Persistência e Publicação</th>
                 <th className="actions-column">Ação</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row, index) => (
-                <tr key={row.sid}>
-                  <td><strong>{row.studentName}</strong></td>
+                <tr key={row.sid} className={focusedRowSid === row.sid ? "sheet-row-focused" : undefined}>
+                  <td className="grade-sticky-col">
+                    <strong className="sheet-student-name">{row.studentName}</strong>
+                    <span className="sheet-student-reg">{row.registration}</span>
+                  </td>
                   <td>{row.registration}</td>
                   <td>
                     <input
@@ -748,13 +804,14 @@ function ClassGradeGridBody({
                       type="text"
                       inputMode="decimal"
                       className="grade-grid-input"
-                      aria-label={`Nota de ${row.studentName} em ${activeActivity?.title || "avaliação"} (0 a ${formatScore(activeActivity?.maxScore)})`}
+                      aria-label={`Nota de ${row.studentName} (${row.registration}) em ${activeActivity?.title || "avaliação"} (0 a ${formatScore(activeActivity?.maxScore)})`}
                       aria-invalid={row.syncState === "FAILED" || row.syncState === "CONFLICT"}
-                      placeholder={row.excused ? "Dispensado" : "—"}
-                      disabled={row.excused}
+                      placeholder={activePeriodClosed ? "Fechado" : row.excused ? "Dispensado" : "—"}
+                      disabled={activePeriodClosed || row.excused}
                       value={row.excused ? "" : row.inputValue}
+                      onFocus={() => { setFocusedRowSid(row.sid); setFocusedColKey("score"); }}
                       onChange={(e) => updateDraft(row.sid, e.target.value)}
-                      onKeyDown={(e) => handleCellKeyDown(e, index)}
+                      onKeyDown={(e) => handleCellKeyDown(e, index, row)}
                     />
                     {row.error && (
                       <p className="field-error" role="alert" style={{ margin: "6px 0 0" }}>
@@ -783,9 +840,18 @@ function ClassGradeGridBody({
                   </td>
                   <td>
                     <input
+                      ref={(el) => { excusedRefs.current[row.sid] = el; }}
                       type="checkbox"
-                      aria-label={`Marcar ausência justificada para ${row.studentName}`}
+                      aria-label={`Marcar ausência justificada para ${row.studentName} (${row.registration})`}
+                      disabled={activePeriodClosed}
                       checked={row.excused}
+                      onFocus={() => { setFocusedRowSid(row.sid); setFocusedColKey("excused"); }}
+                      onKeyDown={(e) => {
+                        if (e.key === "ArrowLeft") {
+                          e.preventDefault();
+                          inputRefs.current[row.sid]?.focus();
+                        }
+                      }}
                       onChange={(e) => toggleExcused(row.sid, e.target.checked)}
                       style={{ width: "auto" }}
                     />
@@ -797,7 +863,7 @@ function ClassGradeGridBody({
                     <button
                       type="button"
                       className="button secondary"
-                      disabled={row.syncState === "SAVING" || row.syncState === "CONFLICT" || (row.syncState === "SYNCED" && !row.hasDraft)}
+                      disabled={activePeriodClosed || row.syncState === "SAVING" || row.syncState === "CONFLICT" || (row.syncState === "SYNCED" && !row.hasDraft)}
                       onClick={async () => {
                         const ok = await saveSingleRow(row);
                         if (ok) {
@@ -818,9 +884,200 @@ function ClassGradeGridBody({
   );
 }
 
+function AnnualSpreadsheetOverview({
+  activeAssignment,
+  activeContext,
+  yearPeriods,
+  authorizedByPeriodId,
+  annualRows,
+  onSelectTermCell,
+}) {
+  const [focusedRowSid, setFocusedRowSid] = useState(null);
+  const [focusedCol, setFocusedCol] = useState(null);
+  const cellRefs = useRef({});
+
+  if (!yearPeriods.length || !annualRows.length) return null;
+
+  const hasAuthoritativeAnnual = annualRows.some((r) => r.annualCell.kind !== "PENDING_CONTRACT");
+
+  function focusGridCell(rowIndex, colIndex) {
+    const row = annualRows[rowIndex];
+    const term = yearPeriods[colIndex];
+    if (!row || !term) return;
+    const key = `${row.sid}:${term.periodId}`;
+    cellRefs.current[key]?.focus();
+  }
+
+  function handleSpreadsheetKeyDown(event, rowIndex, colIndex) {
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      focusGridCell(rowIndex + 1, colIndex);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      focusGridCell(rowIndex - 1, colIndex);
+    } else if (event.key === "ArrowRight") {
+      event.preventDefault();
+      focusGridCell(rowIndex, colIndex + 1);
+    } else if (event.key === "ArrowLeft") {
+      event.preventDefault();
+      focusGridCell(rowIndex, colIndex - 1);
+    }
+  }
+
+  return (
+    <section className="card grade-sheet-section" aria-label="Planilha anual de notas por período">
+      <div className="grade-sheet-header">
+        <div>
+          <h3>Planilha anual — {activeContext.classLabel} · {activeContext.subjectLabel}</h3>
+          <p className="hint" style={{ margin: 0 }}>
+            Ano letivo <strong>{activeContext.yearLabel}</strong> · Período ativo:{" "}
+            <strong>{activeContext.periodLabel}</strong>. Clique em uma célula com borda azul (✎) para lançar ou editar avaliações naquele período.
+          </p>
+        </div>
+      </div>
+
+      <div className="grade-sheet-legend" role="note" aria-label="Legenda da planilha anual">
+        <span className="badge">✎ Editável (abre avaliações do período)</span>
+        <span className="badge badge-muted">Fechado / Calculado (somente leitura)</span>
+        <span className="badge">0,0 = nota zero</span>
+        <span className="badge"> — = pendente</span>
+        <span className="badge">Disp. = dispensado</span>
+        <span className="badge badge-warn">Rec. pendente = recuperação</span>
+        <span className="badge badge-muted">N/A = não aplicável</span>
+      </div>
+
+      <div className="grade-sheet-wrap" tabIndex={0} aria-label="Tabela rolável da planilha anual de notas">
+        <table className="grade-sheet-table">
+          <thead>
+            <tr>
+              <th scope="col" className="sheet-sticky-student">Estudante</th>
+              {yearPeriods.map((term) => {
+                const isActive = Number(term.periodId) === Number(activeAssignment?.academicPeriodId);
+                return (
+                  <th
+                    key={term.periodId}
+                    scope="col"
+                    className={focusedCol === `term-${term.periodId}` ? "sheet-col-focused" : undefined}
+                  >
+                    {term.shortLabel}
+                    {isActive ? " (ativo)" : term.closed ? " (fechado)" : ""}
+                  </th>
+                );
+              })}
+              <th scope="col" className={focusedCol === "annual" ? "sheet-col-focused" : undefined}>Média anual</th>
+              <th scope="col" className={focusedCol === "recovery" ? "sheet-col-focused" : undefined}>Recuperação</th>
+              <th scope="col" className={focusedCol === "final" ? "sheet-col-focused" : undefined}>Média final</th>
+            </tr>
+          </thead>
+          <tbody>
+            {annualRows.map((row, rowIndex) => (
+              <tr
+                key={row.sid}
+                className={focusedRowSid === row.sid ? "sheet-row-focused" : undefined}
+              >
+                <td className="sheet-sticky-student">
+                  <span className="sheet-student-name">{row.studentName}</span>
+                  <span className="sheet-student-reg">
+                    Matr. {row.registration}{row.isDuplicateName ? " · homônimo" : ""}
+                  </span>
+                </td>
+                {row.termCells.map((cell, colIndex) => {
+                  const isActiveTerm = Number(cell.periodId) === Number(activeAssignment?.academicPeriodId);
+                  const refKey = `${row.sid}:${cell.periodId}`;
+                  if (cell.editable && authorizedByPeriodId.has(Number(cell.periodId))) {
+                    return (
+                      <td key={cell.periodId}>
+                        <button
+                          ref={(el) => { cellRefs.current[refKey] = el; }}
+                          type="button"
+                          className={`sheet-cell-editable${isActiveTerm ? " sheet-cell-active-term" : ""}${cell.kind === "ZERO" ? " sheet-cell-zero" : ""}${cell.kind === "EXCUSED" ? " sheet-cell-excused" : ""}`}
+                          title={cell.explanation}
+                          aria-label={`Abrir avaliações de ${row.studentName} (${row.registration}) em ${cell.shortLabel}: ${cell.display}`}
+                          onFocus={() => {
+                            setFocusedRowSid(row.sid);
+                            setFocusedCol(`term-${cell.periodId}`);
+                          }}
+                          onKeyDown={(e) => handleSpreadsheetKeyDown(e, rowIndex, colIndex)}
+                          onClick={() => onSelectTermCell(row.studentId, cell)}
+                        >
+                          <span>{cell.display}</span>
+                          <span aria-hidden="true" className="sheet-edit-glyph">✎</span>
+                        </button>
+                      </td>
+                    );
+                  }
+                  return (
+                    <td key={cell.periodId}>
+                      <span
+                        ref={(el) => { cellRefs.current[refKey] = el; }}
+                        tabIndex={0}
+                        className={`sheet-cell-readonly${cell.kind === "ZERO" ? " sheet-cell-zero" : ""}${cell.kind === "EXCUSED" ? " sheet-cell-excused" : ""}`}
+                        title={cell.explanation}
+                        aria-label={`${row.studentName} (${row.registration}) em ${cell.shortLabel}: ${cell.display} — ${cell.explanation}`}
+                        onFocus={() => {
+                          setFocusedRowSid(row.sid);
+                          setFocusedCol(`term-${cell.periodId}`);
+                        }}
+                        onKeyDown={(e) => handleSpreadsheetKeyDown(e, rowIndex, colIndex)}
+                      >
+                        <span>{cell.display}</span>
+                        <small>{cell.closed ? "Fechado" : "Bloqueado"}</small>
+                      </span>
+                    </td>
+                  );
+                })}
+                <td>
+                  <span
+                    className="sheet-cell-readonly"
+                    title={row.annualCell.explanation}
+                    aria-label={`Média anual de ${row.studentName} (${row.registration}): ${row.annualCell.display} — ${row.annualCell.explanation}`}
+                  >
+                    <span>{row.annualCell.display}</span>
+                    <small>Calculado</small>
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`sheet-cell-readonly${row.recoveryCell.kind === "PENDING_RECOVERY" ? " sheet-cell-recovery-pending" : ""}`}
+                    title={row.recoveryCell.explanation}
+                    aria-label={`Recuperação de ${row.studentName} (${row.registration}): ${row.recoveryCell.display} — ${row.recoveryCell.explanation}`}
+                  >
+                    <span>{row.recoveryCell.display}</span>
+                    <small>{row.recoveryCell.kind === "NOT_APPLICABLE" ? "Isento" : "Anual"}</small>
+                  </span>
+                </td>
+                <td>
+                  <span
+                    className={`sheet-cell-readonly${row.finalCell.kind === "ZERO" ? " sheet-cell-zero" : ""}`}
+                    title={row.finalCell.explanation}
+                    aria-label={`Média final de ${row.studentName} (${row.registration}): ${row.finalCell.display} — ${row.finalCell.explanation}`}
+                  >
+                    <span>{row.finalCell.display}</span>
+                    <small>Final</small>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {!hasAuthoritativeAnnual && (
+        <p className="orbit-alert orbit-alert-info sheet-contract-note" role="status">
+          <strong>Consolidação anual pendente:</strong> o EduTrack nunca calcula média anual parcial silenciosamente. As colunas{" "}
+          <em>Média anual</em> e <em>Média final</em> exibem <strong>Pendente</strong> até o fechamento de todos os períodos e a consolidação anual oficial no servidor (contrato previsto em <code>#115</code> / <code>#107</code>).
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function ClassGradeGrid({
   userId,
   assignmentId,
+  activeAssignment = null,
+  assignments = [],
+  periodsLookup = {},
   activeContext,
   roster,
   activities,
@@ -828,8 +1085,10 @@ export default function ClassGradeGrid({
   studentsLookup,
   passingScore = 6,
   sharedDevice = false,
+  annualResultsByStudent = {},
   onDirtyChange,
   onGradeSynced,
+  onSelectAssignment,
 }) {
   const activeActivities = useMemo(
     () => (activities || []).filter((a) => a.status !== "CANCELLED"),
@@ -837,6 +1096,9 @@ export default function ClassGradeGrid({
   );
 
   const [selectedActivityId, setSelectedActivityId] = useState("");
+  const [siblingTermGrades, setSiblingTermGrades] = useState({});
+  const [pendingFocusStudentId, setPendingFocusStudentId] = useState(null);
+
   const effectiveActivityId =
     selectedActivityId && activeActivities.some((a) => String(a.id) === String(selectedActivityId))
       ? String(selectedActivityId)
@@ -849,36 +1111,141 @@ export default function ClassGradeGrid({
     [activeActivities, effectiveActivityId]
   );
 
+  const yearPeriods = useMemo(
+    () => resolveYearPeriods(activeAssignment, periodsLookup),
+    [activeAssignment, periodsLookup]
+  );
+
+  const authorizedByPeriodId = useMemo(
+    () => mapAuthorizedTermAssignments(activeAssignment, assignments, yearPeriods),
+    [activeAssignment, assignments, yearPeriods]
+  );
+
+  const activePeriodClosed = useMemo(() => {
+    const activePeriod = activeAssignment ? periodsLookup?.[activeAssignment.academicPeriodId] : null;
+    return activePeriod?.status === "CLOSED";
+  }, [activeAssignment, periodsLookup]);
+
+  // Fetch grades ONLY for other authorized term assignments of the same classroom + subject
+  useEffect(() => {
+    if (!activeAssignment) return;
+    const siblingPeriods = yearPeriods.filter(
+      (p) =>
+        Number(p.periodId) !== Number(activeAssignment.academicPeriodId) &&
+        authorizedByPeriodId.has(Number(p.periodId))
+    );
+    if (siblingPeriods.length === 0) return;
+
+    const controller = new AbortController();
+    Promise.allSettled(
+      siblingPeriods.map((term) =>
+        getGradesFiltered(
+          {
+            classroomId: activeAssignment.classroomId,
+            subjectId: activeAssignment.subjectId,
+            academicPeriodId: term.periodId,
+          },
+          controller.signal
+        ).then((list) => [term.periodId, list || []])
+      )
+    ).then((results) => {
+      if (controller.signal.aborted) return;
+      const nextMap = {};
+      results.forEach((res) => {
+        if (res.status === "fulfilled") {
+          const [pid, list] = res.value;
+          nextMap[pid] = list;
+        }
+      });
+      setSiblingTermGrades(nextMap);
+    });
+
+    return () => controller.abort();
+  }, [activeAssignment, yearPeriods, authorizedByPeriodId]);
+
+  const gradesByPeriodId = useMemo(() => {
+    const merged = { ...siblingTermGrades };
+    if (activeAssignment?.academicPeriodId != null) {
+      merged[activeAssignment.academicPeriodId] = grades || [];
+    }
+    return merged;
+  }, [siblingTermGrades, activeAssignment, grades]);
+
+  const annualRows = useMemo(
+    () =>
+      buildAnnualSpreadsheetRows({
+        roster: roster || [],
+        studentsLookup: studentsLookup || {},
+        yearPeriods,
+        authorizedByPeriodId,
+        gradesByPeriodId,
+        annualResultsByStudent,
+        passingScore,
+      }),
+    [roster, studentsLookup, yearPeriods, authorizedByPeriodId, gradesByPeriodId, annualResultsByStudent, passingScore]
+  );
+
   const handleSelectActivity = useCallback((nextId) => {
     setSelectedActivityId(nextId);
   }, []);
 
-  if (activeActivities.length === 0) {
-    return (
-      <section className="card">
-        <h3>Nenhuma avaliação cadastrada ainda</h3>
-        <p>Abra a aba <strong>Avaliações</strong> para criar um instrumento avaliativo antes de lançar notas.</p>
-      </section>
-    );
-  }
+  const handleSelectTermCell = useCallback(
+    (studentId, cell) => {
+      if (!cell.editable) return;
+      if (Number(cell.periodId) === Number(activeAssignment?.academicPeriodId)) {
+        setPendingFocusStudentId(studentId);
+        return;
+      }
+      if (cell.assignmentId && onSelectAssignment) {
+        setPendingFocusStudentId(studentId);
+        onSelectAssignment(cell.assignmentId);
+      }
+    },
+    [activeAssignment, onSelectAssignment]
+  );
+
+  const handleExternalFocusConsumed = useCallback(() => {
+    setPendingFocusStudentId(null);
+  }, []);
 
   return (
-    <ClassGradeGridBody
-      key={`${userId}:${assignmentId}:${effectiveActivityId}`}
-      userId={userId}
-      assignmentId={assignmentId}
-      activeContext={activeContext}
-      activeActivities={activeActivities}
-      effectiveActivityId={effectiveActivityId}
-      activeActivity={activeActivity}
-      onSelectActivity={handleSelectActivity}
-      roster={roster}
-      grades={grades}
-      studentsLookup={studentsLookup}
-      passingScore={passingScore}
-      sharedDevice={sharedDevice}
-      onDirtyChange={onDirtyChange}
-      onGradeSynced={onGradeSynced}
-    />
+    <>
+      <AnnualSpreadsheetOverview
+        activeAssignment={activeAssignment}
+        activeContext={activeContext}
+        yearPeriods={yearPeriods}
+        authorizedByPeriodId={authorizedByPeriodId}
+        annualRows={annualRows}
+        onSelectTermCell={handleSelectTermCell}
+      />
+
+      {activeActivities.length === 0 ? (
+        <section className="card">
+          <h3>Nenhuma avaliação cadastrada neste período</h3>
+          <p>Abra a aba <strong>Avaliações</strong> para criar um instrumento avaliativo antes de lançar notas.</p>
+        </section>
+      ) : (
+        <ClassGradeGridBody
+          key={`${userId}:${assignmentId}:${effectiveActivityId}`}
+          userId={userId}
+          assignmentId={assignmentId}
+          activePeriodClosed={activePeriodClosed}
+          activeContext={activeContext}
+          activeActivities={activeActivities}
+          effectiveActivityId={effectiveActivityId}
+          activeActivity={activeActivity}
+          onSelectActivity={handleSelectActivity}
+          roster={roster}
+          grades={grades}
+          studentsLookup={studentsLookup}
+          passingScore={passingScore}
+          sharedDevice={sharedDevice}
+          onDirtyChange={onDirtyChange}
+          onGradeSynced={onGradeSynced}
+          externalFocusStudentId={pendingFocusStudentId}
+          onExternalFocusConsumed={handleExternalFocusConsumed}
+        />
+      )}
+    </>
   );
 }

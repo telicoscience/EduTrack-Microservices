@@ -85,3 +85,32 @@ test("text-input screens use KeyboardAvoidingView and App protects all four Safe
     );
   }
 });
+
+test("Web Orbit.css custom properties stay synchronized with Mobile tokens.js (#101)", () => {
+  const orbitCssPath = path.resolve(import.meta.dirname, "../../frontend/src/Orbit.css");
+  const orbitCss = fs.readFileSync(orbitCssPath, "utf8").toLowerCase();
+  const tokenPairs = [
+    ["--orbit-cobalt", COLORS.primary],
+    ["--orbit-cobalt-dark", COLORS.primaryDark],
+    ["--orbit-cobalt-soft", COLORS.primarySoftBg],
+    ["--orbit-mint", COLORS.mint],
+    ["--orbit-amber", COLORS.amber],
+    ["--orbit-canvas", COLORS.canvasBg],
+    ["--orbit-surface", COLORS.cardBg],
+    ["--orbit-line", COLORS.cardBorder],
+    ["--orbit-ink", COLORS.textPrimary],
+    ["--orbit-muted", COLORS.textMuted],
+    ["--orbit-success-bg", COLORS.successBg],
+    ["--orbit-success-text", COLORS.successText],
+    ["--orbit-warning-bg", COLORS.warningBg],
+    ["--orbit-warning-text", COLORS.warningText],
+    ["--orbit-danger-bg", COLORS.dangerBg],
+    ["--orbit-danger-text", COLORS.dangerText],
+  ];
+  for (const [cssVar, hex] of tokenPairs) {
+    assert.ok(
+      orbitCss.includes(`${cssVar}: ${hex.toLowerCase()}`),
+      `Expected ${cssVar}: ${hex.toLowerCase()} in frontend/src/Orbit.css`
+    );
+  }
+});

@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 30 Human-Computer Interaction, Web UX & Orbit Design System (`#51`, `#98`, `#101`, `#102`, `#182`, `#183`, `#184`)**:
+  - Consolidated EduTrack Orbit tokens 1-to-1 across Web (`frontend/src/Orbit.css`) and Mobile (`mobile/src/theme/tokens.js` + `EmptyState`), documenting all 15 component/state categories & WCAG 2.2 AA contrast in `docs/orbit.md` with cross-platform token sync checks (`#101`).
+  - Replaced teacher grade entry with a 4-term annual spreadsheet gradebook (`Estudante | 1º bim. | 2º bim. | 3º bim. | 4º bim. | Média anual | Recuperação | Média final`) with visible pre-hover editable affordances, sticky student + registration, keyboard navigation (`Enter`/`Arrow*`/`Escape`), and honest `Pendente` annual state (`#182`).
+  - Upgraded `/calendar` to a semantic month `<table>` with `<caption>`, 7 weekday `<th scope="col">` headers, words+symbols legend, make-up Saturday weekday timetable summaries, accessible detail panel with `Escape` focus return, `Mês / Lista` filter parity, and manager scheduling forms behind an explicit action (`#183`).
+  - Unified Student/Guardian (`Portal.jsx`) and Manager/Teacher (`GradebookPage.jsx`) report cards via shared `SchoolReportCard` + `reportCardDocument.js` with A4 print preview, `@media print` header repetition, grayscale-safe symbols, secondary *"Como minha média foi calculada?"* drilldown, and non-official printout disclaimer (`#184`).
+  - Audited Figma-to-implementation parity (`docs/orbit.md`), wired all three Sprint 30 Playwright + `axe-core` suites into CI `web-journeys`, and captured reproducible synthetic PNGs in `screenshot/orbit/sprint30-*.png` (`#102`).
+  - Published complete ethical usability research plan, LGPD Art. 14 consent/minor-assent templates, zero-hint moderation scripts (`docs/usability-research-plan.md`), and Brooke (1996) SUS aggregator (`scripts/sus_report.py`), keeping human usability issues (`#99`, `#100`, `#103`) honestly open at `N = 0` (`#98`).
 - **Sprint 29 Quality Engineering & Performance (`#50`, `#91`–`#97`)**:
   - Configured `jacoco-maven-plugin` across all 7 Java services with recorded line/branch baselines and critical-module targets (`#93`).
   - Added opt-in `-Pintegration-tc` Maven profile and parallel CI job verifying real PostgreSQL 16 schemas/constraints/optimistic locks/rollbacks and real RabbitMQ 3 `grade.published` delivery + `edutrack.notifications.dlq` routing (`#91`).

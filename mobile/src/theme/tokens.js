@@ -51,5 +51,28 @@ export const TOUCH_TARGET = {
 export const RADII = {
   sm: 12,
   md: 20,
+  lg: 24,
   pill: 999,
+};
+
+export const TYPOGRAPHY = {
+  displayFamily: "SpaceGrotesk_700Bold",
+  bodyRegular: "DMSans_400Regular",
+  bodyBold: "DMSans_700Bold",
+  sizes: {
+    xs: 12,
+    sm: 13,
+    base: 15,
+    lg: 19,
+    xl: 25,
+    hero: 26,
+  },
+};
+
+export const BREAKPOINTS = {
+  phoneNarrow: 320,
+  phone: 360,
+  tablet: 700,
+  desktopCompact: 1100,
+  desktopWide: 1440,
 };

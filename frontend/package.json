@@ -8,7 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node --test tests/api.test.js tests/navigation.test.js tests/workspace.test.js tests/gradeDraft.test.js",
+    "test": "node --test tests/api.test.js tests/navigation.test.js tests/workspace.test.js tests/gradeDraft.test.js tests/gradeSpreadsheet.test.js tests/calendarMonth.test.js tests/reportCardDocument.test.js",
     "test:e2e": "node --test tests/crud.e2e.js"
   },
   "dependencies": {

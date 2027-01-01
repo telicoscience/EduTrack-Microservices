@@ -1,0 +1,252 @@
+/* EduTrack Orbit Spreadsheet Gradebook Styles (#182) */
+
+.grade-sheet-section {
+  margin-bottom: 22px;
+}
+
+.grade-sheet-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.grade-sheet-header h3 {
+  margin: 0 0 4px;
+  font-family: var(--orbit-font-display, "Space Grotesk Variable", sans-serif);
+  color: var(--orbit-ink, #14234a);
+}
+
+.grade-sheet-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 0.84rem;
+}
+
+.grade-sheet-wrap {
+  width: 100%;
+  max-height: 460px;
+  overflow: auto;
+  border: 1px solid var(--orbit-line, #e3e8f2);
+  border-radius: 16px;
+  background: var(--orbit-surface, #ffffff);
+}
+
+.grade-sheet-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  min-width: 720px;
+}
+
+.grade-sheet-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  color: var(--orbit-ink, #14234a);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 12px 10px;
+  border-bottom: 2px solid var(--orbit-line, #e3e8f2);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.grade-sheet-table thead th.sheet-col-focused {
+  background: var(--orbit-cobalt, #214cdb);
+  color: #ffffff;
+}
+
+.grade-sheet-table thead th.sheet-sticky-student {
+  left: 0;
+  z-index: 5;
+  text-align: left;
+  min-width: 170px;
+  max-width: 220px;
+  border-right: 2px solid var(--orbit-line, #e3e8f2);
+}
+
+.grade-sheet-table tbody td {
+  padding: 8px 8px;
+  border-bottom: 1px solid var(--orbit-line, #e3e8f2);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.grade-sheet-table tbody td.sheet-sticky-student {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--orbit-surface, #ffffff);
+  text-align: left;
+  min-width: 170px;
+  max-width: 220px;
+  border-right: 2px solid var(--orbit-line, #e3e8f2);
+}
+
+.grade-sheet-table tbody tr.sheet-row-focused td {
+  background: #f4f7ff;
+}
+
+.grade-sheet-table tbody tr.sheet-row-focused td.sheet-sticky-student {
+  background: #e9f0ff;
+}
+
+.sheet-student-name {
+  display: block;
+  font-weight: 700;
+  color: var(--orbit-ink, #14234a);
+  line-height: 1.25;
+}
+
+.sheet-student-reg {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--orbit-muted, #536488);
+}
+
+/* Editable cell looks clearly editable BEFORE hover (#182) */
+.sheet-cell-editable {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 78px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1.5px solid var(--orbit-cobalt, #214cdb);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--orbit-ink, #14234a);
+  font-weight: 700;
+  font-size: 0.94rem;
+  cursor: pointer;
+  box-shadow: inset 0 -2px 0 rgba(33, 76, 219, 0.14);
+}
+
+.sheet-cell-editable.sheet-cell-active-term {
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  color: var(--orbit-cobalt-dark, #1536a4);
+  border-width: 2px;
+}
+
+.sheet-cell-editable:hover {
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  border-color: var(--orbit-cobalt-dark, #1536a4);
+}
+
+.sheet-cell-editable:focus-visible {
+  outline: 3px solid var(--orbit-focus-ring, #1646ad);
+  outline-offset: 2px;
+}
+
+.sheet-edit-glyph {
+  font-size: 0.78rem;
+  color: var(--orbit-cobalt, #214cdb);
+}
+
+/* Read-only computed or closed cell clearly distinguished from editable inputs */
+.sheet-cell-readonly {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 1px dashed var(--orbit-input-border, #9fb1c2);
+  border-radius: 10px;
+  background: var(--orbit-canvas, #f6f8fc);
+  color: var(--orbit-ink, #14234a);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.sheet-cell-readonly small {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--orbit-muted, #536488);
+}
+
+.sheet-cell-zero {
+  color: var(--orbit-danger-text, #9f1239);
+  font-weight: 800;
+}
+
+.sheet-cell-recovery-pending {
+  background: var(--orbit-warning-bg, #fef0c7);
+  color: var(--orbit-warning-text, #713f12);
+  border-color: #d97706;
+}
+
+.sheet-cell-excused {
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  color: var(--orbit-cobalt-dark, #1536a4);
+}
+
+.sheet-contract-note {
+  margin-top: 10px;
+  font-size: 0.86rem;
+}
+
+/* Active assessment grid sticky upgrades + clear pre-hover edit affordance */
+.grade-grid-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.grade-grid-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.grade-grid-table .grade-sticky-col {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: #ffffff;
+  border-right: 1px solid var(--orbit-line, #e3e8f2);
+  min-width: 155px;
+}
+
+.grade-grid-table thead .grade-sticky-col {
+  z-index: 3;
+  background: var(--orbit-cobalt-soft, #edf2ff);
+}
+
+.grade-grid-table tr.sheet-row-focused td {
+  background: #f4f7ff;
+}
+
+.grade-grid-table tr.sheet-row-focused td.grade-sticky-col {
+  background: #e9f0ff;
+}
+
+.grade-grid-input {
+  border: 1.5px solid var(--orbit-cobalt, #214cdb);
+  background: #ffffff;
+  color: var(--orbit-ink, #14234a);
+}
+
+.grade-grid-input:disabled {
+  border: 1px dashed var(--orbit-input-border, #9fb1c2);
+  background: var(--orbit-canvas, #f6f8fc);
+  color: var(--orbit-muted, #536488);
+}
+
+@media (max-width: 700px) {
+  .grade-sheet-table thead th.sheet-sticky-student,
+  .grade-sheet-table tbody td.sheet-sticky-student,
+  .grade-grid-table .grade-sticky-col {
+    min-width: 132px;
+    max-width: 150px;
+  }
+}

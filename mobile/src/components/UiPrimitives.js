@@ -87,6 +87,15 @@ export function LoadingBlock({ message = "Loading school records…" }) {
   );
 }
 
+export function EmptyState({ title, message }) {
+  return (
+    <View style={styles.emptyCard} accessibilityRole="summary">
+      {title ? <Text style={styles.emptyTitle}>{title}</Text> : null}
+      {message ? <Text style={styles.emptyMessage}>{message}</Text> : null}
+    </View>
+  );
+}
+
 export function FooterNote() {
   return (
     <Text style={styles.footer}>
@@ -165,6 +174,27 @@ const styles = StyleSheet.create({
   loadingText: {
     color: COLORS.textMuted,
     fontFamily: "DMSans_400Regular", fontSize: 14,
+  },
+  emptyCard: {
+    borderRadius: RADII.md,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: COLORS.inputBorder,
+    backgroundColor: COLORS.canvasBg,
+    padding: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  emptyTitle: {
+    fontSize: 15,
+    fontFamily: "DMSans_700Bold",
+    color: COLORS.textPrimary,
+    marginBottom: 4,
+  },
+  emptyMessage: {
+    fontSize: 14,
+    fontFamily: "DMSans_400Regular",
+    color: COLORS.textMuted,
+    lineHeight: 20,
   },
   footer: {
     textAlign: "center",

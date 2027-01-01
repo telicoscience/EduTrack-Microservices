@@ -1,16 +1,93 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource-variable/space-grotesk";
 
+/* EduTrack Orbit Design System Tokens — synchronized with mobile/src/theme/tokens.js (#101) */
 .orbit {
-  --accent: #214cdb;
-  --muted: #536488;
-  --line: #e3e8f2;
-  --display: "Space Grotesk Variable", sans-serif;
-  font: 1rem/1.5 "DM Sans Variable", sans-serif;
-  color: #14234a;
-  background: #f6f8fc;
+  --orbit-cobalt: #214cdb;
+  --orbit-cobalt-dark: #1536a4;
+  --orbit-cobalt-soft: #edf2ff;
+  --orbit-mint: #65e4bf;
+  --orbit-amber: #ffbe50;
+  --orbit-canvas: #f6f8fc;
+  --orbit-surface: #ffffff;
+  --orbit-line: #e3e8f2;
+  --orbit-ink: #14234a;
+  --orbit-muted: #536488;
+  --orbit-input-border: #9fb1c2;
+  --orbit-focus-ring: #1646ad;
+
+  --orbit-success-bg: #dcfce7;
+  --orbit-success-text: #065f46;
+  --orbit-warning-bg: #fef0c7;
+  --orbit-warning-text: #713f12;
+  --orbit-danger-bg: #fff1f2;
+  --orbit-danger-text: #9f1239;
+
+  --orbit-space-xs: 6px;
+  --orbit-space-sm: 10px;
+  --orbit-space-md: 16px;
+  --orbit-space-lg: 22px;
+  --orbit-space-xl: 28px;
+
+  --orbit-radius-sm: 12px;
+  --orbit-radius-md: 20px;
+  --orbit-radius-lg: 24px;
+  --orbit-radius-pill: 999px;
+
+  --orbit-font-display: "Space Grotesk Variable", sans-serif;
+  --orbit-font-body: "DM Sans Variable", sans-serif;
+
+  --accent: var(--orbit-cobalt);
+  --muted: var(--orbit-muted);
+  --line: var(--orbit-line);
+  --display: var(--orbit-font-display);
+  font: 1rem/1.5 var(--orbit-font-body);
+  color: var(--orbit-ink);
+  background: var(--orbit-canvas);
   min-height: 100vh;
   padding-bottom: 32px;
+}
+
+/* Standardized Orbit feedback, loading, empty, disabled, and alert states (#101) */
+.orbit-state-card {
+  background: var(--orbit-surface);
+  border: 1px solid var(--orbit-line);
+  border-radius: var(--orbit-radius-md);
+  padding: var(--orbit-space-lg);
+}
+.orbit-state-empty {
+  background: var(--orbit-canvas);
+  border: 1px dashed var(--orbit-input-border);
+  border-radius: var(--orbit-radius-md);
+  padding: var(--orbit-space-lg);
+  color: var(--orbit-ink);
+}
+.orbit-state-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--orbit-space-sm);
+  color: var(--orbit-muted);
+  font-weight: 600;
+}
+.orbit-alert {
+  border-radius: var(--orbit-radius-sm);
+  padding: var(--orbit-space-md);
+  border: 1px solid transparent;
+}
+.orbit-alert-info { background: var(--orbit-cobalt-soft); color: var(--orbit-cobalt-dark); border-color: #c7d7fe; }
+.orbit-alert-success { background: var(--orbit-success-bg); color: var(--orbit-success-text); border-color: #86efac; }
+.orbit-alert-warning { background: var(--orbit-warning-bg); color: var(--orbit-warning-text); border-color: #fcd34d; }
+.orbit-alert-danger { background: var(--orbit-danger-bg); color: var(--orbit-danger-text); border-color: #fda4af; }
+.orbit :is(button, input, select, textarea):disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.orbit .tabular-nums { font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  .orbit *, .orbit *::before, .orbit *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }
 
 .orbit :is(main, .nav-inner) { width: min(1080px, 92%); }

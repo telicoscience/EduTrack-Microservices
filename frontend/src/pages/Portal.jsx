@@ -1,9 +1,13 @@
 import { Link, useSearchParams } from "react-router-dom";
 import OrbitHeader from "../components/OrbitHeader";
+import SchoolReportCard from "../components/SchoolReportCard";
 import useResource from "../hooks/useResource";
 import { getMyProfile, getMyDependents } from "../api/StudentsApi";
 import { getMyTeachingAssignments, listSubjects, listPeriods } from "../api/AcademicApi";
+import { getClassrooms } from "../api/ClassroomsApi";
+import { getStudentAttendanceSummary } from "../api/AttendanceApi";
 import { getStudentReportCard } from "../api/GradesApi";
+import { buildReportCardDocument } from "../domain/reportCardDocument";
 
 function Results({ resource, empty, children }) {
   if (resource.loading) return <p role="status">Carregando…</p>;
@@ -58,30 +62,35 @@ function Classes() {
 }
 
 async function loadReport(id, signal) {
-  const [report, subjects, periods] = await Promise.all([
+  const [report, subjects, periods, classrooms, attendanceSummary] = await Promise.all([
     getStudentReportCard(id, { publishedOnly: true }, signal),
     listSubjects(signal).catch(() => []),
     listPeriods(signal).catch(() => []),
+    getClassrooms(signal).catch(() => []),
+    getStudentAttendanceSummary(id, undefined, signal).catch(() => null),
   ]);
-  if (String(report.studentId) !== String(id) || !report.publishedOnly) throw new Error("Boletim incompatível com o estudante selecionado.");
-  return report.subjects.map(s => ({
+  if (String(report.studentId) !== String(id) || !report.publishedOnly) {
+    throw new Error("Boletim incompatível com o estudante selecionado.");
+  }
+  const entries = (report.subjects || []).map(s => ({
     ...s,
     key: [s.classroomId, s.subjectId, s.academicPeriodId].join("-"),
-    name: subjects.find(item => item.id === s.subjectId)?.name || `Disciplina #${s.subjectId}`,
+    name: subjects.find(item => item.id === s.subjectId)?.name || s.subjectName || `Disciplina #${s.subjectId}`,
     period: periods.find(item => item.id === s.academicPeriodId)?.name || `Período #${s.academicPeriodId}`,
-    grades: s.grades.filter(g => g.status === "PUBLISHED" && String(g.studentId) === String(id)),
+    grades: (s.grades || []).filter(g => g.status === "PUBLISHED" && String(g.studentId) === String(id)),
   }));
+  return {
+    reportCard: report,
+    subjects,
+    periods,
+    classrooms,
+    attendanceSummary,
+    entries,
+  };
 }
 
 const score = value =>
   value == null ? "Pendente" : Number(value).toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 });
-
-function AverageMeter({ entry }) {
-  const max = entry.grades[0]?.activityMaxScore;
-  if (!max || entry.finalAverage == null || entry.finalAverage > max ||
-      entry.grades.some(g => g.activityMaxScore !== max)) return null;
-  return <meter aria-label={`Média em relação ao máximo de ${max}`} max={max} value={entry.finalAverage} />;
-}
 
 function FormulaExplanation({ subject }) {
   const regularGrades = (subject.grades || []).filter((g) => g.activityType !== "RECOVERY" && !g.excused && g.score != null);
@@ -131,22 +140,46 @@ function FormulaExplanation({ subject }) {
   );
 }
 
-function Report({ id, name, family }) {
+function Report({ id, name, registration, family, onRecheckAccess }) {
   const report = useResource(loadReport, id);
   const [params] = useSearchParams();
   const key = params.get("entry");
-  const subject = report.data?.find(s => s.key === key);
+  const entries = report.data?.entries || [];
+  const subject = entries.find(s => s.key === key);
   const home = family ? "/?student=" + id : "/";
   const title = family ? name : "Minhas Notas";
+
+  const reportDoc = report.data
+    ? buildReportCardDocument({
+        studentId: id,
+        studentProfile: { id, name, registration },
+        reportCard: report.data.reportCard,
+        subjectsCatalog: report.data.subjects,
+        periodsCatalog: report.data.periods,
+        classroomsCatalog: report.data.classrooms,
+        attendanceSummary: report.data.attendanceSummary,
+        publishedOnly: true,
+        fallbackStudentName: name,
+        fallbackRegistration: registration,
+      })
+    : null;
+
   return (
     <>
       <OrbitHeader
         role={family ? "Responsável" : "Estudante"}
         title={subject?.name ?? title}
-        subtitle={subject ? name + " · " + subject.period : family ? "Resultados publicados" : name + " · Resultados publicados"}
+        subtitle={subject ? name + " · " + subject.period : family ? "Boletim publicado do estudante selecionado" : name + " · Resultados publicados"}
       />
-      {family && <Link to="/">← Meus Dependentes</Link>}
-      {key && <Link className="orbit-back" to={home}>← Voltar ao boletim</Link>}
+      <div className="actions no-print" style={{ marginBottom: 12 }}>
+        {family && (
+          <Link className="orbit-back" to="/" onClick={() => onRecheckAccess?.()}>
+            ← Meus Dependentes
+          </Link>
+        )}
+        {key && <Link className="orbit-back" to={home}>← Voltar ao boletim</Link>}
+      </div>
+
       {subject ? (
         <>
           <div className="page-header"><h2>Avaliações</h2><strong>Média {score(subject.finalAverage)}</strong></div>
@@ -168,16 +201,30 @@ function Report({ id, name, family }) {
         </>
       ) : (
         <>
-          <h2>Disciplinas</h2>
           {key && report.data && <p role="alert">Esta disciplina não está disponível.</p>}
-          <Results resource={report} empty="Nenhum resultado publicado ainda.">
-            {report.data?.map(s => (
-              <Entry key={s.key} title={s.name} description={s.period} to={home + (family ? "&" : "?") + "entry=" + s.key}>
-                <AverageMeter entry={s} />
-                <strong className="orbit-score">{score(s.finalAverage)} →</strong>
-              </Entry>
-            ))}
-          </Results>
+          {report.loading && <p className="orbit-state-loading" role="status">Carregando boletim…</p>}
+          {report.error && (
+            <div className="orbit-alert orbit-alert-danger" role="alert">
+              <span>Não foi possível carregar o boletim escolar ({report.error}).</span>{" "}
+              <button
+                type="button"
+                className="button secondary"
+                onClick={() => {
+                  onRecheckAccess?.();
+                  report.refresh();
+                }}
+              >
+                Tentar novamente
+              </button>
+            </div>
+          )}
+          {!report.loading && !report.error && reportDoc && (
+            <SchoolReportCard
+              documentData={reportDoc}
+              getSubjectHref={(row) => home + (family ? "&" : "?") + "entry=" + row.primaryEntryKey}
+              emptyMessage="Nenhum resultado publicado ainda."
+            />
+          )}
         </>
       )}
     </>
@@ -191,7 +238,7 @@ async function getReaders(signal) {
 
 async function getSelf(signal) {
   const profile = await getMyProfile(signal);
-  return [{ studentId: profile.id, studentName: profile.name }];
+  return [{ studentId: profile.id, studentName: profile.name, studentRegistration: profile.registration }];
 }
 
 function Readers({ family }) {
@@ -199,7 +246,18 @@ function Readers({ family }) {
   const users = useResource(family ? getReaders : getSelf);
   const selected = params.get("student");
   const student = users.data?.find(s => !family || String(s.studentId) === selected);
-  if (student) return <Report key={student.studentId} id={student.studentId} name={student.studentName} family={family} />;
+  if (student) {
+    return (
+      <Report
+        key={student.studentId}
+        id={student.studentId}
+        name={student.studentName}
+        registration={student.studentRegistration}
+        family={family}
+        onRecheckAccess={family ? users.refresh : undefined}
+      />
+    );
+  }
   return (
     <>
       <OrbitHeader
@@ -208,7 +266,7 @@ function Readers({ family }) {
         subtitle={family ? "Escolha um estudante vinculado para consultar o boletim publicado." : "Resultados publicados"}
       />
       {family && <h2>Estudantes vinculados</h2>}
-      {family && selected && users.data && <p role="alert">Este estudante não está disponível.</p>}
+      {family && selected && users.data && <p role="alert">Este estudante não está disponível ou o vínculo foi revogado.</p>}
       <Results resource={users} empty="Nenhum perfil de estudante ativo vinculado. Procure a direção escolar.">
         {users.data?.map(s => (
           <Entry key={s.studentId} title={s.studentName} description={s.studentRegistration} to={`/?student=${s.studentId}`}>
