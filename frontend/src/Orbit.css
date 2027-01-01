@@ -146,6 +146,15 @@ a.orbit-row:hover .orbit-copy strong { color: var(--accent); text-decoration: un
 }
 .orbit-actions a:last-child, .orbit-cta, .orbit .workspace-tab.active { background: var(--accent); color: white; }
 .orbit-actions a:hover, a:hover .orbit-cta { background: #1536a4; color: white; }
+.orbit-demo-banner {
+  background: var(--orbit-warning-bg, #fef0c7);
+  color: var(--orbit-warning-text, #713f12);
+  border-bottom: 1px solid #fcd34d;
+  padding: 8px 16px;
+  text-align: center;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
 .orbit-score { color: var(--accent); min-width: 150px; text-align: right; }
 .orbit meter { width: 23%; height: 16px; accent-color: var(--accent); }
 .orbit meter::-webkit-meter-bar { background: #eaf0fc; border: 0; }
