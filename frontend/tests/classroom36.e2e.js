@@ -276,7 +276,7 @@ test("manager classroom and teacher gradebook baseline", { skip: !run, timeout: 
   await page.getByText("Checking…", { exact: true }).first().waitFor({ state: "hidden" });
   await capture("api-status");
   await link("Dashboard").click();
-  await page.getByText("API online").nth(1).waitFor();
+  await page.locator(".directory-value").filter({hasText:/^[0-9]+$/}).nth(1).waitFor();
   await capture("dashboard");
   await page.goto(url);
   await visible("Teaching assignments");

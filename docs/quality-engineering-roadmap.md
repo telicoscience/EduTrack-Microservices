@@ -1,11 +1,11 @@
 # EduTrack — Quality Engineering & Performance Roadmap (Sprint 29)
 
 > **Parent Epic:** [#50 — Sprint 29: Quality Engineering & Performance](https://github.com/telicoscience/EduTrack-Microservices/issues/50) | **Milestone:** [Milestone 6](https://github.com/telicoscience/EduTrack-Microservices/milestone/6) | **Priority:** `P1`  
-> **Status:** Planned work.
+> **Status:** In progress. See section 4 for the current web pipeline.
 
 ---
 
-## 1. Current Quality Baseline (Verified on `main` `df95fc3`)
+## 1. Historical Quality Baseline (Verified on `main` `df95fc3`)
 
 | Layer | Current Automated Verification | Verified Gaps |
 | --- | --- | --- |
@@ -33,3 +33,37 @@
 ## 3. Performance Testing Safety Rule
 
 All k6 or load tests (`#95`) **must execute strictly against authorized, isolated local or staging environments populated exclusively with synthetic data** — never against shared or unapproved hosts.
+
+## 4. Browser quality gate (#92, #96)
+
+The Chromium journeys and accessibility job runs on pull requests to main. A disposable Vite server and Playwright request interception supply synthetic users, scores, attendance records and assignments. No school database or production credentials are required. Browser contexts are isolated per test. Keep test accounts restricted to the local server.
+
+### Coverage inventory
+
+| Specs in frontend/tests | Execution |
+| --- | --- |
+| manager.e2e.js | CI. Role boundaries, deep links, compact navigation, directory retry, registration shortcuts, read-only filters and stale supervision. |
+| ihc-boletim-plus.e2e.js | CI. Login, shared devices, grade correction and partial save, attendance, lesson journal, closure, supervision, calendar, student results, guardian links, 401/403 isolation and axe checks. |
+| school, classroom36, crud, portal, boletim-orbit | Separate .e2e.js suites outside this gate. Check fixtures and service requirements before running against disposable local resources. |
+| sprint15-navigation, sprint16-workspace, sprint17-grading, sprint18-calendar, sprint19-attendance, sprint20-journal-scheduling, sprint21-teaching-plans, sprint22-diary-closure, sprint23-reports | Historical .e2e.js regression suites, outside this gate. Review legacy selectors and data prerequisites before promoting them. |
+
+### Reproduce
+
+From frontend run `npm ci`, `npx playwright install --with-deps chromium` and `npm run dev -- --host 127.0.0.1 --port 5180 --strictPort`. In another terminal in frontend run
+
+```sh
+EDUTRACK_DISPOSABLE=yes EDUTRACK_WEB_URL=http://127.0.0.1:5180 \
+  node --test tests/manager.e2e.js tests/ihc-boletim-plus.e2e.js
+```
+
+Set EDUTRACK_CAPTURE to an existing directory to regenerate both manager screenshots. The browser tests require demo accounts enabled on the local Vite server. The production bundle does not use this CI server.
+
+### Evidence and triage
+
+Download the web-journeys artifact within seven days. It includes JUnit XML, Vite output and accessibility HTML/JSON. The separate artifact-probe intentionally fails on a synthetic static page. CI checks its expected message, nonempty PNG and valid trace ZIP. Real journey failures are never ignored. Inspect the failed test folder using `npx playwright show-trace path/to/trace.zip`. Treat traces as sensitive and keep them off public issue threads.
+
+For an intermittent failure, record the SHA, browser version, viewport, failing action and first trace. Reproduce the same SHA three times with a clean browser. Compare intermediate network responses and focus targets. Replace timing assumptions with explicit conditions. Assign an owner and add a regression test before restoring a quarantined spec. A successful retry alone does not close the defect.
+
+### Accessibility limits
+
+Nine checkpoints cover login, grades, attendance, journal, closure, manager supervision, calendar, student results and guardian selection. Each uses 320, 360 and 1440 CSS px plus a 720 × 480 CSS viewport equivalent to 200% layout reflow on a 1440 × 960 screen. This models reflow, not native zoom or OS text scaling. The job checks the visible keyboard skip link, focus transfer, overflow, page errors and serious or critical violations under axe WCAG A/AA tags through 2.2. Review incomplete contrast targets in accessibility.json manually. Check real browser zoom, reading order, announcements and dialog focus with NVDA and VoiceOver before making accessibility claims. Automated scans cannot certify WCAG compliance.

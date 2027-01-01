@@ -1,12 +1,11 @@
-import { test } from "node:test";
+import { test } from "./browser.js";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
 import { getNavigationItems } from "../src/navigation/roleNavigation.js";
 import { env } from "node:process";
 
 const base = env.EDUTRACK_WEB_URL || "http://localhost:5173";
 async function open(
-  t,
+  page,
   role = "MANAGER",
   report = () => ({
     items: [],
@@ -15,13 +14,7 @@ async function open(
     refreshedAt: new Date().toISOString(),
   }),
 ) {
-  const browser = await chromium.launch({
-    executablePath: env.CHROMIUM_PATH || undefined,
-  });
-  t.after(() => browser.close());
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 960 },
-  });
+  await page.setViewportSize({ width: 1440, height: 960 });
   page.setDefaultTimeout(5000);
   await page.addInitScript((role) => {
     localStorage.setItem("edutrack_access_token", "synthetic");
@@ -62,8 +55,8 @@ async function fits(page) {
     0,
   );
 }
-test("manager destinations, menu focus, deep link and sign out", async (t) => {
-  const p = await open(t);
+test("manager destinations, menu focus, deep link and sign out", async (t, page) => {
+  const p = await open(page);
   await p.goto(base + "/students");
   await p.reload();
   await p.locator(".rail a[aria-current=page]").waitFor();
@@ -93,7 +86,7 @@ test("manager destinations, menu focus, deep link and sign out", async (t) => {
   await p.getByRole("button", { name: "Menu" }).click();
   await p.locator('dialog a[href="/"]').click();
   await p.waitForURL(base + "/");
-  await p.locator("dialog").waitFor({ state: "hidden" });
+  await p.locator("#manager-menu").waitFor({ state: "hidden" });
   await p.getByRole("button", { name: "Sair" }).click();
   await p.waitForURL(base + "/login");
   assert.equal(
@@ -102,8 +95,8 @@ test("manager destinations, menu focus, deep link and sign out", async (t) => {
   );
 });
 for (const role of ["TEACHER", "STUDENT", "GUARDIAN"])
-  test(role + " cannot open manager forms", async (t) => {
-    const p = await open(t, role);
+  test(role + " cannot open manager forms", async (t, page) => {
+    const p = await open(page, role);
     await p.goto(base + "/students/new");
     await p.getByRole("heading", { name: "Access Restricted" }).waitFor();
     assert.equal(await p.locator(".management").count(), 0);
@@ -143,9 +136,9 @@ function fixture() {
   };
 }
 
-test("read-only queue, search, details and stale refresh", async (t) => {
+test("read-only queue, search, details and stale refresh", async (t, page) => {
   let report = fixture();
-  const page = await open(t, "MANAGER", () => report);
+  await open(page, "MANAGER", () => report);
   const writes = [];
   page.on("request", (r) => {
     if (!["GET", "OPTIONS"].includes(r.method())) writes.push(r.method());
@@ -155,7 +148,11 @@ test("read-only queue, search, details and stale refresh", async (t) => {
   await meter.waitFor();
   assert.equal(await meter.getAttribute("value"), "3");
   assert.equal(await meter.getAttribute("max"), "24");
-  await page.getByText("API online").nth(2).waitFor();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^[0-9]+$/ })
+    .nth(2)
+    .waitFor();
   for (const width of [1440, 390, 320, 720]) {
     await page.setViewportSize({ width, height: 960 });
     await fits(page);
@@ -205,9 +202,9 @@ test("read-only queue, search, details and stale refresh", async (t) => {
   assert.deepEqual(writes, []);
 });
 
-test("distinguish unavailable, malformed, empty and healthy data", async (t) => {
+test("distinguish unavailable, malformed, empty and healthy data", async (t, page) => {
   let report = null;
-  const page = await open(t, "MANAGER", () => report);
+  await open(page, "MANAGER", () => report);
   await page.goto(base);
   await page.getByText(/Supervisão indisponível/).waitFor();
   const refresh = () =>
@@ -233,4 +230,63 @@ test("distinguish unavailable, malformed, empty and healthy data", async (t) => 
   await page.setViewportSize({ width: 320, height: 800 });
   await fits(page);
   assert.equal(await page.locator("meter").getAttribute("value"), "0");
+});
+
+test("isolated directory retry and keyboard access to all five shortcuts", async (t, page) => {
+  await open(page);
+  let failed = true;
+  const calls = {};
+  await page.route(/\/((teachers)|(classrooms)|(students))$/, (route) => {
+    const key = new URL(route.request().url()).pathname;
+    calls[key] = (calls[key] ?? 0) + 1;
+    const bad = failed && key === "/teachers";
+    return route.fulfill({
+      status: bad ? 503 : 200,
+      json: Array(key === "/students" ? 1234 : 0).fill({ id: 1 }),
+      headers: { "Access-Control-Allow-Origin": "*" },
+    });
+  });
+  await page.goto(base);
+  const retry = page.getByRole("button", {
+    name: /Tentar novamente · Docentes/,
+  });
+  await retry.waitFor();
+  await page.getByText("1234", { exact: true }).waitFor();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^0$/ })
+    .first()
+    .waitFor();
+  const before = { ...calls };
+  failed = false;
+  await retry.click();
+  await page
+    .locator(".directory-value")
+    .filter({ hasText: /^0$/ })
+    .nth(1)
+    .waitFor();
+  assert.deepEqual(calls, { ...before, "/teachers": before["/teachers"] + 1 });
+  for (const width of [320, 390, 720, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    const trigger = page.getByRole("button", { name: "Novo cadastro" });
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await dialog.waitFor();
+    assert.deepEqual(
+      await dialog
+        .locator("a")
+        .evaluateAll((links) => links.map((a) => a.pathname)),
+      ["/students/new", "/classrooms/new", "/teachers/new"],
+    );
+    await fits(page);
+    await page.keyboard.press("Escape");
+    assert.ok(await trigger.evaluate((el) => el === document.activeElement));
+  }
+  assert.deepEqual(
+    await page
+      .locator(".directory-tools a")
+      .evaluateAll((links) => links.map((a) => a.pathname)),
+    ["/students/search", "/calendar"],
+  );
 });
