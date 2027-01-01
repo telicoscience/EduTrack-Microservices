@@ -10,23 +10,23 @@ test("School login and manager navigation at narrow widths", { skip: env.EDUTRAC
   const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   const button = name => page.getByRole("button", { name, exact: true });
   await page.goto("http://localhost:5173/login");
-  await page.getByLabel("Email *").waitFor();
+  await page.getByLabel("E-mail *").waitFor();
   await page.evaluate(() => document.fonts.ready);
   await fits();
-  await button("Fill MANAGER").click();
-  await button("Sign in").click();
-  await page.getByText("School overview").waitFor();
+  await button("Preencher conta de Direção / Gestão").click();
+  await button("Entrar").click();
+  await page.getByText("Visão geral da escola").waitFor();
   await page.getByText("API online").nth(2).waitFor();
   for (const width of [320, 375, 768, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await fits();
     await button("Menu").click();
-    assert.equal(await page.locator("nav .nav-links a:visible").count(), 11);
+    assert.equal(await page.locator("dialog a:visible").count(), 11);
     await fits();
-    await button("Close").click();
+    await button("Fechar").click();
   }
   await button("Menu").click();
-  await page.getByRole("navigation").getByText("Students", { exact: true }).click();
+  await page.getByRole("navigation").getByText("Estudantes", { exact: true }).click();
   await page.getByRole("heading", { name: "Students" }).waitFor();
   assert.equal(await button("Menu").getAttribute("aria-expanded"), "false");
 });

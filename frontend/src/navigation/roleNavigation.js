@@ -19,17 +19,17 @@ export function getNavigationItems(role) {
   switch (role) {
     case "MANAGER":
       return [
-        { to: "/", label: "Painel", end: true },
-        { to: "/students", label: "Estudantes", end: true },
-        { to: "/classrooms", label: "Turmas" },
-        { to: "/teachers", label: "Docentes" },
-        { to: "/subjects", label: "Disciplinas" },
-        { to: "/academic-periods", label: "Períodos Letivos" },
-        { to: "/calendar", label: "Calendário" },
-        { to: "/gradebook", label: "Boletim" },
-        { to: "/analytics", label: "Indicadores" },
-        { to: "/students/search", label: "Buscar" },
-        { to: "/api-status", label: "Status das APIs" },
+        { group: "", to: "/", label: "Painel", end: true },
+        { group: "Escola", to: "/students", label: "Estudantes", end: true },
+        { group: "Escola", to: "/classrooms", label: "Turmas" },
+        { group: "Escola", to: "/teachers", label: "Docentes" },
+        { group: "Escola", to: "/subjects", label: "Disciplinas" },
+        { group: "Escola", to: "/academic-periods", label: "Períodos Letivos" },
+        { group: "Acadêmico", to: "/calendar", label: "Calendário" },
+        { group: "Acadêmico", to: "/gradebook", label: "Boletim" },
+        { group: "Acadêmico", to: "/analytics", label: "Indicadores" },
+        { group: "Escola", to: "/students/search", label: "Buscar estudantes" },
+        { group: "Sistema", to: "/api-status", label: "Status das APIs" },
       ];
     case "TEACHER":
       return [

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import ManagerNav from "./ManagerNav";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
 import { getNavigationItems } from "../navigation/roleNavigation";
@@ -12,15 +12,17 @@ const ROLE_LABELS = {
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
-  const [open, setOpen] = useState(false);
+
   const navigate = useNavigate();
   const items = getNavigationItems(user?.role);
 
   function handleSignOut() {
-    setOpen(false);
+
     signOut();
     navigate("/login");
   }
+
+  if (user?.role === "MANAGER") return <ManagerNav items={items} onSignOut={handleSignOut} />;
 
   return (
     <header className="site-header">
@@ -29,21 +31,10 @@ export default function Navbar() {
       </a>
       <nav aria-label="Navegação principal">
         <div className="nav-inner">
-          <Link to="/" onClick={() => setOpen(false)} className="brand">Boletim+</Link>
-          {user?.role === "MANAGER" && (
-            <button
-              className="school-menu"
-              type="button"
-              aria-expanded={open}
-              aria-controls="school-links"
-              onClick={() => setOpen(!open)}
-            >
-              {open ? "Fechar" : "Menu"}
-            </button>
-          )}
-          <div id="school-links" className={open ? "nav-links expanded" : "nav-links"}>
+          <Link to="/" className="brand">Boletim+</Link>
+          <div className="nav-links">
             {items.map((item) => (
-              <NavLink onClick={() => setOpen(false)} key={item.to} to={item.to} end={item.end}>
+              <NavLink key={item.to} to={item.to} end={item.end}>
                 {item.label}
               </NavLink>
             ))}
