@@ -113,3 +113,15 @@ Todos os endpoints de `/notifications/**` exigem JWT HS256 válido emitido pelo 
    curl -H "Authorization: Bearer $TOKEN" http://localhost:8086/notifications/unread-count
    curl -X PATCH -H "Authorization: Bearer $TOKEN" http://localhost:8086/notifications/1/read
    ```
+
+---
+
+## 6. Transactional Outbox Pattern & Reliable Delivery (Sprint 28 / #89, ADR 0006)
+
+To eliminate dual-write event loss between PostgreSQL and RabbitMQ (when the broker is temporarily unreachable or the JVM terminates right after DB commit), `grade-service` implements a **Polling Transactional Outbox** ([ADR 0006](adr/0006-transactional-outbox-pattern.md)):
+
+- **Flyway schema (`grade-service/src/main/resources/db/migration/V2__outbox_events.sql`):** Table `outbox_events` inside `grade_db` (`event_id` unique, `aggregate_type`, `aggregate_id`, `routing_key`, `payload_json`, `status`, `attempts`, `next_attempt_at`, `last_error`, `created_at`, `published_at`).
+- **Atomic write:** When `app.messaging.outbox.enabled=true` (default), `GradeEventPublisher` writes `OutboxEvent` rows inside the exact same PostgreSQL `@Transactional` boundary as `Grade` and `GradeHistory`. If the grade transaction rolls back, no phantom outbox row is persisted.
+- **Relay & exponential backoff (`OutboxRelayWorker`):** Polls eligible `PENDING` rows (`next_attempt_at <= now`), publishes the exact `GradeEvent` JSON with original `eventId` to `edutrack.events`, marks `PUBLISHED` on broker confirmation, or retries with bounded exponential backoff (`min(300s, 2^attempts s)`) if RabbitMQ is unavailable. Published rows older than `app.messaging.outbox.retention-days` (default `7`) are pruned automatically.
+- **Feature-flag rollback:** Set `app.messaging.outbox.enabled=false` to revert cleanly to direct publishing without dropping `outbox_events`.
+- **End-to-end verification:** `GradeOutboxRelayTCIT` simulates a broker outage during DB commit, verifies the `PENDING` row persists atomically, restores delivery to real RabbitMQ 3, and confirms zero lost events; `NotificationPostgresAndRabbitMqTCIT` proves duplicate redelivery of the same `eventId` creates exactly one notification and poison messages route to `edutrack.notifications.dlq`.

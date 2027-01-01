@@ -73,9 +73,9 @@ class FlywayBaselineUpgradeTCIT {
 
         flyway.migrate();
 
-        // 3. Confirm baseline was recorded and pre-existing rows were preserved intact
+        // 3. Confirm V1 baseline was recorded, forward migration V2 applied, and pre-existing rows preserved intact
         assertThat(flyway.info().current()).isNotNull();
-        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("1");
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("2");
 
         try (Connection conn = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
@@ -83,6 +83,14 @@ class FlywayBaselineUpgradeTCIT {
              ResultSet rs = st.executeQuery("SELECT code, name FROM grading_policies WHERE code = 'LEGACY-STD'")) {
             assertThat(rs.next()).isTrue();
             assertThat(rs.getString("name")).isEqualTo("Legacy Pre-Flyway Policy");
+        }
+
+        try (Connection conn = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM outbox_events")) {
+            assertThat(rs.next()).isTrue();
+            assertThat(rs.getInt(1)).isZero();
         }
     }
 }
