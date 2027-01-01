@@ -64,7 +64,7 @@ jobs:
       resolved_tag: ${{ steps.meta.outputs.sha_tag }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Compute immutable SHA / SemVer image tags
         id: meta
@@ -110,7 +110,7 @@ jobs:
       STAGING_HEALTH_URL: ${{ vars.STAGING_HEALTH_URL }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Guard — skip remote SSH if staging host secret is not yet provisioned
         if: ${{ env.STAGING_HOST == '' }}
