@@ -184,3 +184,46 @@ All 6 domain services expose live OpenAPI 3.1 JSON documents at `/v3/api-docs` a
 | **OpenAPI 3.x Snapshot + Breaking-Change Diff (`scripts/check-openapi-contracts.py`)** | Zero extra broker infrastructure; covers **both** cross-service Java RestClients **and** React Web / React Native clients from one authoritative SpringDoc source; sub-second CI execution. | **Adopted now.** Best ROI for a solo-maintained 6-service + Web + Mobile monorepo. |
 | **Spring Cloud Contract** | Generates JVM WireMock stubs directly from Groovy/YAML contracts for Java-to-Java RestClients. | Does not naturally cover React/Expo consumers without duplicate specs; adds Maven plugin/stub-publishing complexity unnecessary while all services live in one repo. |
 | **Pact (Consumer-Driven Contracts)** | Strongest guarantee when independent teams deploy consumers and providers on separate schedules with a Pact Broker. | Requires hosting/managing a Pact Broker and maintaining consumer pact tests in Java + JS + RN; revisit only if EduTrack splits into multi-team independent repositories. |
+
+---
+
+## 8. Controlled Performance & Load Baseline with k6 (#95)
+
+Reproducible k6 scripts live in `perf/edutrack-load.js` (with usage and safety rules in `perf/README.md`). The script enforces a hard localhost-only safety guard unless `EDUTRACK_LOAD_AUTHORIZED=yes` is explicitly set.
+
+### Hardware & Environment Specs (Isolated Local Synthetic Stack)
+
+- **Host:** Linux `6.17.9-76061709-generic` `x86_64`, **4 CPU cores**, **7.5 GiB RAM**, Docker `29.4.2`, OpenJDK `21.0.8` (Temurin).
+- **Target topology:** 7 local Spring Boot 3.5.15 services behind `api-gateway` (`http://127.0.0.1:8080/api`) + 6 PostgreSQL 16 Docker containers + RabbitMQ 3 container, seeded with synthetic demo records (`scripts/seed-demo-data.py`).
+- **Command executed:** `docker run --rm --network host -v "$PWD/perf:/perf:ro" -e EDUTRACK_BASE_URL=http://127.0.0.1:8080/api grafana/k6:latest run /perf/edutrack-load.js`
+
+### Measured Latency, Throughput & Error Rate (42.3s, 3,797 HTTP Requests, 89.74 req/s)
+
+| Scenario | VUs / Profile | p50 (med) | p95 | p99 | Max | Notes |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| **Overall HTTP (`http_req_duration`)** | Up to 18 active / 30 max VUs | **16.49 ms** | **102.32 ms** | **252.92 ms** | 730.06 ms | **0.05%** HTTP error rate (2/3,797), **99.94%** checks passed |
+| **Concurrent teacher auth (`POST /api/auth/login`)** | 4 VUs × 20s | **179.94 ms** | **376.97 ms** | **611.77 ms** | 730.06 ms | 100% `200 OK`; CPU-bound by BCrypt cost factor 10 |
+| **Grade entry (`GET /grades` + `POST /grades/batch`)** | 4 VUs × 20s | **20.95 ms** | **58.20 ms** | **74.23 ms** | 109.32 ms | 100% `200/207`; idempotent synthetic writes |
+| **Attendance registration (`GET /grid`, `PUT /daily`, `GET /daily`)** | 3 VUs × 20s | **17.45 ms** | **63.11 ms** | **102.98 ms** | 432.90 ms | 183/185 `PUT /daily` succeeded; 2 simultaneous first-insert conflicts |
+| **Report-card consultation (`GET /report-cards/student/{id}`)** | 5 VUs × 20s | **32.96 ms** | **95.18 ms** | **124.74 ms** | 153.91 ms | 100% `200 OK`, `publishedOnly=true` verified |
+| **Academic report generation (`GET /reports/assignments/{id}/diary`)** | 2 VUs × 20s | **29.13 ms** | **84.94 ms** | **112.86 ms** | 134.45 ms | 100% `200 OK` |
+| **End-of-term burst (`GET /grades` + `GET /analytics/overview`)** | Ramp 2→12→0 VUs (20s) | **25.25 ms** | **79.76 ms** | **111.15 ms** | 306.89 ms | Combined pair duration; 100% `200 OK` |
+
+### Mid-Run Resource & PostgreSQL Connection Pool Snapshot
+
+| Component | CPU % (t+25s) | Memory / RSS | PostgreSQL `pg_stat_activity` |
+| --- | ---: | ---: | --- |
+| `edutrack-classroom-db` | 5.07% | 27.96 MiB | `active=1, idle=10` |
+| `edutrack-grade-db` | 4.61% | 25.16 MiB | `active=1, idle=8, idle in transaction=2` |
+| `edutrack-identity-db` | 0.01% | 16.85 MiB | `active=1, idle=10` |
+| `edutrack-student-db` | 0.31% | 13.88 MiB | `active=1, idle=10` |
+| `edutrack-activity-db` | 0.53% | 10.64 MiB | `active=1, idle=10` |
+| `edutrack-notification-db` | 0.55% | 8.10 MiB | idle |
+| `edutrack-rabbitmq` | 0.30% | 28.99 MiB | n/a |
+| **7 Spring Boot JVMs combined** | ~6.6% total | **~1,480 MB RSS** | `classroom` 304 MB, `grade` 271 MB, `student` 238 MB, `identity` 220 MB, `gateway` 204 MB, `notification` 192 MB, `activity` 51 MB |
+
+### Discovered Bottlenecks & Prioritized Follow-Ups
+
+1. **BCrypt login tail latency (`p99 = 611.77 ms` at 4 VUs on 4 cores):** Expected defensive cost, but school-wide morning bursts (>50 concurrent logins/sec) will require CPU sizing or horizontal `identity-service` replicas (feeds Sprint 26 `#72` & Sprint 27 `#83` SLO targets).
+2. **Concurrent first-insert race on `PUT /attendance/assignments/{id}/daily` (2/185 failures = 1.08%):** Two VUs creating the same unrecorded date at the exact same millisecond collided on the unique `(teaching_assignment_id, attendance_date)` constraint; add retry-on-conflict or PostgreSQL upsert handling in a follow-up reliability task.
+3. **Combined JVM memory footprint (~1.48 GB RSS across 7 JVMs):** Directly informs Sprint 26 (`#72`, `#74`) container memory limits (`-XX:MaxRAMPercentage`) before deploying the public demonstration stack.
