@@ -66,3 +66,37 @@ python3 scripts/seed-demo-data.py
 4. **Narrow viewport & screen reader check:** Verify at `360px` width (no horizontal overflow, readable font scaling, clear focus outlines on Expo Web).
 
 > **Honest evaluation boundary:** Automated tests in `mobile/tests/` validate API contracts, state hygiene, score parsing, contrast math, and accessibility metadata. Live human usability sessions with teachers, students, and guardians remain a planned user-research activity and are not claimed as completed here.
+
+---
+
+## 4. Native Mobile Verification Matrix & Expo Web Gap Analysis (Sprint 29 / #97)
+
+### Platform Execution Status (Verified Honestly)
+
+| Platform / Target | Execution Status | Evidence / Environment Notes |
+| --- | --- | --- |
+| **Expo Web (`npm run export:web` + Chromium `375×812`)** | **Verified** | `expo lint` (0 errors), `14/14` automated Node tests passing, production web bundle (`EXPO_PUBLIC_ENABLE_DEMO_ACCOUNTS=false`) exports cleanly with zero demo credentials; Space Grotesk & DM Sans packaged via `@expo-google-fonts`. |
+| **Android Emulator / Physical Android Device (`adb`)** | **Not executed in CI / awaiting owner device** | `adb devices` reported 0 attached emulators/physical devices on the Linux host during Sprint 29 automation. Code-level native fixes (`KeyboardAvoidingView` on `LoginScreen` & `TeacherGradesScreen`, 4-edge `SafeAreaView` including `"bottom"` inset) were implemented and unit-tested; manual device pass must be signed off by the owner using the checklist below. |
+| **iOS Simulator / Physical iOS Device** | **Not tested (platform unavailable)** | Linux `x86_64` host has no macOS/Xcode toolchain. Explicitly recorded as untested rather than inferred from Expo Web. |
+
+### Expo Web vs. Native Mobile Differences (Audited & Mitigated)
+
+| Area | Expo Web Behavior | Native Android / iOS Behavior | Mitigation / Follow-Up |
+| --- | --- | --- | --- |
+| **Soft Keyboard & Input Occlusion** | Desktop browser viewport does not spawn an on-screen keyboard overlay. | Native IME overlays the bottom 35–45% of the screen, obscuring `LoginScreen` password/API-host fields and lower rows of `TeacherGradesScreen`. | **Fixed in `#97`:** Wrapped `LoginScreen` and `TeacherGradesScreen` `ScrollView`s in `KeyboardAvoidingView` (`padding` on iOS, `height` on Android) with `keyboardShouldPersistTaps="handled"`. |
+| **Safe Area / Bottom Gesture Bar** | Web has zero hardware notches or system gesture bars. | Modern Android gesture navigation & iOS Home Indicator overlap bottom primary buttons when `"bottom"` edge is omitted. | **Fixed in `#97`:** Updated `App.js` `SafeAreaView` to `edges={["top", "left", "right", "bottom"]}`. |
+| **Decimal Keyboard & PT-BR Comma (`,`)** | Desktop keyboard allows both `,` and `.` freely. | On Android Gboard (PT-BR locale), `keyboardType="decimal-pad"` exposes `,` on some OEMs and `.` on others; some Samsung/AOSP keyboards omit `,` unless locale matches. | `parseGradeInput()` accepts **both** `,` and `.` seamlessly (`mobile/tests/academicHelpers.test.mjs`). Owner must confirm comma/dot key availability on target Android OEM keyboard during manual QA. |
+| **Localhost / LAN Networking** | `localhost:8080..8086` resolves directly to host loopback. | Android Emulator requires `10.0.2.2`; physical phones over Expo Go require host LAN IP (`EXPO_PUBLIC_API_HOST` or API settings panel) and firewall rules allowing ports `8080..8086`. | Verified via `setApiHost` / `setGatewayUrl` unit tests (`mobile/tests/api.test.mjs`). |
+| **Bundled Fonts (`useFonts`)** | Loads bundled `.ttf` via CSS `@font-face` synchronously from local server. | `useFonts({ DMSans_400Regular, DMSans_700Bold, SpaceGrotesk_700Bold })` returns `null` briefly while native font assets register; `error` fallback prevents infinite blank screen. | Verified font asset wiring in `App.js`; confirm cold-start rendering on physical Android. |
+| **Screen Readers (TalkBack / VoiceOver)** | DOM ARIA semantics inspected in browser. | Native TalkBack/VoiceOver rely on `accessibilityRole`, `accessibilityLabel`, `accessibilityHint`, `accessibilityState`, and `accessibilityLiveRegion` (all audited across screens). | Automated metadata checks pass (`mobile/tests/accessibility.test.mjs`); real TalkBack swipe-order & announcement check remains manual on Android device. |
+
+### Owner Physical-Device / Android Emulator Sign-Off Checklist
+
+Run on a connected Android device (`adb devices` shows device) or Android Studio AVD with synthetic data only:
+
+1. Start local stack (`./scripts/edutrack.sh start --backend-only --seed`) and launch `cd mobile && EXPO_PUBLIC_API_HOST=10.0.2.2 npm run android` (or LAN IP for Expo Go).
+2. **Login screen:** Tap Email & Password -> verify soft keyboard does not hide **Sign in** button; expand **API settings** -> verify host input stays scrollable above keyboard.
+3. **Student screen:** Verify Space Grotesk headings & DM Sans body render; open a subject -> verify `0.0` vs `—` (pending) and *"How was my average calculated?"* toggle.
+4. **Guardian screen:** Switch between two linked synthetic dependents -> confirm zero flash of previous dependent's grades; confirm bottom button clears system navigation bar.
+5. **Teacher Grades screen:** Tap bottom student's `decimal-pad` input -> verify `KeyboardAvoidingView` keeps input visible, enter `7,5` or `7.5`, save, toggle airplane mode -> verify unsaved entries remain intact with clear error banner.
+6. **TalkBack check:** Enable Android TalkBack -> swipe through Login and Subject Detail -> confirm headings, buttons, and error alerts announce cleanly.

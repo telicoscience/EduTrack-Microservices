@@ -74,6 +74,71 @@ jobs:
         working-directory: ${{ matrix.service }}
         run: ./mvnw -B -ntp test
 
+      - name: Verify OpenAPI 3.x contract compatibility (domain services)
+        if: matrix.service != 'api-gateway'
+        run: |
+          python3 scripts/check-openapi-contracts.py \
+            --baseline "docs/contracts/openapi/${{ matrix.service }}.json" \
+            --candidate "${{ matrix.service }}/target/openapi/${{ matrix.service }}.json"
+
+  testcontainers-integration:
+    name: Testcontainers PG16/RabbitMQ (${{ matrix.service }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        service:
+          - identity-service
+          - student-service
+          - classroom-service
+          - activity-service
+          - grade-service
+          - notification-service
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Resolve Maven dependencies (bounded retry on transient registry HTTP 429)
+        working-directory: ${{ matrix.service }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x mvnw
+          max_attempts=3
+          delay=10
+          attempt=1
+          while true; do
+            log_file="$(mktemp)"
+            if ./mvnw -B -ntp dependency:go-offline -Pintegration-tc >"$log_file" 2>&1; then
+              rm -f "$log_file"
+              break
+            fi
+            cat "$log_file"
+            if (( attempt < max_attempts )) && grep -qiE "status code: 429|HTTP 429|Too Many Requests|Connection reset|Read timed out|503 Service Unavailable" "$log_file"; then
+              rm -f "$log_file"
+              echo "::warning::Transient Maven registry failure on attempt ${attempt}/${max_attempts}; retrying in ${delay}s..."
+              sleep "$delay"
+              delay=$((delay * 3))
+              attempt=$((attempt + 1))
+            else
+              rm -f "$log_file"
+              exit 1
+            fi
+          done
+
+      - name: Run PostgreSQL 16 / RabbitMQ 3 Testcontainers suite
+        working-directory: ${{ matrix.service }}
+        run: ./mvnw -B -ntp verify -Pintegration-tc -Dtest=NONE -Dsurefire.failIfNoSpecifiedTests=false
+
   frontend-web:
     name: EduTrack Web (lint, test, build)
     runs-on: ubuntu-latest
@@ -132,6 +197,11 @@ jobs:
 
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh
+
+      - name: Validate OpenAPI contract baselines and negative breaking-change checks
+        run: |
+          python3 scripts/test-openapi-contracts.py
+          python3 scripts/check-openapi-contracts.py --validate-dir docs/contracts/openapi
 
       - name: Validate Docker Compose manifests
         env:

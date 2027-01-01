@@ -68,3 +68,20 @@ test("all Boletim+ screens include screen-reader accessibilityRole metadata", ()
     );
   }
 });
+
+test("text-input screens use KeyboardAvoidingView and App protects all four SafeArea edges", () => {
+  const rootDir = path.resolve(import.meta.dirname, "..");
+  const appSource = fs.readFileSync(path.join(rootDir, "App.js"), "utf8");
+  assert.ok(
+    appSource.includes('"bottom"') && appSource.includes("SafeAreaView"),
+    "App.js must protect bottom safe-area inset for gesture-navigation Android/iOS devices"
+  );
+
+  for (const screen of ["LoginScreen.js", "TeacherGradesScreen.js"]) {
+    const src = fs.readFileSync(path.join(rootDir, "src/screens", screen), "utf8");
+    assert.ok(
+      src.includes("KeyboardAvoidingView"),
+      `${screen} must wrap TextInput forms in KeyboardAvoidingView for native keyboards`
+    );
+  }
+});
