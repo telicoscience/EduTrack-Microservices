@@ -1,12 +1,11 @@
-import { test } from "node:test";
+import { test } from "./browser.js";
 import assert from "node:assert/strict";
-import { chromium } from "playwright";
 import { getNavigationItems } from "../src/navigation/roleNavigation.js";
 import { env } from "node:process";
 
 const base = env.EDUTRACK_WEB_URL || "http://localhost:5173";
 async function open(
-  t,
+  page,
   role = "MANAGER",
   report = () => ({
     items: [],
@@ -15,13 +14,7 @@ async function open(
     refreshedAt: new Date().toISOString(),
   }),
 ) {
-  const browser = await chromium.launch({
-    executablePath: env.CHROMIUM_PATH || undefined,
-  });
-  t.after(() => browser.close());
-  const page = await browser.newPage({
-    viewport: { width: 1440, height: 960 },
-  });
+  await page.setViewportSize({ width: 1440, height: 960 });
   page.setDefaultTimeout(5000);
   await page.addInitScript((role) => {
     localStorage.setItem("edutrack_access_token", "synthetic");
@@ -62,8 +55,8 @@ async function fits(page) {
     0,
   );
 }
-test("manager destinations, menu focus, deep link and sign out", async (t) => {
-  const p = await open(t);
+test("manager destinations, menu focus, deep link and sign out", async (t, page) => {
+  const p = await open(page);
   await p.goto(base + "/students");
   await p.reload();
   await p.locator(".rail a[aria-current=page]").waitFor();
@@ -102,8 +95,8 @@ test("manager destinations, menu focus, deep link and sign out", async (t) => {
   );
 });
 for (const role of ["TEACHER", "STUDENT", "GUARDIAN"])
-  test(role + " cannot open manager forms", async (t) => {
-    const p = await open(t, role);
+  test(role + " cannot open manager forms", async (t, page) => {
+    const p = await open(page, role);
     await p.goto(base + "/students/new");
     await p.getByRole("heading", { name: "Access Restricted" }).waitFor();
     assert.equal(await p.locator(".management").count(), 0);
@@ -143,9 +136,9 @@ function fixture() {
   };
 }
 
-test("read-only queue, search, details and stale refresh", async (t) => {
+test("read-only queue, search, details and stale refresh", async (t, page) => {
   let report = fixture();
-  const page = await open(t, "MANAGER", () => report);
+  await open(page, "MANAGER", () => report);
   const writes = [];
   page.on("request", (r) => {
     if (!["GET", "OPTIONS"].includes(r.method())) writes.push(r.method());
@@ -209,9 +202,9 @@ test("read-only queue, search, details and stale refresh", async (t) => {
   assert.deepEqual(writes, []);
 });
 
-test("distinguish unavailable, malformed, empty and healthy data", async (t) => {
+test("distinguish unavailable, malformed, empty and healthy data", async (t, page) => {
   let report = null;
-  const page = await open(t, "MANAGER", () => report);
+  await open(page, "MANAGER", () => report);
   await page.goto(base);
   await page.getByText(/Supervisão indisponível/).waitFor();
   const refresh = () =>
@@ -239,8 +232,8 @@ test("distinguish unavailable, malformed, empty and healthy data", async (t) => 
   assert.equal(await page.locator("meter").getAttribute("value"), "0");
 });
 
-test("isolated directory retry and keyboard access to all five shortcuts", async (t) => {
-  const page = await open(t);
+test("isolated directory retry and keyboard access to all five shortcuts", async (t, page) => {
+  await open(page);
   let failed = true;
   const calls = {};
   await page.route(/\/((teachers)|(classrooms)|(students))$/, (route) => {

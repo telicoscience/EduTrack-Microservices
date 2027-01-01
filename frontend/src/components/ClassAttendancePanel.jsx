@@ -91,13 +91,12 @@ export default function ClassAttendancePanel({
         if (controller.signal.aborted) return;
         setGrid(gridData);
         setCalendarEvents(calEvents || []);
-        setSelectedDate((prev) => {
-          if (prev) return prev;
+        if (!selectedDate) {
           const lastRecorded = gridData?.dates?.[gridData.dates.length - 1]?.attendanceDate;
           const resolved = sharedLessonDate || lastRecorded || defaultDateWithinPeriod(gridData?.periodStartDate, gridData?.periodEndDate);
           onSelectLessonDate?.(resolved);
-          return resolved;
-        });
+          setSelectedDate(resolved);
+        }
       })
       .catch((err) => {
         if (!controller.signal.aborted) {

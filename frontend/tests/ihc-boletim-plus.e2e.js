@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { env } from "node:process";
-import { test } from "node:test";
-import { chromium } from "playwright";
+import { test } from "./browser.js";
 
 // Boletim+ IHC Hardening E2E: validates real React UI against mocked microservices in Chromium.
 const base = env.EDUTRACK_WEB_URL || "http://localhost:5173";
 const run = env.EDUTRACK_DISPOSABLE === "yes";
 
-test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNRECORDED attendance, synced date, read-only supervision, formula", { skip: !run, timeout: 120000 }, async (t) => {
-  const browser = await chromium.launch({ executablePath: env.CHROMIUM_PATH || undefined });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNRECORDED attendance, synced date, read-only supervision, formula", { skip: !run, timeout: 120000 }, async (t,page) => {
+  await page.setViewportSize({width:1440,height:960});
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -418,10 +415,8 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   assert.deepEqual(errors, []);
 });
 
-test("Issue #44 regression: Attendance stays accessible when activity-service returns 401 and grade-service returns 403", { skip: !run, timeout: 120000 }, async (t) => {
-  const browser = await chromium.launch({ executablePath: env.CHROMIUM_PATH || undefined });
-  t.after(() => browser.close());
-  const page = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+test("Issue #44 regression: Attendance stays accessible when activity-service returns 401 and grade-service returns 403", { skip: !run, timeout: 120000 }, async (t,page) => {
+  await page.setViewportSize({width:1440,height:960});
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -143,3 +143,48 @@ jobs:
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.full.yml config --quiet
           docker compose -f docker-compose.full.yml --profile https config --quiet
+
+  web-journeys:
+    name: Chromium journeys and accessibility
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      EDUTRACK_WEB_URL: http://127.0.0.1:5180
+      EDUTRACK_DISPOSABLE: "yes"
+      VITE_ENABLE_DEMO_ACCOUNTS: "true"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Verify evidence capture with an isolated intentional failure
+        run: |
+          mkdir -p test-results
+          if node --test tests/artifact-probe.js >test-results/probe.log 2>&1; then exit 1; fi
+          grep -q "Intentional artifact check" test-results/probe.log
+          test -s test-results/artifact-probe/failure.png
+          unzip -tq test-results/artifact-probe/trace.zip
+      - name: Run synthetic journeys on a disposable Vite server
+        run: |
+          node_modules/.bin/vite --host 127.0.0.1 --port 5180 --strictPort >test-results/vite.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true' EXIT
+          curl --fail --retry 10 --retry-connrefused --retry-delay 1 "$EDUTRACK_WEB_URL" -o /dev/null
+          node --test --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=junit --test-reporter-destination=test-results/junit.xml \
+            tests/manager.e2e.js tests/ihc-boletim-plus.e2e.js
+      - name: Publish browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-journeys-${{ github.run_attempt }}
+          path: frontend/test-results/
+          retention-days: 7
+          if-no-files-found: error
