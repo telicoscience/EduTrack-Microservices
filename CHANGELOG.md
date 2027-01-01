@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 29 Quality Engineering & Performance (`#50`, `#91`–`#97`)**:
+  - Configured `jacoco-maven-plugin` across all 7 Java services with recorded line/branch baselines and critical-module targets (`#93`).
+  - Added opt-in `-Pintegration-tc` Maven profile and parallel CI job verifying real PostgreSQL 16 schemas/constraints/optimistic locks/rollbacks and real RabbitMQ 3 `grade.published` delivery + `edutrack.notifications.dlq` routing (`#91`).
+  - Added OpenAPI 3.1.0 contract snapshots (`docs/contracts/openapi/*.json`), `OpenApiContractExportTest` across all 6 domain services, and automated breaking-change gate `scripts/check-openapi-contracts.py` (`#94`).
+  - Added localhost-guarded k6 load suite (`perf/edutrack-load.js`) with isolated measured p50/p95/p99 latency, throughput, CPU/RAM, and PostgreSQL pool baselines (`#95`).
+  - Added native mobile `KeyboardAvoidingView` + 4-edge `SafeAreaView` fixes and documented honest Android/iOS/Expo Web verification matrix (`#97`).
 - **Development Cycle II Planning & Governance (`PR #137`)**: Established 12 milestones (Sprints 24–35), 14 Epics (`#45`–`#58`), 78 implementation/portfolio/discovery issues (`#59`–`#136`), plus Education Network Management Epic (`#138`, issues `#139`–`#148`), and 16 planning documents under `docs/`.
 - **Launcher Regression Suite (`#61`, `#62`)**: Added `scripts/test-edutrack.sh` (7 automated Bash regression tests covering `set -euo pipefail` polling, stale PID cleanup, process-group ownership protection, and deterministic npm lockfile synchronization).
 - **Deterministic npm Sync (`#62`)**: Added `./scripts/edutrack.sh sync-deps` and SHA-256 `package-lock.json` stamping (`node_modules/.edutrack-lock.sha256`) for `frontend/` and `mobile/`.
