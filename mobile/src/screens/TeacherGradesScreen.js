@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BoletimHeader } from "../components/BoletimHeader";
 import { Banner, FooterNote, LoadingBlock, Pill, PrimaryButton } from "../components/UiPrimitives";
 import {
@@ -180,7 +180,11 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
   return (
     <View style={styles.screen}>
       <BoletimHeader role="TEACHER" onBack={onBack} onSignOut={onSignOut} />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
           Grades
         </Text>
@@ -295,13 +299,15 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
         ) : null}
 
         <FooterNote />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
+  keyboardAvoid: { flex: 1 },
   content: { padding: SPACING.md, maxWidth: 560, width: "100%", alignSelf: "center" },
   title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
   subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm + 4 },

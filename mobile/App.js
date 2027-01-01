@@ -166,7 +166,7 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right", "bottom"]}>
         <StatusBar style="light" backgroundColor={COLORS.headerBg} />
         <AuthProvider>
           <AuthenticatedApp />

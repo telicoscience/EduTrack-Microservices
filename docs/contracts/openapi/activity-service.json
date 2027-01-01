@@ -1,0 +1,615 @@
+{
+  "components": {
+    "schemas": {
+      "ActivityRequest": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "classroomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "dueTime": {
+            "type": "string"
+          },
+          "maxScore": {
+            "maximum": 1000.0,
+            "minimum": 0.01,
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "CLOSED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teachingAssignmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 150,
+            "minLength": 0,
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "EXAM",
+              "ASSIGNMENT",
+              "PROJECT",
+              "QUIZ",
+              "PARTICIPATION",
+              "RECOVERY"
+            ],
+            "type": "string"
+          },
+          "weight": {
+            "maximum": 100.0,
+            "minimum": 0.01,
+            "type": "number"
+          }
+        },
+        "required": [
+          "academicPeriodId",
+          "classroomId",
+          "dueDate",
+          "maxScore",
+          "subjectId",
+          "title",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ActivityResponse": {
+        "properties": {
+          "academicPeriodId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "classroomId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "dueDate": {
+            "format": "date",
+            "type": "string"
+          },
+          "dueTime": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxScore": {
+            "type": "number"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "CLOSED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          },
+          "subjectId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "teachingAssignmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "EXAM",
+              "ASSIGNMENT",
+              "PROJECT",
+              "QUIZ",
+              "PARTICIPATION",
+              "RECOVERY"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "weight": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateActivityStatusRequest": {
+        "properties": {
+          "status": {
+            "enum": [
+              "DRAFT",
+              "PUBLISHED",
+              "CLOSED",
+              "CANCELLED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "name": "bearerAuth",
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Academic activities and assessments protected by role and teacher assignment scope",
+    "title": "EduTrack Activity Service API",
+    "version": "1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/activities": {
+      "get": {
+        "description": "Filter by classroomId, subjectId, academicPeriodId, teachingAssignmentId, type and/or status.",
+        "operationId": "findAll",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "classroomId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "teachingAssignmentId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "EXAM",
+                "ASSIGNMENT",
+                "PROJECT",
+                "QUIZ",
+                "PARTICIPATION",
+                "RECOVERY"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "CLOSED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List activities",
+        "tags": [
+          "Activities"
+        ]
+      },
+      "post": {
+        "description": "Validates classroomId, subjectId, academicPeriodId (and optional teachingAssignmentId) against classroom-service.",
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Register a new activity",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
+    "/activities/assignment/{teachingAssignmentId}": {
+      "get": {
+        "operationId": "findByAssignment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "teachingAssignmentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "EXAM",
+                "ASSIGNMENT",
+                "PROJECT",
+                "QUIZ",
+                "PARTICIPATION",
+                "RECOVERY"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "CLOSED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List activities by teaching assignment",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
+    "/activities/classroom/{classroomId}": {
+      "get": {
+        "operationId": "findByClassroom",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "classroomId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "academicPeriodId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "EXAM",
+                "ASSIGNMENT",
+                "PROJECT",
+                "QUIZ",
+                "PARTICIPATION",
+                "RECOVERY"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "CLOSED",
+                "CANCELLED"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List activities by classroom",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
+    "/activities/{id}": {
+      "delete": {
+        "description": "Marks the activity CANCELLED while preserving historical records.",
+        "operationId": "cancel",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Cancel an activity",
+        "tags": [
+          "Activities"
+        ]
+      },
+      "get": {
+        "operationId": "findById",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Get activity by ID",
+        "tags": [
+          "Activities"
+        ]
+      },
+      "put": {
+        "operationId": "update",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ActivityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Update an activity",
+        "tags": [
+          "Activities"
+        ]
+      }
+    },
+    "/activities/{id}/status": {
+      "patch": {
+        "description": "Supports DRAFT -> PUBLISHED -> CLOSED and cancellation.",
+        "operationId": "updateStatus",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateActivityStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Transition activity status",
+        "tags": [
+          "Activities"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "servers": [
+    {
+      "description": "activity-service baseline",
+      "url": "http://localhost:8083"
+    }
+  ],
+  "tags": [
+    {
+      "description": "Assessment and academic activity registration linked to classroom-service IDs",
+      "name": "Activities"
+    }
+  ]
+}

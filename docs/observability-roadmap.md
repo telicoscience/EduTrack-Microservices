@@ -36,3 +36,4 @@
 - **Zero PII in telemetry**: Metric labels and trace attributes must never contain student names, CPFs, emails, scores, or raw authorization tokens (aligned with `#70`).
 - **Internal exposure only**: `/actuator/prometheus` and full health details must never be exposed on public internet-facing ingress routes.
 - **Reproducible local observability**: An optional Docker Compose observability profile (`--profile observability`) lets the owner inspect Prometheus, Grafana, and Loki locally without weighing down everyday feature development.
+- **Measured Performance Baseline (`#95`)**: Isolated local k6 load testing (`perf/edutrack-load.js`, 3,797 requests at 89.7 req/s) recorded `p95 = 102.32 ms` overall HTTP latency, `p95 = 376.97 ms` for BCrypt login, `p95 = 58.20 ms` for grade batch saves, and `~1.48 GB` combined RSS across all 7 JVMs — providing empirical inputs for Sprint 27 SLO definitions (`#83`) (see `docs/quality-engineering-roadmap.md` §8).

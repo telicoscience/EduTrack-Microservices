@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { BoletimHeader } from "../components/BoletimHeader";
 import { Banner, FooterNote, PrimaryButton } from "../components/UiPrimitives";
 import { useAuth } from "../context/AuthContext";
@@ -74,7 +74,11 @@ export function LoginScreen() {
   return (
     <View style={styles.screen}>
       <BoletimHeader />
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoid}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
+        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <Text style={styles.title} accessibilityRole="header">
           Sign In
         </Text>
@@ -184,7 +188,8 @@ export function LoginScreen() {
         ) : null}
 
         <FooterNote />
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -193,6 +198,9 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: COLORS.canvasBg,
+  },
+  keyboardAvoid: {
+    flex: 1,
   },
   content: {
     padding: SPACING.md,
