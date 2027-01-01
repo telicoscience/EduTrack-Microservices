@@ -43,3 +43,11 @@ estudante-lab.json
 
 # TLS certificates for local HTTPS testing
 deploy/certs/
+
+# Terraform state, lock/provider cache and local operator tfvars
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+tfplan
+infra/terraform/backend.tf
