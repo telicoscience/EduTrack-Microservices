@@ -1,0 +1,106 @@
+.management nav,
+.management dialog {
+  color: #14234a;
+  background: white;
+  padding: 14px 18px;
+}
+.management nav,
+.manager-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.management nav a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 11px;
+  min-height: 44px;
+  font-size: 0.93rem;
+  overflow-wrap: anywhere;
+}
+.management nav svg {
+  flex: none;
+}
+.management nav .brand {
+  gap: 0;
+  padding: 12px;
+}
+.management h2 {
+  font:
+    700 0.72rem "DM Sans Variable",
+    sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin: 20px 14px 6px;
+}
+.management button {
+  background: #edf2ff;
+  color: var(--accent);
+  border: none;
+  border-radius: 12px;
+  min-height: 44px;
+  padding: 8px 14px;
+  font-weight: 700;
+}
+.management dialog {
+  border: none;
+  width: min(330px, 94vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  overscroll-behavior: contain;
+}
+.management dialog::backdrop {
+  background: #14234a66;
+}
+.management .rail {
+  display: none;
+}
+@media (max-width: 520px) {
+  .manager-account span {
+    display: none;
+  }
+  .management nav {
+    padding: 8px;
+  }
+  .management nav .brand {
+    font-size: 1.18rem;
+    padding: 0;
+  }
+  .management button {
+    padding: 8px;
+  }
+}
+@media (min-width: 1101px) {
+  .orbit.manager {
+    padding-left: 236px;
+  }
+  .management nav {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 236px;
+    overflow: auto;
+    flex-direction: column;
+    align-items: stretch;
+    border-right: 1px solid var(--line);
+    z-index: 5;
+  }
+  .management .rail {
+    display: block;
+    margin-bottom: auto;
+  }
+  .management .menu-trigger {
+    display: none;
+  }
+  .manager-account {
+    border-top: 1px solid var(--line);
+    padding: 14px 8px 0;
+  }
+}
+.management .rail a {
+  padding-inline: 10px;
+  gap: 9px;
+}

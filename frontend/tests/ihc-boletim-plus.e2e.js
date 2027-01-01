@@ -393,7 +393,7 @@ test("Boletim+ IHC P0/P1 hardening: shared device, GOV.UK errors, 207 batch, UNR
   await page.locator("form button[type=submit]").click();
   await page.waitForURL(base + "/");
   assert.equal(currentRole, "MANAGER");
-  await page.getByText(/Quais turmas precisam de atenção hoje/).waitFor();
+  await page.getByText(/Supervisão dos diários/).waitFor();
   await page.getByRole("button", { name: "Atualizar relatório (somente leitura)" }).click();
   await page.getByText(/HORIZONTE · 8º Ano B/).waitFor();
   assert.equal(attendanceWriteCount, 1, "Supervision refresh must execute 0 attendance writes");
