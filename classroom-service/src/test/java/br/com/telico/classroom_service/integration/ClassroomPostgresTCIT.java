@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -40,9 +42,16 @@ import br.com.telico.classroom_service.model.AcademicPeriod;
 import br.com.telico.classroom_service.model.AcademicPeriodStatus;
 import br.com.telico.classroom_service.model.AcademicPeriodType;
 import br.com.telico.classroom_service.model.Classroom;
+import br.com.telico.classroom_service.model.Subject;
+import br.com.telico.classroom_service.model.Teacher;
+import br.com.telico.classroom_service.model.TeachingAssignment;
+import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
 import br.com.telico.classroom_service.repository.AcademicPeriodRepository;
+import br.com.telico.classroom_service.repository.AttendanceSessionRepository;
 import br.com.telico.classroom_service.repository.ClassroomRepository;
 import br.com.telico.classroom_service.repository.EnrollmentRepository;
+import br.com.telico.classroom_service.repository.SubjectRepository;
+import br.com.telico.classroom_service.repository.TeacherRepository;
 import br.com.telico.classroom_service.repository.TeachingAssignmentRepository;
 
 @Testcontainers
@@ -62,7 +71,8 @@ class ClassroomPostgresTCIT {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("spring.datasource.driver-class-name", () -> "org.postgresql.Driver");
-        registry.add("spring.jpa.hibernate.ddl-auto", () -> "create");
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "validate");
+        registry.add("spring.flyway.enabled", () -> "true");
         registry.add("spring.jpa.show-sql", () -> "false");
         registry.add("app.jwt.secret", () -> "edutrack-dev-jwt-secret-change-in-production-min-32-bytes");
         registry.add("app.jwt.issuer", () -> "edutrack-identity-service");
@@ -83,6 +93,15 @@ class ClassroomPostgresTCIT {
     @Autowired
     private AcademicPeriodRepository academicPeriodRepository;
 
+    @Autowired
+    private AttendanceSessionRepository attendanceSessionRepository;
+
+    @Autowired
+    private SubjectRepository subjectRepository;
+
+    @Autowired
+    private TeacherRepository teacherRepository;
+
     @MockitoBean
     private StudentServiceClient studentServiceClient;
 
@@ -92,9 +111,12 @@ class ClassroomPostgresTCIT {
 
     @BeforeEach
     void setUp() {
+        attendanceSessionRepository.deleteAll();
         enrollmentRepository.deleteAll();
         teachingAssignmentRepository.deleteAll();
         classroomRepository.deleteAll();
+        subjectRepository.deleteAll();
+        teacherRepository.deleteAll();
         academicPeriodRepository.deleteAll();
 
         classroomA = classroomRepository.save(new Classroom(null, "A", "9th Grade", 2026, "Morning", 1));
@@ -168,5 +190,152 @@ class ClassroomPostgresTCIT {
                 .andExpect(jsonPath("$.status").value(503));
 
         assertThat(enrollmentRepository.count()).isZero();
+    }
+
+    @Test
+    void enforcesClassroomCapacityWithoutOverbookingUnderConcurrentPostgresWrites() throws Exception {
+        doNothing().when(studentServiceClient).verifyStudentExists(anyLong());
+
+        Classroom tightRoom = classroomRepository.save(new Classroom(null, "C", "9th Grade", 2026, "Morning", 2));
+        int racers = 5;
+        ExecutorService pool = Executors.newFixedThreadPool(racers);
+        CountDownLatch gate = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+
+        for (int i = 0; i < racers; i++) {
+            final long studentId = 700L + i;
+            futures.add(pool.submit(() -> {
+                gate.await();
+                MvcResult res = mockMvc.perform(post("/enrollments")
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "studentId": %d,
+                                          "classroomId": %d,
+                                          "academicPeriodId": %d
+                                        }
+                                        """.formatted(studentId, tightRoom.getId(), period.getId())))
+                        .andReturn();
+                return res.getResponse().getStatus();
+            }));
+        }
+
+        gate.countDown();
+        int created = 0;
+        int rejected = 0;
+        for (Future<Integer> f : futures) {
+            int code = f.get();
+            if (code == 201) created++;
+            else if (code == 400 || code == 409) rejected++;
+        }
+        pool.shutdown();
+
+        assertThat(created).isEqualTo(2);
+        assertThat(rejected).isEqualTo(racers - 2);
+        assertThat(enrollmentRepository.count()).isEqualTo(2);
+    }
+
+    @Test
+    void preventsDuplicateDailyAttendanceUnderConcurrencyAndBlocksClosedPeriodMutations() throws Exception {
+        doNothing().when(studentServiceClient).verifyStudentExists(anyLong());
+
+        Subject math = subjectRepository.save(new Subject(null, "MAT-TC", "Matemática", null, 80, true));
+        Teacher teacher = teacherRepository.save(new Teacher(
+                null, "PROF-TC-01", "Docente PG", "docente-pg@edutrack.local", "Matemática", null, true
+        ));
+        TeachingAssignment assignment = new TeachingAssignment(
+                null, teacher, classroomB, math, period, 4,
+                LocalDate.of(2026, 2, 1), LocalDate.of(2026, 12, 15), TeachingAssignmentStatus.ACTIVE
+        );
+        assignment.setActiveAssignmentKey(TeachingAssignment.buildActiveKey(
+                teacher.getId(), classroomB.getId(), math.getId(), period.getId()
+        ));
+        assignment = teachingAssignmentRepository.save(assignment);
+
+        // Enroll synthetic student 801
+        mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "studentId": 801,
+                                  "classroomId": %d,
+                                  "academicPeriodId": %d
+                                }
+                                """.formatted(classroomB.getId(), period.getId())))
+                .andExpect(status().isCreated());
+
+        // 4 concurrent PUT /daily on the same (assignmentId, attendanceDate) must never create duplicate sessions
+        final Long assignmentId = assignment.getId();
+        int threads = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch gate = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            futures.add(pool.submit(() -> {
+                gate.await();
+                MvcResult res = mockMvc.perform(put("/attendance/assignments/{id}/daily", assignmentId)
+                                .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "attendanceDate": "2026-03-12",
+                                          "teachingPeriods": 2,
+                                          "entries": [
+                                            { "studentId": 801, "status": "PRESENT" }
+                                          ]
+                                        }
+                                        """))
+                        .andReturn();
+                return res.getResponse().getStatus();
+            }));
+        }
+
+        gate.countDown();
+        int okCount = 0;
+        for (Future<Integer> f : futures) {
+            int status = f.get();
+            assertThat(status).isIn(200, 409);
+            if (status == 200) okCount++;
+        }
+        pool.shutdown();
+
+        assertThat(okCount).isGreaterThanOrEqualTo(1);
+        assertThat(attendanceSessionRepository.count()).isEqualTo(1);
+
+        // Closing the academic period blocks both new enrollments and attendance edits
+        mockMvc.perform(patch("/academic-periods/{id}/status", period.getId())
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"CLOSED\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/enrollments")
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "studentId": 802,
+                                  "classroomId": %d,
+                                  "academicPeriodId": %d
+                                }
+                                """.formatted(classroomB.getId(), period.getId())))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/attendance/assignments/{id}/daily", assignmentId)
+                        .header(HttpHeaders.AUTHORIZATION, TestJwtFactory.managerBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "attendanceDate": "2026-03-13",
+                                  "teachingPeriods": 2,
+                                  "entries": [
+                                    { "studentId": 801, "status": "ABSENT" }
+                                  ]
+                                }
+                                """))
+                .andExpect(status().isBadRequest());
     }
 }

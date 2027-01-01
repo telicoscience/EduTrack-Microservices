@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 28 Data Reliability & Disaster Recovery (`#49`, `#85`–`#90`)**:
+  - Replaced Hibernate `ddl-auto=update` with Flyway versioned SQL migrations (`V1__baseline.sql` across all 6 domain databases + `V2__outbox_events.sql` in `grade-service`) and `ddl-auto=validate`, documented in [ADR 0005](docs/adr/0005-database-migrations-flyway.md) and verified on fresh & pre-existing PostgreSQL 16 databases (`#85`).
+  - Added automated AES-256-CBC + PBKDF2 encrypted 6-database backup pipeline (`scripts/backup-postgres.sh`), disposable restore & cross-service integrity drill (`scripts/restore-drill.sh`, `scripts/test-dr-pipeline.sh` — verified 2s backup, 6s 6-DB restore, 0 orphans), and formal RPO/RTO/restoration runbook in `docs/disaster-recovery-plan.md` (`#86`, `#87`, `#88`).
+  - Implemented Polling Transactional Outbox (`OutboxEvent`, `OutboxRelayWorker`, `V2__outbox_events.sql`) in `grade-service` with [ADR 0006](docs/adr/0006-transactional-outbox-pattern.md) and real PostgreSQL 16 + RabbitMQ 3 broker-outage recovery test `GradeOutboxRelayTCIT` (`#89`).
+  - Added real PostgreSQL 16 concurrency invariant tests (classroom capacity without overbooking, duplicate daily attendance prevention, closed-period protection) in `ClassroomPostgresTCIT` and read-only cross-service reconciliation checker `scripts/reconcile-academic-data.sh` (`#90`).
 - **Sprint 30 Human-Computer Interaction, Web UX & Orbit Design System (`#51`, `#98`, `#101`, `#102`, `#182`, `#183`, `#184`)**:
   - Consolidated EduTrack Orbit tokens 1-to-1 across Web (`frontend/src/Orbit.css`) and Mobile (`mobile/src/theme/tokens.js` + `EmptyState`), documenting all 15 component/state categories & WCAG 2.2 AA contrast in `docs/orbit.md` with cross-platform token sync checks (`#101`).
   - Replaced teacher grade entry with a 4-term annual spreadsheet gradebook (`Estudante | 1º bim. | 2º bim. | 3º bim. | 4º bim. | Média anual | Recuperação | Média final`) with visible pre-hover editable affordances, sticky student + registration, keyboard navigation (`Enter`/`Arrow*`/`Escape`), and honest `Pendente` annual state (`#182`).

@@ -192,8 +192,12 @@ jobs:
 
       - name: Validate shell script syntax and ShellCheck
         run: |
-          bash -n scripts/edutrack.sh scripts/test-edutrack.sh scripts/qa-classroom.sh
-          shellcheck -x scripts/edutrack.sh scripts/test-edutrack.sh
+          bash -n scripts/edutrack.sh scripts/test-edutrack.sh scripts/qa-classroom.sh \
+            scripts/backup-postgres.sh scripts/restore-drill.sh \
+            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh
+          shellcheck -x scripts/edutrack.sh scripts/test-edutrack.sh \
+            scripts/backup-postgres.sh scripts/restore-drill.sh \
+            scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh
 
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh

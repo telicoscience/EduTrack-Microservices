@@ -266,3 +266,13 @@ Database dialect: PostgreSQLDialect
 A infraestrutura de persistência está configurada e o repositório JPA já é reconhecido pela aplicação.
 
 A próxima etapa é conectar o `StudentService` ao `StudentRepository` para que os endpoints passem a utilizar dados reais do PostgreSQL.
+
+---
+
+## Evolution — Versioned SQL Migrations with Flyway (Sprint 28 / #85)
+
+As of Sprint 28 ([ADR 0005](adr/0005-database-migrations-flyway.md)), **all six domain microservices** (`identity-service`, `student-service`, `classroom-service`, `activity-service`, `grade-service`, `notification-service`) have replaced `spring.jpa.hibernate.ddl-auto=update` with **Flyway versioned migrations** (`src/main/resources/db/migration/V1__baseline.sql` and forward-only `V2+` scripts) and **`spring.jpa.hibernate.ddl-auto=validate`** in runtime PostgreSQL profiles.
+
+- **Database-per-service preserved:** Each microservice owns its own PostgreSQL 16 database and `flyway_schema_history` table.
+- **Pre-existing DB upgrade safety:** `spring.flyway.baseline-on-migrate=true` and `spring.flyway.baseline-version=1` allow previously Hibernate-initialized databases to adopt Flyway cleanly without losing rows.
+- **Automated verification:** Every domain service verifies `V1__baseline.sql` against real PostgreSQL 16 with `ddl-auto=validate` in `-Pintegration-tc` (`*TCIT.java`), plus `FlywayBaselineUpgradeTCIT` validates upgrading pre-existing populated Hibernate schemas.
