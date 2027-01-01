@@ -1,0 +1,457 @@
+/* EduTrack Orbit Shared On-Screen & Printable A4 School Report Card (#184) */
+
+.report-doc-shell {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.report-doc-shell > * {
+  min-width: 0;
+}
+
+.report-doc-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.report-doc-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.school-report-document {
+  background: var(--orbit-surface, #ffffff);
+  border: 1.5px solid var(--orbit-line, #e3e8f2);
+  border-radius: 20px;
+  padding: 20px;
+  color: var(--orbit-ink, #14234a);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.school-report-document.report-doc-print-preview {
+  max-width: 210mm;
+  margin-inline: auto;
+  border: 2px solid #14234a;
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(20, 35, 74, 0.14);
+  padding: 18px 20px;
+}
+
+.report-doc-preview-banner {
+  background: var(--orbit-cobalt-soft, #edf2ff);
+  color: var(--orbit-cobalt-dark, #1536a4);
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.report-doc-header {
+  border-bottom: 2px solid var(--orbit-ink, #14234a);
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.report-doc-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.report-doc-school {
+  font-family: var(--orbit-font-display, "Space Grotesk Variable", sans-serif);
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.report-doc-scope {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--orbit-cobalt-dark, #1536a4);
+}
+
+.report-doc-identity-box {
+  background: var(--orbit-canvas, #f6f8fc);
+  border: 1.5px solid var(--orbit-cobalt, #214cdb);
+  border-radius: 14px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+
+.report-doc-student-name {
+  font-family: var(--orbit-font-display, "Space Grotesk Variable", sans-serif);
+  font-size: 1.28rem;
+  font-weight: 700;
+  margin: 0;
+  color: var(--orbit-ink, #14234a);
+  overflow-wrap: anywhere;
+}
+
+.report-doc-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.report-doc-meta-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-doc-meta-grid dt {
+  font-size: 0.74rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--orbit-muted, #536488);
+  font-weight: 700;
+}
+
+.report-doc-meta-grid dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--orbit-ink, #14234a);
+  overflow-wrap: anywhere;
+}
+
+.report-doc-units {
+  margin: 0 0 10px;
+  font-size: 0.84rem;
+  color: var(--orbit-muted, #536488);
+}
+
+.report-doc-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--orbit-line, #e3e8f2);
+  border-radius: 12px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.report-doc-table-wrap:focus-visible {
+  outline: 3px solid var(--orbit-focus-ring, #1646ad);
+  outline-offset: 2px;
+}
+
+.report-doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-doc-table caption {
+  text-align: left;
+  padding: 10px 12px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--orbit-ink, #14234a);
+  background: var(--orbit-canvas, #f6f8fc);
+  border-bottom: 1px solid var(--orbit-line, #e3e8f2);
+}
+
+.report-doc-table thead th {
+  background: var(--orbit-canvas, #f6f8fc);
+  color: var(--orbit-ink, #14234a);
+  font-weight: 700;
+  text-align: center;
+  padding: 10px 8px;
+  border-bottom: 2px solid var(--orbit-line, #e3e8f2);
+  border-right: 1px solid var(--orbit-line, #e3e8f2);
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.report-doc-table thead th:first-child {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--orbit-canvas, #f6f8fc);
+  min-width: 148px;
+}
+
+.report-doc-table tbody th[scope="row"] {
+  text-align: left;
+  padding: 10px 10px;
+  border-bottom: 1px solid var(--orbit-line, #e3e8f2);
+  border-right: 1px solid var(--orbit-line, #e3e8f2);
+  background: var(--orbit-surface, #ffffff);
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  font-weight: 700;
+  color: var(--orbit-ink, #14234a);
+  min-width: 148px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+}
+
+.report-doc-table tbody td {
+  text-align: center;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--orbit-line, #e3e8f2);
+  border-right: 1px solid var(--orbit-line, #e3e8f2);
+  vertical-align: middle;
+}
+
+.report-doc-table tbody tr:nth-child(even) td,
+.report-doc-table tbody tr:nth-child(even) th[scope="row"] {
+  background: #fafcff;
+}
+
+.report-doc-subject-link {
+  color: var(--orbit-cobalt-dark, #1536a4);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-doc-subject-link:hover {
+  color: var(--orbit-cobalt, #214cdb);
+}
+
+.report-doc-subject-cta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--orbit-muted, #536488);
+  text-decoration: none;
+}
+
+.report-doc-cell-zero {
+  font-weight: 700;
+  color: var(--orbit-danger-text, #9f1239);
+}
+
+.report-doc-cell-muted {
+  color: var(--orbit-muted, #536488);
+}
+
+.report-doc-cell-strong {
+  font-weight: 700;
+}
+
+.report-doc-situation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+
+.report-doc-situation-good {
+  background: var(--orbit-success-bg, #dcfce7);
+  color: var(--orbit-success-text, #065f46);
+}
+
+.report-doc-situation-warn {
+  background: var(--orbit-warning-bg, #fef0c7);
+  color: var(--orbit-warning-text, #713f12);
+}
+
+.report-doc-situation-danger {
+  background: var(--orbit-danger-bg, #fff1f2);
+  color: var(--orbit-danger-text, #9f1239);
+}
+
+.report-doc-situation-muted {
+  background: var(--orbit-canvas, #f6f8fc);
+  color: var(--orbit-ink, #14234a);
+}
+
+.report-doc-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--orbit-line, #e3e8f2);
+  display: grid;
+  gap: 10px;
+}
+
+.report-doc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 0.8rem;
+  color: var(--orbit-ink, #14234a);
+}
+
+.report-doc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.report-doc-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 0.82rem;
+  color: var(--orbit-muted, #536488);
+  display: grid;
+  gap: 4px;
+}
+
+.report-doc-disclaimer {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--orbit-ink, #14234a);
+  background: var(--orbit-canvas, #f6f8fc);
+  border-left: 3px solid var(--orbit-ink, #14234a);
+  padding: 8px 12px;
+  border-radius: 0 8px 8px 0;
+}
+
+@media (max-width: 640px) {
+  .school-report-document {
+    padding: 14px 12px;
+  }
+  .report-doc-table thead th:first-child,
+  .report-doc-table tbody th[scope="row"] {
+    min-width: 124px;
+    max-width: 164px;
+  }
+}
+
+/* A4 Portrait Print Stylesheet (#184) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  body,
+  .orbit,
+  .orbit.manager {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding-left: 0 !important;
+    margin: 0 !important;
+  }
+
+  .orbit-main,
+  .orbit-portal {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print,
+  .management,
+  .orbit-nav,
+  .orbit-header,
+  .skip-link,
+  .orbit-back,
+  nav,
+  form,
+  .report-doc-toolbar,
+  .report-doc-preview-banner,
+  .report-doc-subject-cta {
+    display: none !important;
+  }
+
+  .school-report-document,
+  .school-report-document.report-doc-print-preview {
+    max-width: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    color: #000000 !important;
+  }
+
+  .report-doc-header {
+    border-bottom: 2px solid #000000 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .report-doc-identity-box {
+    background: #ffffff !important;
+    border: 1.5px solid #000000 !important;
+  }
+
+  .report-doc-table-wrap {
+    overflow: visible !important;
+    border: 1px solid #000000 !important;
+    border-radius: 0 !important;
+  }
+
+  .report-doc-table {
+    font-size: 9pt !important;
+    width: 100% !important;
+  }
+
+  .report-doc-table thead {
+    display: table-header-group !important;
+  }
+
+  .report-doc-table tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .report-doc-table thead th,
+  .report-doc-table tbody th[scope="row"],
+  .report-doc-table tbody td {
+    position: static !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #333333 !important;
+    padding: 5px 4px !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    overflow-wrap: break-word !important;
+  }
+
+  .report-doc-subject-link {
+    color: #000000 !important;
+    text-decoration: none !important;
+  }
+
+  .report-doc-situation {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #000000 !important;
+    padding: 2px 5px !important;
+  }
+
+  .report-doc-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border-top: 1px solid #000000 !important;
+  }
+
+  .report-doc-disclaimer {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-left: 3px solid #000000 !important;
+  }
+}
