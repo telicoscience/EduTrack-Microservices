@@ -52,7 +52,8 @@ class JwtTokenServiceTest {
         user.setRole(UserRole.STUDENT);
 
         String validToken = issuer.issueToken(user).token();
-        String tampered = validToken.substring(0, validToken.length() - 2) + "xx";
+        char flippedLastChar = validToken.charAt(validToken.length() - 1) == 'A' ? 'B' : 'A';
+        String tampered = validToken.substring(0, validToken.length() - 1) + flippedLastChar;
         String expired = expiredIssuer.issueToken(user).token();
 
         assertThat(issuer.verify(tampered)).isEmpty();
