@@ -29,6 +29,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import br.com.telico.notification_service.client.ClassroomServiceClient;
 import br.com.telico.notification_service.client.ClassroomServiceClient.TeachingAssignmentSummary;
 import br.com.telico.notification_service.client.StudentServiceClient;
+import br.com.telico.notification_service.messaging.EduTrackEventMessage;
+import br.com.telico.notification_service.messaging.NotificationEventConsumer;
 import br.com.telico.notification_service.repository.NotificationPreferenceRepository;
 import br.com.telico.notification_service.repository.NotificationRepository;
 
@@ -45,6 +47,9 @@ class AnnouncementAndPreferenceIntegrationTest {
 
     @Autowired
     private NotificationRepository notificationRepository;
+
+    @Autowired
+    private NotificationEventConsumer eventConsumer;
 
     @Autowired
     private NotificationPreferenceRepository preferenceRepository;
@@ -196,5 +201,30 @@ class AnnouncementAndPreferenceIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.announcementsEnabled").value(false))
                 .andExpect(jsonPath("$.emailOptIn").value(true));
+    }
+
+    @Test
+    void deliversAttendanceAbsentAlertToActiveGuardianAndExcludesRevokedGuardian() throws Exception {
+        eventConsumer.onEvent(new EduTrackEventMessage(
+                "evt-abs-100", "attendance.absent", java.time.Instant.now(),
+                100L, null, null, null, null,
+                null, null, null, java.time.LocalDate.of(2026, 4, 20),
+                null, null, null, null,
+                10L, null, 1L, "ABSENT"
+        ));
+
+        when(studentServiceClient.getCurrentGuardianActiveStudentIds()).thenReturn(Set.of(100L));
+        mockMvc.perform(get("/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, guardianToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].eventType").value("attendance.absent"));
+
+        // Revoked guardian sees zero absence alerts
+        when(studentServiceClient.getCurrentGuardianActiveStudentIds()).thenReturn(Set.of());
+        mockMvc.perform(get("/notifications")
+                        .header(HttpHeaders.AUTHORIZATION, guardianToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
     }
 }

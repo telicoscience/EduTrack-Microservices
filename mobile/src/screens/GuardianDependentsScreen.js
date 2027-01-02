@@ -6,7 +6,7 @@ import { getAccessibleStudents, getMyActiveDependents } from "../api/boletimApi"
 import { useAuth } from "../context/AuthContext";
 import { COLORS, RADII, SPACING, TOUCH_TARGET } from "../theme/tokens";
 
-export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
+export function GuardianDependentsScreen({ onSelectDependent, onOpenCommunications, onSignOut }) {
   const { user } = useAuth();
   const [dependents, setDependents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -102,6 +102,14 @@ export function GuardianDependentsScreen({ onSelectDependent, onSignOut }) {
 
             <PrimaryButton label="Refresh list" onPress={loadDependents} secondary />
           </>
+        ) : null}
+
+        {onOpenCommunications ? (
+          <PrimaryButton
+            label="Comunicados, alertas e agenda escolar"
+            onPress={onOpenCommunications}
+            accessibilityLabel="Abrir comunicados da escola, alertas e agenda do calendário escolar"
+          />
         ) : null}
 
         <FooterNote />

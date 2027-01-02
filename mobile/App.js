@@ -15,6 +15,7 @@ import { StudentSubjectsScreen } from "./src/screens/StudentSubjectsScreen";
 import { SubjectReportDetailScreen } from "./src/screens/SubjectReportDetailScreen";
 import { GuardianDependentsScreen } from "./src/screens/GuardianDependentsScreen";
 import { GuardianReportScreen } from "./src/screens/GuardianReportScreen";
+import { FamilyCommunicationsScreen } from "./src/screens/FamilyCommunicationsScreen";
 import { TeacherClassesScreen } from "./src/screens/TeacherClassesScreen";
 import { TeacherAttendanceScreen } from "./src/screens/TeacherAttendanceScreen";
 import { TeacherGradesScreen } from "./src/screens/TeacherGradesScreen";
@@ -81,6 +82,15 @@ function AuthenticatedApp() {
   }
 
   if (user.role === "GUARDIAN") {
+    if (route.name === "FAMILY_COMMS") {
+      return (
+        <FamilyCommunicationsScreen
+          role="GUARDIAN"
+          onBack={() => setRoute({ name: "HOME", params: null })}
+          onSignOut={handleSignOut}
+        />
+      );
+    }
     if (route.name === "GUARDIAN_SUBJECT_DETAIL" && route.params) {
       return (
         <SubjectReportDetailScreen
@@ -127,6 +137,7 @@ function AuthenticatedApp() {
         onSelectDependent={(dependent, allDependents) =>
           setRoute({ name: "GUARDIAN_REPORT", params: { dependent, allDependents } })
         }
+        onOpenCommunications={() => setRoute({ name: "FAMILY_COMMS", params: null })}
         onSignOut={handleSignOut}
       />
     );

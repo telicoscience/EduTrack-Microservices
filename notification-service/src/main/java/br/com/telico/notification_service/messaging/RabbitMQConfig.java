@@ -21,6 +21,7 @@ public class RabbitMQConfig {
     public static final String ROUTING_ACTIVITY_CREATED = "activity.created";
     public static final String ROUTING_GRADE_CREATED = "grade.created";
     public static final String ROUTING_GRADE_PUBLISHED = "grade.published";
+    public static final String ROUTING_ATTENDANCE_ABSENT = "attendance.absent";
 
     @Bean
     public TopicExchange edutrackEventsExchange(
@@ -92,6 +93,13 @@ public class RabbitMQConfig {
         return BindingBuilder.bind(notificationsQueue)
                 .to(edutrackEventsExchange)
                 .with(ROUTING_GRADE_PUBLISHED);
+    }
+
+    @Bean
+    public Binding attendanceAbsentBinding(Queue notificationsQueue, TopicExchange edutrackEventsExchange) {
+        return BindingBuilder.bind(notificationsQueue)
+                .to(edutrackEventsExchange)
+                .with(ROUTING_ATTENDANCE_ABSENT);
     }
 
     @Bean
