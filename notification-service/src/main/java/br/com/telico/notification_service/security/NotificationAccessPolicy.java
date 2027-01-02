@@ -44,7 +44,7 @@ public class NotificationAccessPolicy {
         if (caller.isTeacher()) {
             List<TeachingAssignmentSummary> assignments = classroomServiceClient.getCurrentTeacherActiveAssignments();
             return candidates.stream()
-                    .filter(n -> matchesTeacherAssignments(n, assignments))
+                    .filter(n -> canTeacherView(n, assignments))
                     .toList();
         }
         if (caller.isStudent()) {
@@ -53,8 +53,7 @@ public class NotificationAccessPolicy {
                 throw new AccessDeniedException("Students can only view their own notifications");
             }
             return candidates.stream()
-                    .filter(n -> n.getAudience() == NotificationAudience.STUDENT_AND_GUARDIAN
-                            && ownStudentId.equals(n.getStudentId()))
+                    .filter(n -> canStudentView(n, ownStudentId))
                     .toList();
         }
         if (caller.isGuardian()) {
@@ -63,9 +62,7 @@ public class NotificationAccessPolicy {
                 throw new AccessDeniedException("Guardians can only view notifications of actively linked dependents");
             }
             return candidates.stream()
-                    .filter(n -> n.getAudience() == NotificationAudience.STUDENT_AND_GUARDIAN
-                            && n.getStudentId() != null
-                            && allowedStudentIds.contains(n.getStudentId()))
+                    .filter(n -> canGuardianView(n, allowedStudentIds))
                     .toList();
         }
         throw new AccessDeniedException("Unsupported role");
@@ -78,29 +75,72 @@ public class NotificationAccessPolicy {
         }
         if (caller.isTeacher()) {
             List<TeachingAssignmentSummary> assignments = classroomServiceClient.getCurrentTeacherActiveAssignments();
-            if (!matchesTeacherAssignments(notification, assignments)) {
+            if (!canTeacherView(notification, assignments)) {
                 throw new AccessDeniedException("Teachers can only access notifications within their active teaching assignments");
             }
             return;
         }
         if (caller.isStudent()) {
             Long ownStudentId = studentServiceClient.getCurrentStudentId();
-            if (notification.getAudience() != NotificationAudience.STUDENT_AND_GUARDIAN
-                    || !ownStudentId.equals(notification.getStudentId())) {
+            if (!canStudentView(notification, ownStudentId)) {
                 throw new AccessDeniedException("Students can only access their own published notifications");
             }
             return;
         }
         if (caller.isGuardian()) {
             Set<Long> allowedStudentIds = studentServiceClient.getCurrentGuardianActiveStudentIds();
-            if (notification.getAudience() != NotificationAudience.STUDENT_AND_GUARDIAN
-                    || notification.getStudentId() == null
-                    || !allowedStudentIds.contains(notification.getStudentId())) {
+            if (!canGuardianView(notification, allowedStudentIds)) {
                 throw new AccessDeniedException("Guardians can only access published notifications of actively linked dependents");
             }
             return;
         }
         throw new AccessDeniedException("Unsupported role");
+    }
+
+    private boolean canTeacherView(Notification notification, List<TeachingAssignmentSummary> assignments) {
+        if (notification.getAudience() == NotificationAudience.SCHOOL_ALL) {
+            return true;
+        }
+        if (notification.getAudience() == NotificationAudience.CLASSROOM_SCOPE) {
+            if (notification.getClassroomId() == null) {
+                return false;
+            }
+            return assignments.stream().anyMatch(a ->
+                    "ACTIVE".equalsIgnoreCase(a.status())
+                            && notification.getClassroomId().equals(a.classroomId())
+            );
+        }
+        return matchesTeacherAssignments(notification, assignments);
+    }
+
+    private boolean canStudentView(Notification notification, Long ownStudentId) {
+        if (ownStudentId == null) {
+            return false;
+        }
+        if (notification.getAudience() == NotificationAudience.SCHOOL_ALL) {
+            return notification.getStudentId() == null || ownStudentId.equals(notification.getStudentId());
+        }
+        if (notification.getAudience() == NotificationAudience.CLASSROOM_SCOPE) {
+            return notification.getStudentId() == null || ownStudentId.equals(notification.getStudentId());
+        }
+        return notification.getAudience() == NotificationAudience.STUDENT_AND_GUARDIAN
+                && ownStudentId.equals(notification.getStudentId());
+    }
+
+    private boolean canGuardianView(Notification notification, Set<Long> allowedStudentIds) {
+        // Revoked guardians (zero active student relationships) are strictly excluded from all notices
+        if (allowedStudentIds == null || allowedStudentIds.isEmpty()) {
+            return false;
+        }
+        if (notification.getAudience() == NotificationAudience.SCHOOL_ALL) {
+            return notification.getStudentId() == null || allowedStudentIds.contains(notification.getStudentId());
+        }
+        if (notification.getAudience() == NotificationAudience.CLASSROOM_SCOPE) {
+            return notification.getStudentId() == null || allowedStudentIds.contains(notification.getStudentId());
+        }
+        return notification.getAudience() == NotificationAudience.STUDENT_AND_GUARDIAN
+                && notification.getStudentId() != null
+                && allowedStudentIds.contains(notification.getStudentId());
     }
 
     private boolean matchesTeacherAssignments(Notification notification, List<TeachingAssignmentSummary> assignments) {

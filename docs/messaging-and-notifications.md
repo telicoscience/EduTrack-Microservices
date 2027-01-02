@@ -125,3 +125,27 @@ To eliminate dual-write event loss between PostgreSQL and RabbitMQ (when the bro
 - **Relay & exponential backoff (`OutboxRelayWorker`):** Polls eligible `PENDING` rows (`next_attempt_at <= now`), publishes the exact `GradeEvent` JSON with original `eventId` to `edutrack.events`, marks `PUBLISHED` on broker confirmation, or retries with bounded exponential backoff (`min(300s, 2^attempts s)`) if RabbitMQ is unavailable. Published rows older than `app.messaging.outbox.retention-days` (default `7`) are pruned automatically.
 - **Feature-flag rollback:** Set `app.messaging.outbox.enabled=false` to revert cleanly to direct publishing without dropping `outbox_events`.
 - **End-to-end verification:** `GradeOutboxRelayTCIT` simulates a broker outage during DB commit, verifies the `PENDING` row persists atomically, restores delivery to real RabbitMQ 3, and confirms zero lost events; `NotificationPostgresAndRabbitMqTCIT` proves duplicate redelivery of the same `eventId` creates exactly one notification and poison messages route to `edutrack.notifications.dlq`.
+
+---
+
+## 7. Scoped Announcements, Delivery Preferences & External Channel Evaluation (Sprint 33 / #119)
+
+### 7.1 Scoped Administrative Announcements (`POST /notifications/announcements`)
+- Restricted strictly to **`MANAGER`** (`SecurityConfig` + `NotificationService`).
+- Supports two audiences:
+  - `SCHOOL_ALL`: school-wide institutional notices visible to active staff, students, and actively linked guardians.
+  - `CLASSROOM_SCOPE`: requires `classroomId`; visible to managers, teachers with an `ACTIVE` teaching assignment in that classroom, and active students/guardians within scope.
+- **Revoked-Guardian Exclusion (LGPD Art. 14):** `NotificationAccessPolicy` checks live active dependent links via `student-service` (`/guardians/me/students`). Any guardian whose relationships were revoked (`allowedStudentIds.isEmpty()`) sees **zero** announcements and receives `403 Forbidden` on direct `GET` or `PATCH /read`.
+- **Read Receipts:** `PATCH /notifications/{id}/read` persists `read=true`, `readAt` (UTC instant), and `readByUserId` after verifying caller access.
+
+### 7.2 User Delivery Preferences (`GET/PUT /notifications/preferences`)
+- Persisted in PostgreSQL via Flyway `V2__announcements_and_preferences.sql` (`notification_preferences` table, keyed by `user_id`).
+- Defaults follow **privacy by default (opt-in)**: `inAppEnabled=true`, `announcementsEnabled=true`, `gradeAlertsEnabled=true`, **`emailOptIn=false`**, **`pushOptIn=false`**, and `externalChannelsActive=false`.
+
+### 7.3 Email & Push Channel Evaluation (No Paid Provisioning)
+
+| Channel | Candidate Providers | Estimated Monthly Cost (500-student pilot) | LGPD & Consent Constraints | Current Decision |
+| --- | --- | --- | --- | --- |
+| **In-App Notifications** | `notification-service` + PostgreSQL + RabbitMQ | \$0 (included in core stack) | Scoped by RBAC + live guardian revocation | **Active (Primary)** |
+| **Email** | AWS SES (~US\$ 0.10 / 1,000 emails) or Resend Free/Pro | US\$ 0–20/mo | Requires explicit guardian `emailOptIn=true`, signed DPA with provider, SPF/DKIM/DMARC, zero raw grades/CPF in email body (deep-link only) | **Deferred until pilot approval & DPA** (`externalChannelsActive=false`) |
+| **Mobile Push** | Expo Push Service / FCM / APNs | US\$ 0 (free tier) | Requires explicit OS permission + `pushOptIn=true`, revocable device push tokens wiped on logout, generic lock-screen payload ("New school notice") | **Deferred until native mobile store release** (`externalChannelsActive=false`) |
