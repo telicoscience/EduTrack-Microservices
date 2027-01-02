@@ -159,7 +159,7 @@ jobs:
 
       - name: Lint, test and build
         working-directory: frontend
-        run: npm run lint && npm test && npm run build
+        run: npm run lint && npm test && npm run build && node ../scripts/check-i18n-parity.mjs
 
   boletim-mobile:
     name: Boletim+ Mobile (lint, tests)
@@ -284,7 +284,8 @@ jobs:
             tests/manager.e2e.js tests/ihc-boletim-plus.e2e.js \
             tests/sprint30-gradebook-spreadsheet.e2e.js \
             tests/sprint30-calendar-month.e2e.js \
-            tests/sprint30-report-card-print.e2e.js
+            tests/sprint30-report-card-print.e2e.js \
+            tests/sprint31-i18n.e2e.js
       - name: Publish browser evidence
         if: always()
         uses: actions/upload-artifact@v4

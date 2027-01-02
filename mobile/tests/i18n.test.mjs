@@ -7,6 +7,7 @@ import {
   formatPlural,
   parseLocalizedDecimal,
 } from "../src/i18n/formatters.js";
+import { localizeMobileApiError } from "../src/i18n/errorMapper.js";
 
 test("mobile i18n core normalizes locales, interpolates, and falls back deterministically", () => {
   assert.equal(normalizeLocale("pt-BR"), "pt-BR");
@@ -34,4 +35,14 @@ test("mobile regional formatters handle dates without UTC drift, decimals, and p
   assert.deepEqual(parseLocalizedDecimal("0,0"), { valid: true, value: 0 });
   assert.deepEqual(parseLocalizedDecimal(""), { valid: true, value: null });
   assert.equal(formatPlural(1, { one: "{{count}} pending", other: "{{count}} pending" }, "en-US"), "1 pending");
+});
+
+test("mobile errorMapper localizes structured backend error codes across en-US, pt-BR, and es", () => {
+  const en = localizeMobileApiError({ status: 409, problem: { errorCode: "ATTENDANCE_DIARY_CLOSED" }, locale: "en-US" });
+  const pt = localizeMobileApiError({ status: 409, problem: { errorCode: "ATTENDANCE_DIARY_CLOSED" }, locale: "pt-BR" });
+  const es = localizeMobileApiError({ status: 409, problem: { errorCode: "ATTENDANCE_DIARY_CLOSED" }, locale: "es" });
+  assert.equal(en.code, "ATTENDANCE_DIARY_CLOSED");
+  assert.ok(en.message.toLowerCase().includes("closed"));
+  assert.ok(pt.message.toLowerCase().includes("fechado"));
+  assert.ok(es.message.toLowerCase().includes("cerrado"));
 });

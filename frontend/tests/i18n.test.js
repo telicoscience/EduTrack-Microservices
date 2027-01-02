@@ -17,6 +17,7 @@ import {
   formatTermShortLabel,
   parseLocalizedDecimal,
 } from "../src/i18n/formatters.js";
+import { inferBackendErrorCode, localizeApiError } from "../src/i18n/errorMapper.js";
 
 function memoryStorage() {
   const map = new Map();
@@ -95,4 +96,19 @@ test("regional formatters render dates without UTC drift, respect time zones, de
   assert.equal(formatTermShortLabel({ code: "2026-S1" }, 0, "es"), "1.º sem.");
   assert.equal(formatCalendarEventLabel("MAKEUP_SATURDAY", "en-US"), "Make-up Saturday");
   assert.equal(formatCalendarEventLabel("MAKEUP_SATURDAY", "es"), "Sábado lectivo");
+});
+
+test("backend error codes map cleanly to localized pt-BR, en-US, and es messages", () => {
+  assert.equal(inferBackendErrorCode(409, { message: "Stale grade version: expected 1" }), "GRADE_VERSION_CONFLICT");
+  assert.equal(inferBackendErrorCode(409, { errorCode: "ATTENDANCE_DIARY_CLOSED" }), "ATTENDANCE_DIARY_CLOSED");
+  assert.equal(inferBackendErrorCode(401, { message: "Invalid email or password" }), "INVALID_CREDENTIALS");
+
+  const pt = localizeApiError({ status: 409, problem: { errorCode: "GRADE_VERSION_CONFLICT" }, locale: "pt-BR" });
+  const en = localizeApiError({ status: 409, problem: { errorCode: "GRADE_VERSION_CONFLICT" }, locale: "en-US" });
+  const es = localizeApiError({ status: 409, problem: { errorCode: "GRADE_VERSION_CONFLICT" }, locale: "es" });
+
+  assert.equal(pt.code, "GRADE_VERSION_CONFLICT");
+  assert.ok(pt.message.includes("outra sessão"));
+  assert.ok(en.message.includes("another session"));
+  assert.ok(es.message.includes("otra sesión"));
 });
