@@ -185,3 +185,27 @@ a.orbit-row:hover .orbit-copy strong { color: var(--accent); text-decoration: un
   .orbit-copy { min-width: 105px; }
   .orbit .workspace-switcher-row, .orbit .workspace-switcher-label { min-width: 0; max-width: 100%; }
 }
+
+.lang-switcher {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+}
+
+.lang-switcher select {
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(19, 34, 65, 0.25);
+  background: #ffffff;
+  color: #132241;
+  cursor: pointer;
+}
+
+.lang-switcher select:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

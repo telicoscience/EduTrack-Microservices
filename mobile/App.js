@@ -7,6 +7,7 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { AuthProvider, useAuth } from "./src/context/AuthContext";
+import { I18nProvider, useI18n } from "./src/i18n/I18nContext";
 import { BoletimHeader } from "./src/components/BoletimHeader";
 import { Banner, FooterNote, PrimaryButton } from "./src/components/UiPrimitives";
 import { LoginScreen } from "./src/screens/LoginScreen";
@@ -20,22 +21,23 @@ import { TeacherPerformanceScreen } from "./src/screens/TeacherPerformanceScreen
 import { COLORS, SPACING } from "./src/theme/tokens";
 
 function ManagerNoticeScreen({ user, onSignOut }) {
+  const { t } = useI18n();
   return (
     <View style={styles.container}>
       <BoletimHeader role="MANAGER" onSignOut={onSignOut} />
       <ScrollView contentContainerStyle={styles.managerContent}>
         <Text style={styles.title} accessibilityRole="header">
-          School management
+          {t("auth.managerTitle")}
         </Text>
         <Text style={styles.subtitle}>
           {user.fullName} ({user.email})
         </Text>
         <Banner
-          title="Open EduTrack Web"
-          message="Use EduTrack Web for enrollment, classrooms, family links and grading policies. Boletim+ supports teachers, students and guardians."
+          title={t("auth.managerBannerTitle")}
+          message={t("auth.managerBannerBody")}
           tone="info"
         />
-        <PrimaryButton label="Switch account" onPress={onSignOut} />
+        <PrimaryButton label={t("auth.switchAccount")} onPress={onSignOut} />
         <FooterNote />
       </ScrollView>
     </View>
@@ -168,9 +170,11 @@ export default function App() {
     <SafeAreaProvider>
       <SafeAreaView style={styles.safe} edges={["top", "left", "right", "bottom"]}>
         <StatusBar style="light" backgroundColor={COLORS.headerBg} />
-        <AuthProvider>
-          <AuthenticatedApp />
-        </AuthProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <AuthenticatedApp />
+          </AuthProvider>
+        </I18nProvider>
       </SafeAreaView>
     </SafeAreaProvider>
   );

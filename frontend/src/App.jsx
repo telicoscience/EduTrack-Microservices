@@ -6,6 +6,7 @@ import "./School.css";
 
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/useAuth";
+import { I18nProvider, useI18n } from "./i18n/I18nContext";
 import Navbar from "./components/Navbar";
 import RequireManager from "./components/RequireManager";
 import { getRouteTitle } from "./navigation/roleNavigation";
@@ -33,19 +34,20 @@ const SHOW_DEMO_BANNER = String(import.meta.env.VITE_DEMO_BANNER ?? "false").toL
 function AppShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
+  const { locale, t } = useI18n();
   const reader = ["STUDENT", "GUARDIAN"].includes(user?.role);
   const portal = reader || user?.role === "TEACHER";
-  const routeTitle = getRouteTitle(pathname, user?.role);
+  const routeTitle = getRouteTitle(pathname, user?.role, locale === "pt-BR" ? null : t);
 
   useEffect(() => {
-    document.title = `${routeTitle} — Boletim+`;
-  }, [routeTitle]);
+    document.title = `${routeTitle} — ${t("common.brand")}`;
+  }, [routeTitle, t]);
 
   return (
     <div className={portal ? "orbit" : user ? "orbit school manager" : "orbit school guest"}>
       {SHOW_DEMO_BANNER && (
         <div className="orbit-demo-banner no-print" role="note">
-          Ambiente de demonstração pública (EduTrack) — todos os dados são 100% sintéticos e redefinidos periodicamente.
+          {t("common.demoBanner")}
         </div>
       )}
       <Navbar />
@@ -85,8 +87,8 @@ function AppShell() {
 
       {!portal && <footer className="site-footer">
         <div className="footer-inner">
-          <span>Boletim+ · Plataforma Acadêmica EduTrack · Apenas dados sintéticos de desenvolvimento</span>
-          {user && <Link to="/api-status">Operações: Status das APIs</Link>}
+          <span>{t("common.footerNote")}</span>
+          {user && <Link to="/api-status">{t("common.apiStatusLink")}</Link>}
         </div>
       </footer>}
     </div>
@@ -95,10 +97,12 @@ function AppShell() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <AppShell />
-      </BrowserRouter>
-    </AuthProvider>
+    <I18nProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <AppShell />
+        </BrowserRouter>
+      </AuthProvider>
+    </I18nProvider>
   );
 }
