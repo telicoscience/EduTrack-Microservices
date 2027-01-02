@@ -913,3 +913,15 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **Task 31.3 (`#106`, `681aeb3`)**: Formatadores regionais centralizados (`formatters.js` em Web e Mobile) com datas sem deslocamento UTC, fuso IANA explícito, decimais/percentuais, `Intl.PluralRules`, parsing `,`/`.` distinguindo `null` de `0`, e glossários escolares/calendário preservando contratos REST ISO-8601.
   - **Task 31.4 (`#107`, `7c0e63f`)**: Migração Flyway `V3__grading_policy_scale.sql`, `ScaleMode` (`POINTS` / `PERCENTAGE`) e `maxScore` em `GradingPolicy` / `GradeCalculationEngine` com normalização `0–100%`, validação de escalas `0–10` / `0–15` / `0–100%` e preservação imutável de `policyVersion` histórico (0 quebras no contrato OpenAPI).
   - **Task 31.5 (`#108`)**: Gate de CI `scripts/check-i18n-parity.mjs` (100% de paridade de chaves e `{{placeholders}}`), mapeamento de códigos de erro estruturados do backend (`errorMapper.js`) e teste Playwright `frontend/tests/sprint31-i18n.e2e.js` validando troca ao vivo, ARIA e 0 overflow em `360px` nos 3 idiomas + `x-pseudo`.
+
+---
+
+## 2027-01-02 — Sprint 32: Boletim+ Offline-First Experience (`#53`, `#109`–`#114`)
+
+- **Escopo concluído em `feat/sprint-32-offline-first-mobile` (6 commits incrementais, zero sobrescrita silenciosa e minimização estrita LGPD)**:
+  - **Task 32.1 (`#109`, `6e87b02`)**: [ADR 0009](adr/0009-boletim-plus-offline-first.md) definindo adaptador plugável de armazenamento offline, minimização estrita (`studentId`, `name`, `registration` — zero CPF/endereço/telefone/responsável), TTL 24h/72h de cache vs durabilidade da fila de mutações, isolamento por `userId` e proibição de sobrescrita silenciosa em conflitos.
+  - **Task 32.2 (`#110`, `32d161c`)**: `mobile/src/offline/storageAdapter.js`, `classroomCache.js` e indicador explícito de **Offline mode** + **Last synced** em `TeacherClassesScreen.js` (validado em `offlineCache.test.mjs`).
+  - **Task 32.3 (`#111`, `2acc84d`)**: Fila idempotente de frequência diária (`attendanceQueue.js`, estado inicial `UNRECORDED`), tela `TeacherAttendanceScreen.js` e endpoints `getDailyAttendance`/`saveDailyAttendance` em `boletimApi.js`.
+  - **Task 32.4 (`#112`, `52f10fc`)**: Rascunhos persistentes de notas (`gradeDraftQueue.js`, distinguindo `null`, `0,00` e `excused`, reconciliação HTTP `207` e confirmação explícita online para publicação) integrados em `TeacherGradesScreen.js`.
+  - **Task 32.5 (`#113`, `be5e542`)**: Motor unificado `syncEngine.js` (backoff exponencial limitado, `409 Conflict` com `SyncConflictCard.js`, pausa/retomada `401` para mesmo usuário, parada limpa `403`) e limpeza síncrona no logout e troca de conta em `AuthContext.js`.
+  - **Task 32.6 (`#114`)**: Matriz automatizada dos 7 cenários de disrupção em `mobile/tests/offlineResilience.test.mjs` (modo avião, Wi-Fi instável, interrupção `207`, restart do app, reboot + TTL, edição concorrente Web+Mobile `409`, atribuição revogada `403` + `401` + wipe de conta). Ressalva honesta: teste complementar em aparelho físico Android/iOS acompanha `#97`.

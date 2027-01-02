@@ -214,3 +214,18 @@ export function getStudentReportCard(studentId, { academicPeriodId, publishedOnl
   params.set("publishedOnly", String(Boolean(publishedOnly)));
   return request(`${gradeUrl}/report-cards/student/${studentId}?${params.toString()}`, { signal });
 }
+
+export function getDailyAttendance(assignmentId, attendanceDate, signal) {
+  const { classroomUrl } = getServiceUrls();
+  const params = new URLSearchParams({ date: String(attendanceDate) });
+  return request(`${classroomUrl}/attendance/assignments/${assignmentId}/daily?${params.toString()}`, { signal });
+}
+
+export function saveDailyAttendance(assignmentId, payload, { idempotencyKey } = {}) {
+  const { classroomUrl } = getServiceUrls();
+  return request(`${classroomUrl}/attendance/assignments/${assignmentId}/daily`, {
+    method: "PUT",
+    data: payload,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
+  });
+}
