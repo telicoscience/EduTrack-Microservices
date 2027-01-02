@@ -229,3 +229,30 @@ export function saveDailyAttendance(assignmentId, payload, { idempotencyKey } = 
     headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
 }
+
+export function getNotifications({ studentId, eventType, unreadOnly = false } = {}, signal) {
+  const { notificationUrl } = getServiceUrls();
+  const params = new URLSearchParams();
+  if (studentId != null) params.set("studentId", String(studentId));
+  if (eventType) params.set("eventType", eventType);
+  if (unreadOnly) params.set("unreadOnly", "true");
+  const qs = params.toString();
+  return request(`${notificationUrl}/notifications${qs ? `?${qs}` : ""}`, { signal });
+}
+
+export function markNotificationRead(notificationId) {
+  const { notificationUrl } = getServiceUrls();
+  return request(`${notificationUrl}/notifications/${notificationId}/read`, { method: "PATCH" });
+}
+
+export function getCalendarEvents({ academicPeriodId, classroomId, schoolCode, fromDate, toDate } = {}, signal) {
+  const { classroomUrl } = getServiceUrls();
+  const params = new URLSearchParams();
+  if (academicPeriodId != null) params.set("academicPeriodId", String(academicPeriodId));
+  if (classroomId != null) params.set("classroomId", String(classroomId));
+  if (schoolCode) params.set("schoolCode", schoolCode);
+  if (fromDate) params.set("fromDate", fromDate);
+  if (toDate) params.set("toDate", toDate);
+  const qs = params.toString();
+  return request(`${classroomUrl}/calendar-events${qs ? `?${qs}` : ""}`, { signal });
+}

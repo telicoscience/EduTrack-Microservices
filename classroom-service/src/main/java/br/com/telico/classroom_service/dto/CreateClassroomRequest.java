@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.dto;
 
+import br.com.telico.classroom_service.model.EducationModality;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 
@@ -12,6 +13,8 @@ public class CreateClassroomRequest {
     @Positive(message = "capacity must be positive")
     private Integer capacity;
     private String schoolCode;
+    private EducationModality educationModality;
+    private String ejaStageSegment;
 
     public String getName() {
         return name;
@@ -59,5 +62,21 @@ public class CreateClassroomRequest {
 
     public void setSchoolCode(String schoolCode) {
         this.schoolCode = schoolCode;
+    }
+
+    public EducationModality getEducationModality() {
+        return educationModality;
+    }
+
+    public void setEducationModality(EducationModality educationModality) {
+        this.educationModality = educationModality;
+    }
+
+    public String getEjaStageSegment() {
+        return ejaStageSegment;
+    }
+
+    public void setEjaStageSegment(String ejaStageSegment) {
+        this.ejaStageSegment = ejaStageSegment;
     }
 }

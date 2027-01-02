@@ -13,15 +13,25 @@ import br.com.telico.student_service.dto.CreateStudentRequest;
 public class StudentService {
    private final StudentRepository studentRepository;
    private final StudentEventPublisher eventPublisher;
+   private final LgpdOffboardingService auditService;
 
    public StudentService(StudentRepository studentRepository) {
-       this(studentRepository, null);
+       this(studentRepository, null, null);
+   }
+
+   public StudentService(StudentRepository studentRepository, StudentEventPublisher eventPublisher) {
+       this(studentRepository, eventPublisher, null);
    }
 
    @Autowired
-   public StudentService(StudentRepository studentRepository, StudentEventPublisher eventPublisher) {
+   public StudentService(
+           StudentRepository studentRepository,
+           StudentEventPublisher eventPublisher,
+           LgpdOffboardingService auditService
+   ) {
        this.studentRepository = studentRepository;
        this.eventPublisher = eventPublisher;
+       this.auditService = auditService;
    }
         
 
@@ -46,6 +56,9 @@ public class StudentService {
         student.setIdentityUserId(trimToNull(request.getIdentityUserId()));
 
         Student saved = studentRepository.save(student);
+        if (auditService != null) {
+            auditService.recordAudit("STUDENT", saved.getId(), "CREATE", "Student record created");
+        }
         if (eventPublisher != null) {
             eventPublisher.publishStudentCreated(saved);
         }

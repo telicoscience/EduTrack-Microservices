@@ -240,5 +240,24 @@ def test_pilot_seeder_idempotency():
     print(f"OK: pilot seeder 100% idempotent on double run -> counts={counts_after_second}")
 
 
+def test_network_seeder_idempotency():
+    bp = seeder.build_network_blueprint()
+    assert len(bp["schools"]) == 3
+    assert len(bp["students"]) == 36
+    assert len(bp["teachers"]) == 6
+    assert all(s["cpf"].startswith("000009") for s in bp["students"])
+
+    fake_api = InMemoryEduTrackApi()
+    seeder.api = fake_api
+    users_by_email = {}
+    first = seeder.seed_network_profile("mock-jwt", users_by_email)
+    c1 = (len(fake_api.students), len(fake_api.classrooms), len(fake_api.teachers), len(fake_api.enrollments))
+    second = seeder.seed_network_profile("mock-jwt", users_by_email)
+    c2 = (len(fake_api.students), len(fake_api.classrooms), len(fake_api.teachers), len(fake_api.enrollments))
+    assert first == second and c1 == c2 and c1 == (36, 6, 6, 36)
+    print(f"OK: network seeder 100% idempotent across 3 synthetic schools -> counts={c2}")
+
+
 if __name__ == "__main__":
     test_pilot_seeder_idempotency()
+    test_network_seeder_idempotency()

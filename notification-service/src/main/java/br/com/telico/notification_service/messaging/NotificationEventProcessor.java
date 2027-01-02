@@ -43,7 +43,8 @@ public class NotificationEventProcessor {
                     RabbitMQConfig.ROUTING_GRADE_PUBLISHED,
                     RabbitMQConfig.ROUTING_GRADE_CREATED,
                     RabbitMQConfig.ROUTING_ACTIVITY_CREATED,
-                    RabbitMQConfig.ROUTING_STUDENT_CREATED
+                    RabbitMQConfig.ROUTING_STUDENT_CREATED,
+                    RabbitMQConfig.ROUTING_ATTENDANCE_ABSENT
             }) {
                 Counter.builder("edutrack_notifications_processed_total")
                         .description("Notification event processing outcomes without personal identifiers")
@@ -87,7 +88,8 @@ public class NotificationEventProcessor {
             case RabbitMQConfig.ROUTING_GRADE_PUBLISHED,
                  RabbitMQConfig.ROUTING_GRADE_CREATED,
                  RabbitMQConfig.ROUTING_ACTIVITY_CREATED,
-                 RabbitMQConfig.ROUTING_STUDENT_CREATED -> eventType.trim();
+                 RabbitMQConfig.ROUTING_STUDENT_CREATED,
+                 RabbitMQConfig.ROUTING_ATTENDANCE_ABSENT -> eventType.trim();
             default -> "unsupported";
         };
     }
@@ -152,6 +154,7 @@ public class NotificationEventProcessor {
             case RabbitMQConfig.ROUTING_GRADE_CREATED -> populateGradeCreated(notification, event);
             case RabbitMQConfig.ROUTING_ACTIVITY_CREATED -> populateActivityCreated(notification, event);
             case RabbitMQConfig.ROUTING_STUDENT_CREATED -> populateStudentCreated(notification, event);
+            case RabbitMQConfig.ROUTING_ATTENDANCE_ABSENT -> populateAttendanceAbsent(notification, event);
             default -> throw new IllegalArgumentException("Unsupported eventType: " + event.eventType());
         }
         return notification;
@@ -213,6 +216,19 @@ public class NotificationEventProcessor {
         notification.setTitle("Novo estudante cadastrado: " + name);
         notification.setMessage("Estudante " + name + " (ID #" + event.studentId()
                 + (isBlank(event.registration()) ? "" : ", matrícula " + event.registration()) + ") foi cadastrado.");
+    }
+
+    private void populateAttendanceAbsent(Notification notification, EduTrackEventMessage event) {
+        if (event.studentId() == null) {
+            throw new IllegalArgumentException("attendance.absent requires studentId");
+        }
+        notification.setAudience(NotificationAudience.STUDENT_AND_GUARDIAN);
+        notification.setStudentId(event.studentId());
+        notification.setReferenceId(event.studentId());
+        String dateInfo = event.dueDate() != null ? " em " + event.dueDate() : "";
+        notification.setTitle("Alerta de falta registrada" + dateInfo);
+        notification.setMessage("Foi registrada ausência do estudante #" + event.studentId()
+                + (event.classroomId() != null ? " na turma #" + event.classroomId() : "") + dateInfo + ".");
     }
 
     private boolean isBlank(String value) {

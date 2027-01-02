@@ -41,6 +41,10 @@ public class ClassroomService {
         classroom.setShift(request.getShift());
         classroom.setCapacity(request.getCapacity());
         classroom.setSchoolCode(request.getSchoolCode());
+        if (request.getEducationModality() != null) {
+            classroom.setEducationModality(request.getEducationModality());
+        }
+        classroom.setEjaStageSegment(request.getEjaStageSegment());
 
         return classroomRepository.save(classroom);
     }
@@ -54,6 +58,10 @@ public class ClassroomService {
         classroom.setShift(request.getShift());
         classroom.setCapacity(request.getCapacity());
         classroom.setSchoolCode(request.getSchoolCode());
+        if (request.getEducationModality() != null) {
+            classroom.setEducationModality(request.getEducationModality());
+        }
+        classroom.setEjaStageSegment(request.getEjaStageSegment());
 
         return classroomRepository.save(classroom);
     }
