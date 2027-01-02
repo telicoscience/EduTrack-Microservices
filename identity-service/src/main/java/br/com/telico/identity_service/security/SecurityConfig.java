@@ -67,7 +67,7 @@ public class SecurityConfig {
                                 "/auth/activate",
                                 "/auth/password/forgot",
                                 "/auth/password/reset").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/auth/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/auth/health", "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness").permitAll()
                         .requestMatchers("/auth/users/**").hasRole("MANAGER")
                         .anyRequest().authenticated()
                 )

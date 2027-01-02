@@ -22,13 +22,13 @@ fi
 
 # Ordered backend services: name:port:health_path
 BACKEND_SERVICES=(
-  "identity-service:8085:/auth/health"
-  "student-service:8081:/v3/api-docs"
-  "classroom-service:8082:/v3/api-docs"
-  "activity-service:8083:/v3/api-docs"
-  "grade-service:8084:/v3/api-docs"
-  "notification-service:8086:/v3/api-docs"
-  "api-gateway:8080:/gateway/health"
+  "identity-service:8085:/actuator/health/readiness"
+  "student-service:8081:/actuator/health/readiness"
+  "classroom-service:8082:/actuator/health/readiness"
+  "activity-service:8083:/actuator/health/readiness"
+  "grade-service:8084:/actuator/health/readiness"
+  "notification-service:8086:/actuator/health/readiness"
+  "api-gateway:8080:/actuator/health/readiness"
 )
 
 INFRA_PORTS=(
