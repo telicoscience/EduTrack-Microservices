@@ -16,6 +16,7 @@ import { SubjectReportDetailScreen } from "./src/screens/SubjectReportDetailScre
 import { GuardianDependentsScreen } from "./src/screens/GuardianDependentsScreen";
 import { GuardianReportScreen } from "./src/screens/GuardianReportScreen";
 import { TeacherClassesScreen } from "./src/screens/TeacherClassesScreen";
+import { TeacherAttendanceScreen } from "./src/screens/TeacherAttendanceScreen";
 import { TeacherGradesScreen } from "./src/screens/TeacherGradesScreen";
 import { TeacherPerformanceScreen } from "./src/screens/TeacherPerformanceScreen";
 import { COLORS, SPACING } from "./src/theme/tokens";
@@ -132,6 +133,15 @@ function AuthenticatedApp() {
   }
 
   if (user.role === "TEACHER") {
+    if (route.name === "TEACHER_ATTENDANCE" && route.params?.assignment) {
+      return (
+        <TeacherAttendanceScreen
+          assignment={route.params.assignment}
+          onBack={() => setRoute({ name: "HOME", params: null })}
+          onSignOut={handleSignOut}
+        />
+      );
+    }
     if (route.name === "TEACHER_GRADES" && route.params?.assignment) {
       return (
         <TeacherGradesScreen
@@ -152,6 +162,7 @@ function AuthenticatedApp() {
     }
     return (
       <TeacherClassesScreen
+        onOpenAttendance={(assignment) => setRoute({ name: "TEACHER_ATTENDANCE", params: { assignment } })}
         onOpenGrades={(assignment) => setRoute({ name: "TEACHER_GRADES", params: { assignment } })}
         onOpenPerformance={(assignment) => setRoute({ name: "TEACHER_PERFORMANCE", params: { assignment } })}
         onSignOut={handleSignOut}
