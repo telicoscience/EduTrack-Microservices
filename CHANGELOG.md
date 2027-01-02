@@ -11,6 +11,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 35 Applied Artificial Intelligence Governance & Evaluations (`#56`, `#125`–`#129`)**:
+  - Reconciled deferred Sprint 14 (`#11` / ADR 0002) with [ADR 0011](docs/adr/0011-applied-educational-ai-governance.md) defining provider-independent `PedagogicalAiPort` boundaries, LGPD Art. 14 zero-raw-PII prompt firewall, cost ceilings, mandatory human writes, and default-off `app.ai.enabled=false` kill-switch (`#125`).
+  - Published zero-PII teacher productivity assistant evaluation (`docs/ai-teacher-assistant-evaluation.md`, `#126`) and OMR/OCR assisted correction evaluation with `imageRetention=0` and mandatory human confirmation (`docs/ai-assisted-correction-evaluation.md`, `#128`).
+  - Implemented pure deterministic, 100%-DB-grounded `ExplainableEarlyWarningEvaluator` + unit tests in `grade-service` excluding `DRAFT` and `excused` grades with `automatedDecisionAllowed=false` (`#127`).
+  - Added offline AI safety, PII-firewall, BNCC-grounding, cost-ceiling, and kill-switch evaluation harness (`scripts/ai_safety_eval_harness.py` + `docs/ai-safety-and-killswitch-evaluation.md`, `#129`).
 - **Sprint 34 Controlled Educational Pilot Readiness (`#55`, `#120`–`#124`)**:
   - Published Controlled Educational Pilot Governance & Readiness Charter with Go/No-Go gates, LGPD safeguards, incident SLAs, abort thresholds, and guaranteed CSV/HTML/PDF exit + erasure workflow in `docs/pilot-governance-charter.md` (`#120`).
   - Added 100%-idempotent `--profile pilot` synthetic school seeder (`104` synthetic students, `5` teachers, `4` classrooms, `5` subjects, `4` bimesters, `35` guardians including multi-dependent & revoked links, diverse grade states, and `< 75%` attendance alerts) in `scripts/seed-demo-data.py` verified by `scripts/test-seed-pilot.py` (`#121`).
