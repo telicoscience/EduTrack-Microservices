@@ -1,0 +1,46 @@
+# Alertmanager configuration for EduTrack Microservices (Sprint 27 — #84)
+# Routes SEV1-SEV4 alerts cleanly without requiring paid third-party SaaS subscriptions.
+
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: edutrack-local-log
+  group_by: ["alertname", "component", "severity"]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    - matchers:
+        - severity="SEV1"
+      receiver: edutrack-sev1-webhook
+      group_wait: 10s
+      group_interval: 2m
+      repeat_interval: 30m
+    - matchers:
+        - severity="SEV2"
+      receiver: edutrack-sev2-webhook
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 2h
+
+inhibit_rules:
+  - source_matchers:
+      - alertname="EduTrackServiceDown"
+    target_matchers:
+      - severity="SEV2"
+    equal: ["component"]
+
+receivers:
+  - name: edutrack-local-log
+    webhook_configs:
+      - url: "http://127.0.0.1:9099/alerts/log"
+        send_resolved: true
+  - name: edutrack-sev1-webhook
+    webhook_configs:
+      - url: "http://127.0.0.1:9099/alerts/sev1"
+        send_resolved: true
+  - name: edutrack-sev2-webhook
+    webhook_configs:
+      - url: "http://127.0.0.1:9099/alerts/sev2"
+        send_resolved: true

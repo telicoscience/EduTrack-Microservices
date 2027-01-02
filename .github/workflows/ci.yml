@@ -195,20 +195,27 @@ jobs:
           bash -n scripts/edutrack.sh scripts/test-edutrack.sh scripts/qa-classroom.sh \
             scripts/backup-postgres.sh scripts/restore-drill.sh \
             scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh \
-            scripts/reset-demo-environment.sh
+            scripts/reset-demo-environment.sh scripts/sre-incident-drill.sh
           shellcheck -x scripts/edutrack.sh scripts/test-edutrack.sh \
             scripts/backup-postgres.sh scripts/restore-drill.sh \
             scripts/reconcile-academic-data.sh scripts/test-dr-pipeline.sh \
-            scripts/reset-demo-environment.sh
+            scripts/reset-demo-environment.sh scripts/sre-incident-drill.sh
 
       - name: Run edutrack.sh regression test suite
         run: ./scripts/test-edutrack.sh
 
-      - name: Validate OpenAPI contract baselines, breaking-change checks and SUS utility
+      - name: Validate OpenAPI contract baselines, breaking-change checks, SUS and SRE observability assets
         run: |
           python3 scripts/test-openapi-contracts.py
           python3 scripts/check-openapi-contracts.py --validate-dir docs/contracts/openapi
           python3 scripts/sus_report.py --self-test
+          ./scripts/sre-incident-drill.sh --dry-run
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check rules /etc/prometheus/alerts.yml
+          docker run --rm --entrypoint /bin/promtool \
+            -v "$PWD/observability/prometheus:/etc/prometheus:ro" \
+            prom/prometheus:v2.55.1 check config /etc/prometheus/prometheus.yml
 
       - name: Set up Terraform (offline IaC validation — zero AWS credentials)
         uses: hashicorp/setup-terraform@v3
@@ -236,6 +243,8 @@ jobs:
           docker compose -f docker-compose.full.yml config --quiet
           docker compose -f docker-compose.full.yml --profile https config --quiet
           docker compose -f docker-compose.demo.yml config --quiet
+          docker compose -f docker-compose.observability.yml config --quiet
+          docker compose -f docker-compose.full.yml -f docker-compose.observability.yml config --quiet
 
   web-journeys:
     name: Chromium journeys and accessibility
