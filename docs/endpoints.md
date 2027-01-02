@@ -488,3 +488,23 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 ### `notification-service` (`:8086` / `api-gateway` `:8080/api/notifications`)
 - `POST /notifications/announcements` — `MANAGER` only. Publishes `SCHOOL_ALL` or `CLASSROOM_SCOPE` institutional announcements; revoked guardians with zero active dependents are strictly excluded (`#119`).
 - `GET /notifications/preferences` & `PUT /notifications/preferences` — Authenticated caller manages in-app and opt-in channel preferences (`emailOptIn`/`pushOptIn` default `false`; external outbound delivery stays disabled pending DPA & consent approval, `#119`).
+
+---
+
+## 15) Education Network Management & Public-Sector Capabilities (Epic `#138`, Issues `#139`–`#148`)
+
+### `student-service` (`:8081` / `api-gateway` `:8080/api/students`)
+- `GET /students/audit-logs` — `MANAGER` only. Immutable personal-data access & mutation audit logs (`#140`).
+- `GET /students/{id}/lgpd/export` — `MANAGER` only. Portable LGPD Art. 18 student bundle (`#140`).
+- `POST /students/{id}/lgpd/anonymize` — `MANAGER` only. Two-step (`confirmAnonymization: true`) LGPD exit anonymization scrubbing direct PII while preserving statutory academic IDs (`#140`).
+
+### `classroom-service` (`:8082` / `api-gateway` `:8080`)
+- `GET /reports/educacenso/validate` & `GET /reports/educacenso/export` (`?schoolCode=&censusYear=2026`) — `MANAGER` only. INEP Educacenso `2026-v1` structural validation and UTF-8 pipe-delimited Registros `00`–`60` export (`#141`).
+- `POST /enrollments/pre-enrollments`, `GET /enrollments/pre-enrollments/{protocolCode}`, `POST /enrollments/pre-enrollments/{id}/allocate`, `GET /enrollments/seats`, `POST /enrollments/batch-reenroll/preview|apply`, `POST /enrollments/{id}/network-transfer` — Concurrency-safe online pre-enrollment waitlist, seat control, batch re-enrollment, and inter-school network transfers (`#142`).
+- `POST /reports/descriptive`, `PATCH /reports/descriptive/{id}/publish`, `GET /reports/descriptive/student/{studentId}`, `GET /reports/descriptive/classrooms/{classroomId}/numeric-grading-check` — Early Childhood Education (`EARLY_CHILDHOOD`) BNCC 5 Fields of Experience descriptive reports & LDB non-numeric guard, plus `EJA` stage/segment metadata (`#144`).
+- `POST /attendance/transport/roster`, `POST /attendance/transport/boardings`, `GET /attendance/transport/reconcile`, `GET /attendance/transport/dashboard` — `MANAGER`/`TEACHER`. School transport boarding-vs-attendance cross-check alerts and route-failure absence dashboard (`#146`, ADR 0012).
+- `GET /reports/network/overview`, `GET /reports/network/dropout-alerts`, `GET /reports/network/export?format=csv|html` — `MANAGER` only. Multi-school indicators, rankings, deterministic `< 75.00%` LDB Art. 24 dropout alerts, and aggregate LGPD-safe accountability exports (`#148`).
+
+### `grade-service` (`:8084` / `api-gateway` `:8080`)
+- `POST /report-cards/documents/issue` (`MANAGER`), `GET /report-cards/documents/{code}/pdf` (authenticated), `GET /report-cards/documents/verify/{code}` (public, zero student PII) — Branded tagged PDF/UA-1 structural issuance (`TRANSCRIPT`, 4 declarations, `FINAL_MINUTES`) with SHA-256 verification codes (`#143`).
+- `POST /analytics/bncc-diagnostics`, `GET /analytics/bncc-diagnostics/classroom/{id}/skill-map`, `GET /analytics/bncc-diagnostics/student/{id}/skill-map`, `POST /analytics/reinforcement-tracks`, `PATCH /analytics/reinforcement-tracks/{id}/complete`, `GET /analytics/reinforcement-tracks/student/{id}` — Non-summative BNCC diagnostic skill maps & reinforcement tracks (`#145`).
