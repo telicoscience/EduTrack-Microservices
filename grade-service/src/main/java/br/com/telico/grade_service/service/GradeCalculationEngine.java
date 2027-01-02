@@ -14,11 +14,13 @@ import br.com.telico.grade_service.model.Grade;
 import br.com.telico.grade_service.model.GradeStatus;
 import br.com.telico.grade_service.model.GradingPolicy;
 import br.com.telico.grade_service.model.RecoveryStrategy;
+import br.com.telico.grade_service.model.ScaleMode;
 
 @Component
 public class GradeCalculationEngine {
 
     private static final BigDecimal TWO = new BigDecimal("2");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final int INTERMEDIATE_SCALE = 10;
 
     public SubjectReportEntry calculateSubjectReport(
@@ -65,8 +67,11 @@ public class GradeCalculationEngine {
 
             boolean isRecovery = "RECOVERY".equalsIgnoreCase(grade.getActivityType());
             if (isRecovery) {
-                if (score != null && (highestRecovery == null || score.compareTo(highestRecovery) > 0)) {
-                    highestRecovery = score;
+                if (score != null) {
+                    BigDecimal normalizedRecovery = normalizeScoreForPolicy(grade, policy, score, roundingMode);
+                    if (highestRecovery == null || normalizedRecovery.compareTo(highestRecovery) > 0) {
+                        highestRecovery = normalizedRecovery;
+                    }
                 }
             } else {
                 BigDecimal effectiveScore = score;
@@ -74,12 +79,13 @@ public class GradeCalculationEngine {
                     effectiveScore = BigDecimal.ZERO;
                 }
                 if (effectiveScore != null) {
+                    BigDecimal normalizedScore = normalizeScoreForPolicy(grade, policy, effectiveScore, roundingMode);
                     BigDecimal weight = grade.getActivityWeight() != null && grade.getActivityWeight().compareTo(BigDecimal.ZERO) > 0
                             ? grade.getActivityWeight()
                             : BigDecimal.ONE;
-                    weightedScoreSum = weightedScoreSum.add(effectiveScore.multiply(weight));
+                    weightedScoreSum = weightedScoreSum.add(normalizedScore.multiply(weight));
                     weightSum = weightSum.add(weight);
-                    arithmeticSum = arithmeticSum.add(effectiveScore);
+                    arithmeticSum = arithmeticSum.add(normalizedScore);
                     regularEffectiveCount++;
                 }
             }
@@ -124,6 +130,8 @@ public class GradeCalculationEngine {
                 policy.getName(),
                 policy.getPolicyVersion(),
                 policy.getPassingScore(),
+                policy.getMaxScore(),
+                policy.getScaleMode().name(),
                 policy.getAverageStrategy().name(),
                 policy.getRecoveryStrategy().name(),
                 policy.getRoundingScale(),
@@ -147,6 +155,25 @@ public class GradeCalculationEngine {
                 policySummary,
                 grades.stream().map(GradeResponse::from).toList()
         );
+    }
+
+    private BigDecimal normalizeScoreForPolicy(
+            Grade grade,
+            GradingPolicy policy,
+            BigDecimal rawScore,
+            RoundingMode roundingMode
+    ) {
+        if (policy.getScaleMode() != ScaleMode.PERCENTAGE) {
+            return rawScore;
+        }
+        BigDecimal denominator = grade.getActivityMaxScore() != null
+                && grade.getActivityMaxScore().compareTo(BigDecimal.ZERO) > 0
+                ? grade.getActivityMaxScore()
+                : policy.getMaxScore();
+        if (denominator == null || denominator.compareTo(BigDecimal.ZERO) <= 0) {
+            denominator = HUNDRED;
+        }
+        return rawScore.multiply(HUNDRED).divide(denominator, INTERMEDIATE_SCALE, roundingMode);
     }
 
     private BigDecimal computeFinalAverage(

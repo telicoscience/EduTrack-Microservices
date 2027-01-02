@@ -32,6 +32,13 @@ public class GradingPolicy {
     @Column(nullable = false, precision = 6, scale = 2)
     private BigDecimal passingScore;
 
+    @Column(name = "max_score", nullable = false, precision = 6, scale = 2)
+    private BigDecimal maxScore = new BigDecimal("10.00");
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "scale_mode", nullable = false, length = 20)
+    private ScaleMode scaleMode = ScaleMode.POINTS;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private AverageStrategy averageStrategy = AverageStrategy.WEIGHTED_AVERAGE;
@@ -107,6 +114,22 @@ public class GradingPolicy {
 
     public void setPassingScore(BigDecimal passingScore) {
         this.passingScore = passingScore;
+    }
+
+    public BigDecimal getMaxScore() {
+        return maxScore != null ? maxScore : new BigDecimal("10.00");
+    }
+
+    public void setMaxScore(BigDecimal maxScore) {
+        this.maxScore = maxScore != null ? maxScore : new BigDecimal("10.00");
+    }
+
+    public ScaleMode getScaleMode() {
+        return scaleMode != null ? scaleMode : ScaleMode.POINTS;
+    }
+
+    public void setScaleMode(ScaleMode scaleMode) {
+        this.scaleMode = scaleMode != null ? scaleMode : ScaleMode.POINTS;
     }
 
     public AverageStrategy getAverageStrategy() {

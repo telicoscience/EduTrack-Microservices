@@ -10,12 +10,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import br.com.telico.grade_service.dto.GradingPolicyRequest;
 import br.com.telico.grade_service.dto.GradingPolicyResponse;
+import br.com.telico.grade_service.exception.BusinessRuleException;
 import br.com.telico.grade_service.exception.DuplicateResourceException;
 import br.com.telico.grade_service.exception.ResourceNotFoundException;
 import br.com.telico.grade_service.model.AverageStrategy;
 import br.com.telico.grade_service.model.GradingPolicy;
 import br.com.telico.grade_service.model.RecoveryStrategy;
 import br.com.telico.grade_service.model.RoundingStrategy;
+import br.com.telico.grade_service.model.ScaleMode;
 import br.com.telico.grade_service.repository.GradingPolicyRepository;
 
 @Service
@@ -72,11 +74,17 @@ public class GradingPolicyService {
             );
         }
 
+        ScaleMode scaleMode = request.getScaleMode() != null ? request.getScaleMode() : ScaleMode.POINTS;
+        BigDecimal maxScore = resolveMaxScore(request.getMaxScore(), scaleMode);
+        validateScaleAndPassingScore(request.getPassingScore(), maxScore, scaleMode);
+
         GradingPolicy policy = new GradingPolicy();
         policy.setCode(normalizedCode);
         policy.setName(request.getName().trim());
         policy.setAcademicPeriodId(request.getAcademicPeriodId());
         policy.setPassingScore(request.getPassingScore());
+        policy.setMaxScore(maxScore);
+        policy.setScaleMode(scaleMode);
         policy.setAverageStrategy(request.getAverageStrategy());
         policy.setRecoveryStrategy(request.getRecoveryStrategy());
         policy.setRoundingScale(request.getRoundingScale());
@@ -113,10 +121,18 @@ public class GradingPolicyService {
                     });
         }
 
+        ScaleMode scaleMode = request.getScaleMode() != null ? request.getScaleMode() : policy.getScaleMode();
+        BigDecimal maxScore = request.getMaxScore() != null
+                ? resolveMaxScore(request.getMaxScore(), scaleMode)
+                : (scaleMode == ScaleMode.PERCENTAGE ? new BigDecimal("100.00") : policy.getMaxScore());
+        validateScaleAndPassingScore(request.getPassingScore(), maxScore, scaleMode);
+
         policy.setCode(normalizedCode);
         policy.setName(request.getName().trim());
         policy.setAcademicPeriodId(request.getAcademicPeriodId());
         policy.setPassingScore(request.getPassingScore());
+        policy.setMaxScore(maxScore);
+        policy.setScaleMode(scaleMode);
         policy.setAverageStrategy(request.getAverageStrategy());
         policy.setRecoveryStrategy(request.getRecoveryStrategy());
         policy.setRoundingScale(request.getRoundingScale());
@@ -144,6 +160,8 @@ public class GradingPolicyService {
         fallback.setCode("SYSTEM-FALLBACK");
         fallback.setName("Unconfigured System Fallback Policy");
         fallback.setPassingScore(new BigDecimal("6.00"));
+        fallback.setMaxScore(new BigDecimal("10.00"));
+        fallback.setScaleMode(ScaleMode.POINTS);
         fallback.setAverageStrategy(AverageStrategy.WEIGHTED_AVERAGE);
         fallback.setRecoveryStrategy(RecoveryStrategy.REPLACE_IF_HIGHER);
         fallback.setRoundingScale(2);
@@ -152,6 +170,22 @@ public class GradingPolicyService {
         fallback.setActive(true);
         fallback.setPolicyVersion(0);
         return fallback;
+    }
+
+    private BigDecimal resolveMaxScore(BigDecimal requested, ScaleMode scaleMode) {
+        if (scaleMode == ScaleMode.PERCENTAGE) {
+            return new BigDecimal("100.00");
+        }
+        return requested != null ? requested : new BigDecimal("10.00");
+    }
+
+    private void validateScaleAndPassingScore(BigDecimal passingScore, BigDecimal maxScore, ScaleMode scaleMode) {
+        if (scaleMode == ScaleMode.PERCENTAGE && passingScore.compareTo(new BigDecimal("100.00")) > 0) {
+            throw new BusinessRuleException("passingScore cannot exceed 100.00 for PERCENTAGE scale");
+        }
+        if (scaleMode == ScaleMode.POINTS && passingScore.compareTo(maxScore) > 0) {
+            throw new BusinessRuleException("passingScore cannot exceed policy maxScore (" + maxScore + ")");
+        }
     }
 
     private String normalizeCode(String code) {

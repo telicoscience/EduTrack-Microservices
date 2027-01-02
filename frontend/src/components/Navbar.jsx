@@ -1,23 +1,18 @@
 import ManagerNav from "./ManagerNav";
+import LanguageSwitcher from "./LanguageSwitcher";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useI18n } from "../i18n/I18nContext";
 import { getNavigationItems } from "../navigation/roleNavigation";
-
-const ROLE_LABELS = {
-  MANAGER: "Direção",
-  TEACHER: "Professor",
-  STUDENT: "Estudante",
-  GUARDIAN: "Responsável",
-};
 
 export default function Navbar() {
   const { user, signOut } = useAuth();
+  const { locale, t } = useI18n();
 
   const navigate = useNavigate();
-  const items = getNavigationItems(user?.role);
+  const items = getNavigationItems(user?.role, locale === "pt-BR" ? null : t);
 
   function handleSignOut() {
-
     signOut();
     navigate("/login");
   }
@@ -27,11 +22,11 @@ export default function Navbar() {
   return (
     <header className="site-header">
       <a href="#main-content" className="skip-link">
-        Pular para o conteúdo principal
+        {t("nav.skipToMain")}
       </a>
-      <nav aria-label="Navegação principal">
+      <nav aria-label={t("nav.primaryNavAria")}>
         <div className="nav-inner">
-          <Link to="/" className="brand">Boletim+</Link>
+          <Link to="/" className="brand">{t("common.brand")}</Link>
           <div className="nav-links">
             {items.map((item) => (
               <NavLink key={item.to} to={item.to} end={item.end}>
@@ -39,18 +34,23 @@ export default function Navbar() {
               </NavLink>
             ))}
           </div>
-          {user ? (
-            <div className="nav-user">
-              <span className="nav-identity" title={user.email}>
-                <span className="badge nav-role-badge">{ROLE_LABELS[user.role] || user.role}</span>
-              </span>
-              <button type="button" className="nav-signout" onClick={handleSignOut}>
-                Sair
-              </button>
-            </div>
-          ) : (
-            <NavLink to="/login" className="nav-signin">Entrar</NavLink>
-          )}
+          <div className="nav-user">
+            <LanguageSwitcher compact />
+            {user ? (
+              <>
+                <span className="nav-identity" title={user.email}>
+                  <span className="badge nav-role-badge">
+                    {t(`auth.role.${user.role}`) || user.role}
+                  </span>
+                </span>
+                <button type="button" className="nav-signout" onClick={handleSignOut}>
+                  {t("common.signOut")}
+                </button>
+              </>
+            ) : (
+              <NavLink to="/login" className="nav-signin">{t("common.signIn")}</NavLink>
+            )}
+          </div>
         </div>
       </nav>
     </header>

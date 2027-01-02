@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 31 Internationalization & Localization (`#52`, `#104`–`#108`)**:
+  - Published [ADR 0008](docs/adr/0008-internationalization-architecture.md) and implemented a shared, zero-dependency `Intl`-backed i18n engine across EduTrack Web and Boletim+ Mobile with `pt-BR`, `en-US`, `es`, and `x-pseudo` support (`#104`, `#105`).
+  - Added live accessible language switchers (`LanguageSwitcher.jsx`, `BoletimHeader.js`) updating `<html lang>`, ARIA labels, navigation, and shared-device-safe locale persistence (`#105`).
+  - Centralized regional `Intl` formatters for UTC-drift-free `LocalDate`, IANA time zones, decimals/percentages, `Intl.PluralRules`, comma/dot numeric parsing preserving `null` vs `0`, and localized academic/calendar glossaries (`#106`).
+  - Added `ScaleMode` (`POINTS` / `PERCENTAGE`) and configurable `maxScore` via Flyway `V3__grading_policy_scale.sql` in `grade-service`, tested across `0–10`, `0–15`, and `0–100%` scales with historical `policyVersion` preservation (`#107`).
+  - Added CI translation-parity gate `scripts/check-i18n-parity.mjs`, structured backend error code localization (`errorMapper.js`), and Playwright `360px` multi-locale + `x-pseudo` overflow suite `frontend/tests/sprint31-i18n.e2e.js` (`#108`).
 - **Sprint 27 Observability, Monitoring & SRE (`#48`, `#78`–`#84`)**:
   - Added `spring-boot-starter-actuator` with secured Kubernetes-standard `/actuator/health/liveness` and `/actuator/health/readiness` probes (`db` + `rabbit` health indicators, `show-details=never`, locked-down `SecurityConfig`, Dockerfile `HEALTHCHECK` updates, and `scripts/edutrack.sh` readiness polling) across all 7 Java microservices (`#78`).
   - Added `micrometer-registry-prometheus` across all 7 services with HTTP latency histograms, internal-only `/actuator/prometheus` scrape targets (`observability/prometheus/prometheus.yml`, explicit Nginx `403` edge block), and zero-PII domain counters (`edutrack_auth_logins_total`, `edutrack_grades_submitted_total`, `edutrack_attendance_saved_total`, `edutrack_outbox_relayed_total`, `edutrack_notifications_processed_total`, `edutrack_notifications_failed_total`) verified by automated zero-PII tests (`#79`).

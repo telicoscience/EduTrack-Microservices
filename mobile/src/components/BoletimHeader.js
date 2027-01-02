@@ -1,10 +1,18 @@
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { COLORS, SPACING, TOUCH_TARGET } from "../theme/tokens";
-import { translateRole } from "../domain/academicHelpers";
+import { useI18n } from "../i18n/I18nContext";
+
+const SHORT_LOCALE_LABEL = {
+  "en-US": "EN",
+  "pt-BR": "PT",
+  es: "ES",
+};
 
 export function BoletimHeader({ role, onBack, onSignOut }) {
-  const roleLabel = role ? translateRole(role) : "SCHOOL PORTAL";
+  const { locale, cycleLocale, t } = useI18n();
+  const roleLabel = role ? t(`auth.role.${role}`) : t("common.schoolPortal");
+  const localeBadge = SHORT_LOCALE_LABEL[locale] || "EN";
 
   return (
     <View style={styles.header} accessibilityRole="banner">
@@ -15,19 +23,29 @@ export function BoletimHeader({ role, onBack, onSignOut }) {
       </View>
       <View style={styles.topRow}>
         <Text style={styles.brand} accessibilityRole="header">
-          Boletim+
+          {t("common.brand")}
         </Text>
 
         <View style={styles.navActions}>
+          <Pressable
+            onPress={cycleLocale}
+            style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={t("common.switchLanguageAria", { locale })}
+            hitSlop={8}
+          >
+            <Text style={styles.localeText}>{localeBadge}</Text>
+          </Pressable>
+
           {onBack ? (
             <Pressable
               onPress={onBack}
               style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
               accessibilityRole="button"
-              accessibilityLabel="Go back"
+              accessibilityLabel={t("common.backAria")}
               hitSlop={8}
             >
-              <Text style={styles.backText}>‹ Back</Text>
+              <Text style={styles.backText}>‹ {t("common.back")}</Text>
             </Pressable>
           ) : null}
 
@@ -36,18 +54,18 @@ export function BoletimHeader({ role, onBack, onSignOut }) {
               onPress={onSignOut}
               style={({ pressed }) => [styles.headerBtn, pressed && styles.pressed]}
               accessibilityRole="button"
-              accessibilityLabel="Sign out of this account"
+              accessibilityLabel={t("common.signOutAria")}
               hitSlop={8}
             >
-              <Text style={styles.accountText}>Sign out</Text>
+              <Text style={styles.accountText}>{t("common.signOut")}</Text>
             </Pressable>
           ) : null}
         </View>
       </View>
 
       <View style={styles.subRow}>
-        <Text style={styles.subtitle}>EDUTRACK</Text>
-        <Text style={styles.roleTag} accessibilityLabel={`Current role: ${roleLabel}`}>
+        <Text style={styles.subtitle}>{t("common.brandSub")}</Text>
+        <Text style={styles.roleTag} accessibilityLabel={t("common.currentRoleAria", { role: roleLabel })}>
           {roleLabel}
         </Text>
       </View>
@@ -100,6 +118,16 @@ const styles = StyleSheet.create({
     color: COLORS.headerAction,
     fontSize: 15,
     fontFamily: "DMSans_700Bold",
+  },
+  localeText: {
+    color: COLORS.headerText,
+    fontSize: 12,
+    fontFamily: "DMSans_700Bold",
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.45)",
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
   },
   accountText: {
     color: COLORS.headerText,

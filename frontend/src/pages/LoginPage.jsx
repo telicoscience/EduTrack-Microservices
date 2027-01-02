@@ -2,6 +2,7 @@ import OrbitHeader from "../components/OrbitHeader";
 import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/useAuth";
+import { useI18n } from "../i18n/I18nContext";
 import { getSafeReturnPath } from "../navigation/roleNavigation";
 
 const ENABLE_DEMO_ACCOUNTS =
@@ -21,6 +22,7 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginPage() {
   const { user, signIn, signOut } = useAuth();
+  const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
   const emailRef = useRef(null);
@@ -42,18 +44,18 @@ export default function LoginPage() {
     const nextErrors = {};
 
     if (!trimmedEmail) {
-      nextErrors.email = "Informe seu e-mail institucional.";
+      nextErrors.email = t("auth.emailRequired");
     } else if (!EMAIL_PATTERN.test(trimmedEmail)) {
-      nextErrors.email = "Informe um e-mail válido (por exemplo, teacher@edutrack.local).";
+      nextErrors.email = t("auth.emailInvalid");
     }
 
     if (!password) {
-      nextErrors.password = "Informe sua senha.";
+      nextErrors.password = t("auth.passwordRequired");
     }
 
     if (Object.keys(nextErrors).length > 0) {
       setFieldErrors(nextErrors);
-      setError("Revise os campos destacados antes de entrar.");
+      setError(t("auth.reviewFields"));
       if (nextErrors.email) {
         emailRef.current?.focus();
       } else if (nextErrors.password) {
@@ -93,8 +95,8 @@ export default function LoginPage() {
         subtitle="Diário escolar, notas, frequência e supervisão em um só lugar."
       />
       <div className="access-form">
-        <h1>Entrar</h1>
-        <p id="login-email-hint">Use seu e-mail escolar e sua senha.</p>
+        <h1>{t("common.signIn")}</h1>
+        <p id="login-email-hint">{t("auth.loginSubtitle")}</p>
 
         {user && !submitting && (
           <div className="card" style={{ marginBottom: 20 }}>
@@ -117,7 +119,7 @@ export default function LoginPage() {
         >
           <div className="form-grid">
             <div className="field-group">
-              <label htmlFor="login-email">E-mail *</label>
+              <label htmlFor="login-email">{t("auth.emailLabel")} *</label>
               <input
                 ref={emailRef}
                 id="login-email"
@@ -141,7 +143,7 @@ export default function LoginPage() {
             </div>
 
             <div className="field-group">
-              <label htmlFor="login-password">Senha *</label>
+              <label htmlFor="login-password">{t("auth.passwordLabel")} *</label>
               <div className="password-field">
                 <input
                   ref={passwordRef}

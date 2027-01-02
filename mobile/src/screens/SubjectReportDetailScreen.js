@@ -70,7 +70,9 @@ export function SubjectReportDetailScreen({
           </Text>
           <Text style={styles.summaryMeta}>
             {resultMeta.label} • Passing score:{" "}
-            {formatScore(entry.policy?.passingScore ?? 6, 1)}
+            {entry.policy?.passingScore !== null && entry.policy?.passingScore !== undefined
+              ? `${formatScore(entry.policy.passingScore, 1)}${entry.policy?.scaleMode === "PERCENTAGE" ? "%" : ""}`
+              : "—"}
           </Text>
           {entry.recoveryScore !== null && entry.recoveryScore !== undefined ? (
             <Text style={styles.summaryMeta}>

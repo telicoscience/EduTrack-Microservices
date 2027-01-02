@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
+import { useI18n } from "../i18n/I18nContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import "./ManagerNav.css";
 
 const icons = {
@@ -18,6 +20,7 @@ const icons = {
 };
 
 export default function ManagerNav({ items, onSignOut }) {
+  const { t } = useI18n();
   const dialog = useRef(null);
   const [open, setOpen] = useState(false);
   const location = useLocation();
@@ -63,9 +66,9 @@ export default function ManagerNav({ items, onSignOut }) {
   return (
     <header className="management">
       <a href="#main-content" className="skip-link">
-        Pular para o conteúdo principal
+        {t("nav.skipToMain")}
       </a>
-      <nav aria-label="Navegação principal">
+      <nav aria-label={t("nav.primaryNavAria")}>
         <button
           type="button"
           className="menu-trigger"
@@ -76,26 +79,27 @@ export default function ManagerNav({ items, onSignOut }) {
             setOpen(true);
           }}
         >
-          Menu
+          {t("common.menu")}
         </button>
         <Link className="brand" to="/">
-          EduTrack
+          {t("common.brandFull")}
         </Link>
         <div className="rail">{links}</div>
         <div className="manager-account">
-          <span>Direção</span>
+          <LanguageSwitcher compact />
+          <span>{t("auth.role.MANAGER")}</span>
           <button type="button" onClick={onSignOut}>
-            Sair
+            {t("common.signOut")}
           </button>
         </div>
         <dialog
           ref={dialog}
           id="manager-menu"
-          aria-label="Menu da direção"
+          aria-label={t("nav.managerMenuAria")}
           onClose={() => setOpen(false)}
         >
           <button type="button" onClick={() => dialog.current.close()}>
-            Fechar
+            {t("common.close")}
           </button>
           {links}
         </dialog>

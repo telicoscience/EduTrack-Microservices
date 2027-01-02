@@ -7,6 +7,7 @@ import br.com.telico.grade_service.model.AverageStrategy;
 import br.com.telico.grade_service.model.GradingPolicy;
 import br.com.telico.grade_service.model.RecoveryStrategy;
 import br.com.telico.grade_service.model.RoundingStrategy;
+import br.com.telico.grade_service.model.ScaleMode;
 
 public record GradingPolicyResponse(
         Long id,
@@ -14,6 +15,8 @@ public record GradingPolicyResponse(
         String name,
         Long academicPeriodId,
         BigDecimal passingScore,
+        BigDecimal maxScore,
+        ScaleMode scaleMode,
         AverageStrategy averageStrategy,
         RecoveryStrategy recoveryStrategy,
         Integer roundingScale,
@@ -30,6 +33,8 @@ public record GradingPolicyResponse(
                 policy.getName(),
                 policy.getAcademicPeriodId(),
                 policy.getPassingScore(),
+                policy.getMaxScore(),
+                policy.getScaleMode(),
                 policy.getAverageStrategy(),
                 policy.getRecoveryStrategy(),
                 policy.getRoundingScale(),
