@@ -3,9 +3,13 @@ package br.com.telico.grade_service.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +19,9 @@ import br.com.telico.grade_service.client.StudentServiceClient.StudentSummary;
 import br.com.telico.grade_service.dto.ReportCardResponse;
 import br.com.telico.grade_service.dto.ReportCardResponse.SubjectReportEntry;
 import br.com.telico.grade_service.dto.StudentAverageResponse;
+import br.com.telico.grade_service.dto.YearlyConsolidationResponse;
+import br.com.telico.grade_service.dto.YearlyConsolidationResponse.PeriodSnapshot;
+import br.com.telico.grade_service.dto.YearlyConsolidationResponse.YearlySubjectConsolidation;
 import br.com.telico.grade_service.model.Grade;
 import br.com.telico.grade_service.model.GradeStatus;
 import br.com.telico.grade_service.model.GradingPolicy;
@@ -108,6 +115,131 @@ public class ReportCardService {
                 totalMissing,
                 totalZero,
                 subjects
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public YearlyConsolidationResponse generateYearlyConsolidation(
+            Long studentId,
+            List<Long> requestedPeriodIds,
+            boolean publishedOnly
+    ) {
+        accessPolicy.assertCanReadStudentAcademicData(studentId);
+        boolean effectivePublishedOnly = publishedOnly || accessPolicy.mustRestrictToPublishedOnly();
+        StudentSummary student = studentServiceClient.getStudent(studentId);
+        GradeStatus statusFilter = effectivePublishedOnly ? GradeStatus.PUBLISHED : null;
+
+        List<Grade> accessibleGrades = accessPolicy.filterAccessibleGrades(
+                studentId,
+                gradeRepository.findFiltered(studentId, null, null, null, null, statusFilter)
+        );
+
+        Set<Long> allowedPeriods = requestedPeriodIds != null && !requestedPeriodIds.isEmpty()
+                ? new LinkedHashSet<>(requestedPeriodIds)
+                : null;
+
+        List<Grade> scopedGrades = allowedPeriods == null
+                ? accessibleGrades
+                : accessibleGrades.stream()
+                        .filter(g -> allowedPeriods.contains(g.getAcademicPeriodId()))
+                        .toList();
+
+        // Group by subjectId -> academicPeriodId (preserving mid-year classroom transfer history without duplication)
+        Map<Long, Map<Long, List<Grade>>> bySubjectAndPeriod = new TreeMap<>();
+        Set<Long> allPeriodsSeen = new LinkedHashSet<>();
+        Set<Long> allClassroomsSeen = new LinkedHashSet<>();
+
+        for (Grade g : scopedGrades) {
+            allPeriodsSeen.add(g.getAcademicPeriodId());
+            if (g.getClassroomId() != null) {
+                allClassroomsSeen.add(g.getClassroomId());
+            }
+            bySubjectAndPeriod
+                    .computeIfAbsent(g.getSubjectId(), k -> new TreeMap<>())
+                    .computeIfAbsent(g.getAcademicPeriodId(), k -> new ArrayList<>())
+                    .add(g);
+        }
+
+        List<Long> orderedPeriods = allowedPeriods != null
+                ? new ArrayList<>(allowedPeriods)
+                : allPeriodsSeen.stream().sorted(Comparator.naturalOrder()).toList();
+        int expectedPeriods = Math.max(orderedPeriods.size(), 1);
+
+        List<YearlySubjectConsolidation> subjectConsolidations = new ArrayList<>();
+        for (Map.Entry<Long, Map<Long, List<Grade>>> subjectEntry : bySubjectAndPeriod.entrySet()) {
+            Long subjectId = subjectEntry.getKey();
+            Set<Long> subjectClassrooms = new LinkedHashSet<>();
+            List<PeriodSnapshot> snapshots = new ArrayList<>();
+            BigDecimal sum = BigDecimal.ZERO;
+            int completeCount = 0;
+            boolean anyProvisional = false;
+
+            for (Map.Entry<Long, List<Grade>> periodEntry : subjectEntry.getValue().entrySet()) {
+                Long periodId = periodEntry.getKey();
+                List<Grade> periodGrades = periodEntry.getValue();
+                for (Grade pg : periodGrades) {
+                    if (pg.getClassroomId() != null) {
+                        subjectClassrooms.add(pg.getClassroomId());
+                    }
+                }
+                Long representativeClassroom = periodGrades.get(0).getClassroomId();
+                GradingPolicy policy = gradingPolicyService.resolvePolicyForPeriod(periodId);
+                SubjectReportEntry computed = calculationEngine.calculateSubjectReport(
+                        periodId,
+                        subjectId,
+                        representativeClassroom,
+                        periodGrades,
+                        policy
+                );
+                snapshots.add(new PeriodSnapshot(
+                        periodId,
+                        representativeClassroom,
+                        computed.regularAverage(),
+                        computed.recoveryScore(),
+                        computed.finalAverage(),
+                        computed.publicationStatus(),
+                        computed.academicResult(),
+                        computed.policy()
+                ));
+                if (computed.finalAverage() != null) {
+                    sum = sum.add(computed.finalAverage());
+                    completeCount++;
+                }
+                if (!"FINAL".equals(computed.publicationStatus())) {
+                    anyProvisional = true;
+                }
+            }
+
+            boolean allExpectedGraded = completeCount >= expectedPeriods && completeCount > 0 && !anyProvisional;
+            BigDecimal consolidatedAvg = allExpectedGraded
+                    ? sum.divide(BigDecimal.valueOf(completeCount), 2, RoundingMode.HALF_UP)
+                    : null;
+            String annualStatus = allExpectedGraded
+                    ? "COMPLETE"
+                    : (completeCount > 0 ? "PARTIAL" : "PENDING");
+
+            subjectConsolidations.add(new YearlySubjectConsolidation(
+                    subjectId,
+                    subjectClassrooms.size() > 1,
+                    new ArrayList<>(subjectClassrooms),
+                    completeCount,
+                    expectedPeriods,
+                    consolidatedAvg,
+                    annualStatus,
+                    snapshots
+            ));
+        }
+
+        return new YearlyConsolidationResponse(
+                student.id(),
+                student.name(),
+                student.registration(),
+                effectivePublishedOnly,
+                orderedPeriods,
+                allClassroomsSeen.size() > 1,
+                new ArrayList<>(allClassroomsSeen),
+                "Academic consolidation summary for internal school tracking; does not replace an officially signed government transcript.",
+                subjectConsolidations
         );
     }
 
