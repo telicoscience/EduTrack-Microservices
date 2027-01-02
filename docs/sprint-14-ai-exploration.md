@@ -37,6 +37,11 @@ AI exploration may only transition to a bounded technical prototype after **all*
 2. A single concrete teacher workflow demonstrates measurable friction that deterministic UX cannot solve (e.g., drafting BNCC-tagged lesson outlines from public curriculum standards with zero student PII).
 3. A superseding ADR specifies privacy architecture (local/on-prem model or DPA-backed zero-retention endpoint), bias/hallucination test suite on synthetic data, human approval UX, and operational cost ceiling.
 
-## 5. Next Action
+## 5. Reconciliation in Sprint 35 (2027-01-02 — Epic #56, Issues #125–#129)
 
-Per [docs/platform-capabilities.md](platform-capabilities.md) Order 5 → Order 6, because AI implementation is **deferred**, development proceeds directly to **Sprint 18 — School Calendar and Batch Make-Up Classes** ([#15](https://github.com/telicoscience/EduTrack-Microservices/issues/15)).
+All Sprint 18–34 prerequisites defined in Section 4 have been met. Sprint 14's deferral gate is formally reconciled by **[ADR 0011 — Provider-Independent, Privacy-Preserving Applied Educational AI Governance](adr/0011-applied-educational-ai-governance.md)** (`#125`), accompanied by four bounded, zero-PII evaluation studies and automated safety harnesses:
+- **#125 — Architecture & LGPD Governance:** [ADR 0011](adr/0011-applied-educational-ai-governance.md) (default `app.ai.enabled=false` kill-switch, zero raw PII, mandatory human writes).
+- **#126 — Teacher Productivity Assistant Evaluation:** [ai-teacher-assistant-evaluation.md](ai-teacher-assistant-evaluation.md).
+- **#127 — Explainable Early-Warning Indicators:** [learning-analytics.md](learning-analytics.md) + deterministic `ExplainableEarlyWarningEvaluator` in `grade-service`.
+- **#128 — Assisted Assessment Correction Evaluation:** [ai-assisted-correction-evaluation.md](ai-assisted-correction-evaluation.md).
+- **#129 — AI Safety, Bias, Privacy, Cost & Kill-Switch Harness:** [ai-safety-and-killswitch-evaluation.md](ai-safety-and-killswitch-evaluation.md) + `scripts/ai_safety_eval_harness.py`.

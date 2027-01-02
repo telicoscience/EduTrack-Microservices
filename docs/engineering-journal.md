@@ -947,3 +947,14 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **Task 34.3 (`#122`, `3d17b76`)**: Playbook de onboarding e simulação guiada (`docs/pilot-execution-playbook.md`) cobrindo diretor, professor e responsável com formulários sem PII e registro de incidentes ligado aos níveis `SEV1`–`SEV4`.
   - **Task 34.4 (`#123`, `092409d`)**: Rubrica de comparação de linha de base (`docs/pilot-validation-case-study.md`) e agregador `scripts/pilot_metrics_report.py` com trava contra fabricação `N = 0` e bloqueio de PII.
   - **Task 34.5 (`#124`)**: Avaliação de prontidão e notas de release `v1.0.0-rc.1` (`docs/releases/v1.0.0-rc.1-readiness.md`) sem criar a tag Git antes da aprovação formal do proprietário.
+
+---
+
+## 2027-01-02 — Sprint 35: Applied Artificial Intelligence for Education (`#56`, `#125`–`#129`)
+
+- **Escopo concluído em `feat/sprint-35-pedagogical-ai-exploration` (5 commits incrementais, zero provisionamento pago de LLM e `app.ai.enabled=false` por padrão)**:
+  - **Task 35.1 (`#125`, `f2fbcc5`)**: [ADR 0011](adr/0011-applied-educational-ai-governance.md) reconciliando formalmente o adiamento da Sprint 14 (`#11` / ADR 0002) com fronteiras independentes de provedor, firewall zero-PII sob LGPD Art. 14, teto de custo, escritas exclusivamente humanas e kill-switch.
+  - **Task 35.2 (`#126`, `7d7bc76`)**: Avaliação de 5 fluxos de assistente docente BNCC zero-PII em `docs/ai-teacher-assistant-evaluation.md` comparando templates determinísticos vs rascunhos sugeridos opt-in.
+  - **Task 35.3 (`#127`, `1c175e3`)**: Avaliador determinístico explicável `ExplainableEarlyWarningEvaluator` + `ExplainableEarlyWarningEvaluatorTest` no `grade-service` (100% lastreado no banco, excluindo `DRAFT` e `excused`, `automatedDecisionAllowed=false`) e protocolo de auditoria de falsos positivos em `docs/learning-analytics.md`.
+  - **Task 35.4 (`#128`, `4757de6`)**: Avaliação técnica de correção assistida OMR/OCR/rubricas em `docs/ai-assisted-correction-evaluation.md` com `imageRetention=0`, destaque obrigatório de ambiguidades e gravação estrita como `DRAFT` com atribuição no `GradeHistory`.
+  - **Task 35.5 (`#129`)**: Harness determinístico `scripts/ai_safety_eval_harness.py` e gates quantitativos em `docs/ai-safety-and-killswitch-evaluation.md` (firewall PII, allowlist BNCC, teto de custo e paridade com kill-switch desligado).
