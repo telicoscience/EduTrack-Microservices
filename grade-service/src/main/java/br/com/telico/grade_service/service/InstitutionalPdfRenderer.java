@@ -71,19 +71,25 @@ public final class InstitutionalPdfRenderer {
 
         int totalPages = pages.size();
         // Object layout:
-        // 1: Catalog, 2: Pages, 3: Font Regular (Helvetica), 4: Font Bold (Helvetica-Bold), 5: Info
+        // 1: Catalog (with /StructTreeRoot 6 0 R, /Lang, /MarkInfo, /DisplayDocTitle)
+        // 2: Pages
+        // 3: Font Regular (Helvetica)
+        // 4: Font Bold (Helvetica-Bold)
+        // 5: Info
+        // 6: StructTreeRoot (/Type /StructTreeRoot /K [ 7 0 R ])
+        // 7: StructElem (/Type /StructElem /S /Document /P 6 0 R)
         // Then for each page p (0..totalPages-1):
-        //   pageObjId = 6 + p*2
-        //   contentObjId = 7 + p*2
-        int totalObjects = 5 + totalPages * 2;
+        //   pageObjId = 8 + p*2
+        //   contentObjId = 9 + p*2
+        int totalObjects = 7 + totalPages * 2;
         List<byte[]> objects = new ArrayList<>(totalObjects);
 
         StringBuilder kids = new StringBuilder();
         for (int p = 0; p < totalPages; p++) {
-            kids.append(6 + p * 2).append(" 0 R ");
+            kids.append(8 + p * 2).append(" 0 R ");
         }
 
-        objects.add(("<< /Type /Catalog /Pages 2 0 R /Lang (" + escapePdf(safeLang)
+        objects.add(("<< /Type /Catalog /Pages 2 0 R /StructTreeRoot 6 0 R /Lang (" + escapePdf(safeLang)
                 + ") /MarkInfo << /Marked true >> /ViewerPreferences << /DisplayDocTitle true >> >>")
                 .getBytes(StandardCharsets.ISO_8859_1));
         objects.add(("<< /Type /Pages /Kids [ " + kids + "] /Count " + totalPages + " >>")
@@ -97,12 +103,15 @@ public final class InstitutionalPdfRenderer {
                 + ") /Subject (" + escapePdf(subtitle != null ? subtitle : title)
                 + ") /Creator (" + escapePdf(TEMPLATE_VERSION) + ") >>")
                 .getBytes(StandardCharsets.ISO_8859_1));
+        objects.add("<< /Type /StructTreeRoot /K [ 7 0 R ] >>".getBytes(StandardCharsets.ISO_8859_1));
+        objects.add(("<< /Type /StructElem /S /Document /P 6 0 R /T (" + escapePdf(title) + ") >>")
+                .getBytes(StandardCharsets.ISO_8859_1));
 
         String generatedStamp = "Generated: " + Instant.now();
 
         for (int p = 0; p < totalPages; p++) {
-            int pageObjId = 6 + p * 2;
-            int contentObjId = 7 + p * 2;
+            int pageObjId = 8 + p * 2;
+            int contentObjId = 9 + p * 2;
             objects.add(("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + PAGE_WIDTH + " " + PAGE_HEIGHT
                     + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + contentObjId + " 0 R >>")
                     .getBytes(StandardCharsets.ISO_8859_1));
