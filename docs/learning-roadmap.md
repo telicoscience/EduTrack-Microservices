@@ -50,7 +50,7 @@ Work through one topic per study session:
 - **Explain independently**: Persistence context, dirty checking, lazy vs eager fetching, N+1 problem, optimistic locking (`@Version`), why Flyway replaces `ddl-auto=update`.
 
 ## 5. Transactions
-- **Relevant source files**: `grade-service/src/main/java/br/com/telico/grade_service/service/GradeBatchService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/EnrollmentService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/SupervisionReportService.java`
+- **Relevant source files**: `grade-service/src/main/java/br/com/telico/grade_service/service/GradeBatchService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/EnrollmentService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/ClassReportService.java`
 - **Recruiter questions**: Why does `GradeBatchService` intentionally avoid a single `@Transactional` wrapper around the whole batch? How does `@Transactional(readOnly = true)` help supervision reports?
 - **Practical exercise**: Trace how `POST /grades/batch` delegates each item to `GradeService` so one invalid row does not roll back 29 valid grades (`207 Multi-Status`).
 - **Debugging exercise**: Explain why self-invocation (`this.saveOne()`) bypasses Spring AOP `@Transactional` proxies and why batch orchestration lives in a separate Spring bean.
@@ -66,7 +66,7 @@ Work through one topic per study session:
 - **Explain independently**: B-Tree indexes, unique constraints & NULL semantics in PostgreSQL, isolation levels (`READ COMMITTED` default), connection pooling (HikariCP), MVCC.
 
 ## 7. REST APIs
-- **Relevant source files**: `docs/endpoints.md`, `grade-service/src/main/java/br/com/telico/grade_service/controller/GradeController.java`, `api-gateway/src/main/resources/application.yml`
+- **Relevant source files**: `docs/endpoints.md`, `grade-service/src/main/java/br/com/telico/grade_service/controller/GradeController.java`, `api-gateway/src/main/resources/application.properties`, `scripts/check-openapi-contracts.py`
 - **Recruiter questions**: When should an endpoint return `200`, `201`, `207`, `400`, `401`, `403`, `404`, `409`, or `503`? How does `Idempotency-Key` make `POST /grades` safe to retry?
 - **Practical exercise**: Send the same `POST /grades` request twice with an identical `Idempotency-Key` header via `curl` and verify identical resource ID and zero duplicates.
 - **Debugging exercise**: Explain why a 500 error in `grade-service` previously surfaced as `401 Unauthorized` on `/error` before `DispatcherType.ERROR` was permitted (`8f2caf4`).
@@ -82,7 +82,7 @@ Work through one topic per study session:
 - **Explain independently**: HS256 vs RS256 signing, stateless JWT trade-offs, BCrypt salting & work factor, RBAC vs resource ownership checks, shared-device storage risks (`localStorage` vs memory vs HttpOnly cookies).
 
 ## 9. RabbitMQ
-- **Relevant source files**: `grade-service/src/main/java/br/com/telico/grade_service/messaging/GradeEventPublisher.java`, `notification-service/src/main/java/br/com/telico/notification_service/messaging/AcademicEventListener.java`, `docs/messaging-and-notifications.md`
+- **Relevant source files**: `grade-service/src/main/java/br/com/telico/grade_service/messaging/GradeEventPublisher.java`, `grade-service/src/main/java/br/com/telico/grade_service/messaging/OutboxRelayWorker.java`, `notification-service/src/main/java/br/com/telico/notification_service/messaging/NotificationEventConsumer.java`, `notification-service/src/main/java/br/com/telico/notification_service/messaging/NotificationEventProcessor.java`, `docs/messaging-and-notifications.md`
 - **Recruiter questions**: How does a Topic Exchange route `grade.published` vs `grade.created`? Why is consumer idempotency (`eventId`) mandatory under at-least-once delivery?
 - **Practical exercise**: Open RabbitMQ Management (`http://localhost:15672`), inspect `edutrack.events`, `edutrack.notifications.queue`, and `edutrack.notifications.dlq`, and publish a test event.
 - **Debugging exercise**: Simulate a malformed JSON message to observe retry backoff and dead-letter routing into `edutrack.notifications.dlq`.
@@ -98,7 +98,7 @@ Work through one topic per study session:
 - **Explain independently**: React reconciliation & state lifting, `Promise.all` vs `Promise.allSettled`, controlled vs uncontrolled inputs, effect pitfalls, SPA routing & auth state hygiene.
 
 ## 11. React Native (Expo)
-- **Relevant source files**: `mobile/src/screens/LoginScreen.js`, `mobile/src/screens/GuardianDependentsScreen.js`, `mobile/src/screens/TeacherGradeEntryScreen.js`, `docs/boletim-plus-mobile.md`
+- **Relevant source files**: `mobile/src/screens/LoginScreen.js`, `mobile/src/screens/GuardianDependentsScreen.js`, `mobile/src/screens/TeacherGradesScreen.js`, `mobile/src/screens/FamilyCommunicationsScreen.js`, `mobile/src/offline/syncEngine.js`, `mobile/src/offline/attendanceQueue.js`, `mobile/src/offline/gradeDraftQueue.js`, `docs/boletim-plus-mobile.md`, `docs/offline-first-roadmap.md`
 - **Recruiter questions**: How does React Native differ from React DOM in rendering, styling, and navigation? Why must guardian dependent switching clear state synchronously?
 - **Practical exercise**: Run Boletim+ in Expo Web (`http://localhost:8088`) and trace how `EXPO_PUBLIC_API_GATEWAY_URL` resolves endpoints for web vs Android emulator (`10.0.2.2`).
 - **Debugging exercise**: Diagnose the local `mobile/` ESLint version mismatch noted in `#62` and inspect `mobile/package.json` dependency constraints.
@@ -121,50 +121,60 @@ Work through one topic per study session:
 - **Small implementation challenge**: Write a small bash wrapper demonstrating bounded exponential backoff solely around `./mvnw dependency:go-offline`, keeping `./mvnw test` unretried (`#64`).
 - **Explain independently**: Build reproducibility (`npm ci`, Maven wrapper), dependency caching, workflow concurrency cancellation, staging promotion & rollback strategies.
 
-## 14. AWS (Planned — Sprint 26)
-- **Relevant source files**: `docs/cloud-deployment-roadmap.md`, `deploy/README.md`, Issues [#72](https://github.com/telicoscience/EduTrack-Microservices/issues/72)–[#77](https://github.com/telicoscience/EduTrack-Microservices/issues/77)
+## 14. AWS (IaC Codified — Sprint 26)
+- **Relevant source files**: `docs/cloud-deployment-roadmap.md`, `docs/adr/0007-cloud-deployment-architecture.md`, `deploy/README.md`, `docker-compose.demo.yml`, `infra/terraform/modules/compute/main.tf`, `infra/terraform/modules/finops/main.tf`
 - **Recruiter questions**: For a solo-maintained 7-microservice demo, when does a single EC2 instance + Docker Compose beat ECS Fargate + RDS on cost vs operational complexity?
-- **Practical exercise**: Draft a monthly AWS cost breakdown comparing 1 EC2 `t3.medium`/`t3.large` running consolidated containers vs 7 Fargate tasks + RDS PostgreSQL + ALB.
-- **Debugging exercise**: Trace which ports must stay private inside a VPC Security Group (PostgreSQL `5433–5438`, RabbitMQ `5672/15672`, service ports `8081–8086`) vs public (`443`).
-- **Small implementation challenge**: Write a least-privilege IAM policy document allowing backup uploads only to a specific S3 bucket prefix (`#73`, `#86`).
-- **Explain independently**: VPC public/private subnets, Security Groups vs NACLs, IAM roles vs static access keys, TLS termination, FinOps budget alerts & teardown discipline.
+- **Practical exercise**: Walkthrough the monthly AWS cost breakdown in `docs/adr/0007-cloud-deployment-architecture.md` comparing 1 EC2 `t3.medium` (`~$33.40/mo`) vs 7 Fargate tasks + RDS PostgreSQL + ALB (`~$195–240/mo`).
+- **Debugging exercise**: Trace which ports stay private inside `infra/terraform/modules/network/main.tf` (PostgreSQL `5433–5438`, RabbitMQ `5672/15672`, service ports `8081–8086`) vs public (`80`, `443`).
+- **Small implementation challenge**: Inspect the least-privilege IAM backup policy in `infra/terraform/modules/compute/main.tf` and verify why static AWS access keys are never placed in `.env`.
+- **Explain independently**: VPC public/private subnets, Security Groups vs NACLs, IAM instance profiles & SSM Session Manager vs SSH keys, TLS termination (`deploy/nginx/edutrack-demo-https.conf`), FinOps budget alerts & teardown discipline.
 
-## 15. Terraform (Planned — Sprint 26)
-- **Relevant source files**: `docs/cloud-deployment-roadmap.md`, Issue [#73](https://github.com/telicoscience/EduTrack-Microservices/issues/73)
+## 15. Terraform (Implemented — Sprint 26)
+- **Relevant source files**: `infra/terraform/main.tf`, `infra/terraform/variables.tf`, `infra/terraform/outputs.tf`, `infra/terraform/versions.tf`, `infra/terraform/backend.tf.example`, `infra/terraform/README.md`
 - **Recruiter questions**: Why must Terraform state never be committed to Git? How do remote state locking and `terraform plan` prevent accidental infrastructure destruction?
-- **Practical exercise**: Design the directory layout for `infra/` (`modules/network`, `modules/compute`, `environments/demo`) separating reusable modules from environment variables.
+- **Practical exercise**: Trace how `infra/terraform/main.tf` composes `modules/network`, `modules/compute`, and `modules/finops` and how `Project = "edutrack"` tags guarantee auditable teardown.
 - **Debugging exercise**: Explain what happens during configuration drift when someone edits a Security Group manually in the AWS console and then runs `terraform plan`.
-- **Small implementation challenge**: Write a valid local Terraform variable/output skeleton and verify with `terraform fmt -check` (once Terraform CLI is installed in Sprint 26).
-- **Explain independently**: Declarative IaC, state files & locking, plan/apply/destroy lifecycle, drift detection, secret handling (`sensitive = true`, external secret managers).
+- **Small implementation challenge**: Add a `terraform fmt -check` validation step or extend `infra/terraform/variables.tf` with a validation rule capping `monthly_budget_limit_usd <= 50`.
+- **Explain independently**: Declarative IaC, remote state & locking, plan/apply/destroy lifecycle, drift detection, secret handling (`sensitive = true`, external secret managers).
 
-## 16. Observability (Planned — Sprint 27)
-- **Relevant source files**: `docs/observability-roadmap.md`, `api-gateway/pom.xml`, `api-gateway/src/main/java/br/com/telico/api_gateway/filter/CorrelationIdFilter.java`, Issues [#78](https://github.com/telicoscience/EduTrack-Microservices/issues/78)–[#84](https://github.com/telicoscience/EduTrack-Microservices/issues/84)
+## 16. Observability (Implemented — Sprint 27)
+- **Relevant source files**: `docs/observability-roadmap.md`, `docs/sre-slos-and-error-budgets.md`, `api-gateway/src/main/java/br/com/telico/api_gateway/filter/CorrelationAndSecurityHeadersFilter.java`, `docker-compose.observability.yml`, `observability/prometheus/prometheus.yml`, `observability/prometheus/alerts.yml`, `observability/grafana/dashboards/01-platform-overview.json`, `observability/grafana/dashboards/07-academic-workflow-performance.json`, `scripts/validate-observability.py`
 - **Recruiter questions**: What are the differences between metrics, structured logs, and distributed traces? How do SLIs, SLOs, and Error Budgets guide engineering prioritization?
-- **Practical exercise**: Follow `X-Correlation-Id` from an HTTP request hitting `api-gateway` (`:8080/api/grades`) into downstream service logs.
-- **Debugging exercise**: Simulate a slow downstream service and identify which RED metrics (Rate, Errors, Duration) and HikariCP gauges would expose the bottleneck first.
-- **Small implementation challenge**: Define 3 concrete SLIs and SLOs for EduTrack's teacher attendance and grade-saving journeys (`#83`).
-- **Explain independently**: Liveness vs readiness probes, RED/USE methods, cardinality explosion (why never put `studentId` in Prometheus labels!), MDC correlation IDs, W3C traceparent, blameless post-mortems.
+- **Practical exercise**: Follow `X-Correlation-Id` from `CorrelationAndSecurityHeadersFilter` (`:8080/api/grades`) into downstream structured JSON logs (`api-gateway/src/main/resources/logback-spring.xml`) and Loki/Tempo configs.
+- **Debugging exercise**: Run `python3 scripts/validate-observability.py` and trace how `04-database-health.json` (HikariCP) and `05-rabbitmq-operations.json` (DLQ/outbox) expose slow dependencies before teachers report timeouts.
+- **Small implementation challenge**: Write a new PromQL burn-rate alert in a scratch copy of `observability/prometheus/alerts.yml` using `edutrack_grades_submitted_total` without introducing high-cardinality labels.
+- **Explain independently**: Liveness vs readiness probes, RED/USE methods, cardinality explosion (why never put `studentId` in Prometheus labels!), MDC correlation IDs, W3C traceparent, blameless post-mortems (`docs/postmortems/2026-12-maven-central-http-429.md`).
 
 ## 17. Distributed Systems
-- **Relevant source files**: `classroom-service/src/main/java/br/com/telico/classroom_service/client/StudentServiceClient.java`, `grade-service/src/main/java/br/com/telico/grade_service/client/`, `api-gateway/src/main/resources/application.yml`
+- **Relevant source files**: `classroom-service/src/main/java/br/com/telico/classroom_service/client/StudentServiceClient.java`, `grade-service/src/main/java/br/com/telico/grade_service/client/`, `api-gateway/src/main/resources/application.properties`, `perf/edutrack-load.js`, `docs/architecture-case-study.md`
 - **Recruiter questions**: How does EduTrack behave when `student-service` is down during an enrollment or grade save? Why return `503 Service Unavailable` instead of silently skipping validation?
-- **Practical exercise**: Stop `student-service` locally and observe how `classroom-service` and `grade-service` handle unavailability via `ExternalServiceUnavailableException`.
-- **Debugging exercise**: Trace cascading failure risks when `TeacherWorkspacePage` loads 4 microservices concurrently and review how `Promise.allSettled` isolates partial failures.
-- **Small implementation challenge**: Add timeout configuration notes and evaluate where retries are safe (idempotent `GET`, `POST /grades` with `Idempotency-Key`) vs unsafe.
+- **Practical exercise**: Stop `student-service` locally and observe how `classroom-service` and `grade-service` handle unavailability via `ExternalServiceUnavailableException`, or inspect the zero-row rollback assertions in `classroom-service` and `grade-service` `*TCIT.java` suites.
+- **Debugging exercise**: Trace cascading failure risks when `TeacherWorkspacePage` loads 4 microservices concurrently and review how `Promise.allSettled` (commit `d84a1dc`) isolates partial failures.
+- **Small implementation challenge**: Review `perf/edutrack-load.js` and explain why `PUT /attendance/assignments/{id}/daily` showed a 1.08% concurrent first-insert race and how an idempotent upsert fixes it.
 - **Explain independently**: Fallacies of distributed computing, synchronous vs asynchronous coupling, timeouts/retries/backoff, circuit breakers, graceful degradation, partial failure modes.
 
 ## 18. Data Consistency
-- **Relevant source files**: `docs/academic-domain.md`, `docs/disaster-recovery-plan.md`, `grade-service/src/main/java/br/com/telico/grade_service/service/GradeService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/EnrollmentService.java`
+- **Relevant source files**: `docs/academic-domain.md`, `docs/disaster-recovery-plan.md`, `docs/adr/0005-database-migrations-flyway.md`, `docs/adr/0006-transactional-outbox-pattern.md`, `grade-service/src/main/resources/db/migration/V2__outbox_events.sql`, `grade-service/src/main/java/br/com/telico/grade_service/service/GradeService.java`, `classroom-service/src/main/java/br/com/telico/classroom_service/service/EnrollmentService.java`, `scripts/reconcile-academic-data.sh`, `scripts/test-dr-pipeline.sh`
 - **Recruiter questions**: Without cross-database foreign keys or 2PC distributed transactions, how does EduTrack preserve consistency across `student_db`, `classroom_db`, and `grade_db`?
-- **Practical exercise**: Trace the complete lifecycle of a student enrollment and a grade publication across service boundaries, listing every strong-consistency vs eventual-consistency boundary.
-- **Debugging exercise**: Explain what happens if a student record is updated or a guardian link is revoked after grades are already stored in `grade_db`.
-- **Small implementation challenge**: Write a reconciliation query plan comparing `enrollments.student_id` in `classroom_db` against active IDs in `student_db` (`#90`).
-- **Explain independently**: Database-per-service trade-offs, strong vs eventual consistency, optimistic concurrency control, idempotency keys, saga vs outbox patterns, point-in-time recovery across multiple DBs.
+- **Practical exercise**: Trace the complete lifecycle of a student enrollment (`PESSIMISTIC_WRITE`) and a grade publication (atomic `grades` + `grade_history` + `outbox_events` commit → `OutboxRelayWorker` → RabbitMQ → `notification-service` `uk_notifications_event_id`).
+- **Debugging exercise**: Explain what happens if a student is anonymized under LGPD (`student-service` `V3__data_access_audit_logs.sql`) or a guardian link is revoked after grades are already stored in `grade_db`.
+- **Small implementation challenge**: Inspect `scripts/reconcile-academic-data.sh` and `scripts/test-dr-pipeline.sh`, then add a new read-only invariant check for unlinked transport boarding events.
+- **Explain independently**: Database-per-service trade-offs, Flyway `ddl-auto=validate`, strong vs eventual consistency, pessimistic vs optimistic locking, idempotency keys, Transactional Outbox vs CDC, point-in-time & 6-DB coordinated recovery.
 
 ## 19. Architectural Decisions
-- **Relevant source files**: `docs/adr/0001-web-mobile-strategy.md`, `docs/adr/0002-ai-exploration-decision.md`, `docs/architecture.md`, `docs/product-strategy.md`
-- **Recruiter questions**: If you started EduTrack again for a 1-person startup, would you choose 7 microservices or a modular monolith — and why? Why was Sprint 14 (AI) intentionally deferred?
-- **Practical exercise**: Read ADR 0001 and ADR 0002 and summarize the context, alternatives rejected, decision, and consequences of each in under 2 minutes.
-- **Debugging exercise**: Challenge one existing decision in EduTrack (e.g., 6 separate PostgreSQL containers in local/demo deployment) and articulate both its benefits and operational costs.
-- **Small implementation challenge**: Draft an ADR outline for Flyway vs Liquibase (`#85`) or EC2 vs ECS (`#72`) using the repository's ADR format.
-- **Explain independently**: Bounded contexts (DDD), microservices vs modular monolith trade-offs, ADR discipline, YAGNI vs evolutionary architecture, aligning engineering roadmaps with user/product value.
+- **Relevant source files**: `docs/architecture-case-study.md`, `docs/adr/0001-web-mobile-strategy.md`, `docs/adr/0002-ai-exploration-decision.md`, `docs/adr/0005-database-migrations-flyway.md`, `docs/adr/0006-transactional-outbox-pattern.md`, `docs/adr/0007-cloud-deployment-architecture.md`, `docs/adr/0011-applied-educational-ai-governance.md`, `docs/adr/0012-school-transport-attendance-integration.md`, `docs/architecture.md`, `docs/product-strategy.md`
+- **Recruiter questions**: If you started EduTrack again for a 1-person startup, would you choose 7 microservices or a modular monolith — and why? Why was Sprint 14 (AI) deferred and later governed with `app.ai.enabled=false`?
+- **Practical exercise**: Walk through `docs/architecture-case-study.md` and summarize ADRs 0001, 0006, 0007, and 0011 (context, rejected alternatives, decision, consequences) in under 2 minutes each.
+- **Debugging exercise**: Challenge one existing decision in EduTrack (e.g., duplicating `JwtTokenVerifier` across 5 services vs introducing a shared starter module, or 1 consolidated PG16 server in `docker-compose.demo.yml`) and defend both sides objectively.
+- **Small implementation challenge**: Draft a new ADR outline evaluating whether EduTrack should introduce a shared Maven parent POM / `edutrack-security-starter` once a second developer joins.
+- **Explain independently**: Bounded contexts (DDD), microservices vs modular monolith trade-offs, ADR discipline, YAGNI vs evolutionary architecture, aligning engineering roadmaps with user/product value (`"Less paperwork. More teaching."`).
+
+---
+
+## Automated Verification
+
+Verify every single cited file path in this 19-topic mastery guide exists on `main`:
+
+```bash
+python3 scripts/verify-portfolio-links.py --check-backticks docs/learning-roadmap.md
+```

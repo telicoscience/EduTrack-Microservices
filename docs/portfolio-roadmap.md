@@ -1,7 +1,7 @@
 # EduTrack — Developer Portfolio & Engineering Evidence Roadmap
 
 > **Parent Epic:** [#57 — Developer Portfolio & Engineering Evidence](https://github.com/telicoscience/EduTrack-Microservices/issues/57) | **Priority:** `P1` | **Total Effort:** 19 SP  
-> **Track Mode:** Runs in parallel across Sprints 24–34, turning verified engineering milestones into clear, honest, recruiter- and technical-reviewer-ready evidence.
+> **Status:** Deliverables `#130`, `#132`, `#133`, and `#134` published and link-verified; `#131` timed English script & storyboard ready (awaiting owner screen recording to publish final video file).
 
 ---
 
@@ -15,18 +15,26 @@
 
 ## 2. Portfolio Deliverables (Issues #130–#134)
 
-| Deliverable | Issue | Priority | SP | Trigger / Best Timing | Key Artifacts |
-| --- | --- | --- | --- | --- | --- |
-| **Portfolio 01 — Professional README** | [#130](https://github.com/telicoscience/EduTrack-Microservices/issues/130) | P1 | 3 | After Sprint 24 (#60, #65) & updated after Sprint 26 (#75) | Executive summary, `"Less paperwork. More teaching."` value proposition, updated synthetic screenshots, architecture diagram, stack/CI badges, quickstart & demo instructions, honest known limitations, roadmap links, live demo link (only once `#75` is live) |
-| **Portfolio 02 — Technical Demonstration Video** | [#131](https://github.com/telicoscience/EduTrack-Microservices/issues/131) | P2 | 3 | After Sprint 26 (#75) / Sprint 27 (#80) | 2–3 minute English walkthrough script using synthetic data demonstrating: JWT/RBAC isolation, teacher Attendance + Gradebook flow, guardian dependent switching in Boletim+, microservices + RabbitMQ architecture, and Grafana monitoring once live |
-| **Portfolio 03 — Architecture Case Study** | [#132](https://github.com/telicoscience/EduTrack-Microservices/issues/132) | P1 | 5 | After Sprint 26 (#72) & Sprint 28 (#89) | Deep engineering write-up comparing EduTrack's 7-service architecture vs a Spring Modulith / modular monolith, database-per-service ownership, distributed consistency (`Idempotency-Key`, `207 Multi-Status`, Transactional Outbox trade-offs), sync REST vs async RabbitMQ boundaries, real infrastructure cost numbers, and candid lessons learned |
-| **Portfolio 04 — DevOps & SRE Evidence Pack** | [#133](https://github.com/telicoscience/EduTrack-Microservices/issues/133) | P2 | 3 | After Sprint 27 (#80, #84), Sprint 28 (#87) & Sprint 29 (#95) | Curated links/screenshots of Terraform IaC (`infra/`), GitHub Actions CI/CD runs, Grafana dashboards, real incident post-mortems (Maven Central HTTP 429 & `grades.excused` PostgreSQL DDL upgrade), timed backup/restore drill logs, and k6 p50/p95/p99 reports |
-| **Portfolio 05 — Technical Interview Preparation** | [#134](https://github.com/telicoscience/EduTrack-Microservices/issues/134) | P1 | 5 | Continuous across Cycle II | Complete 19-topic hands-on mastery checklist and exercises maintained in [docs/learning-roadmap.md](learning-roadmap.md) |
+| Deliverable | Issue | Priority | SP | Status | Delivered Artifact |
+| --- | --- | :---: | :---: | --- | --- |
+| **Portfolio 01 — Professional README** | [#130](https://github.com/telicoscience/EduTrack-Microservices/issues/130) | P1 | 3 | **Delivered & Verified** | [`README.md`](../README.md) (executive showcase, CI & stack badges, architecture diagram, Orbit & Boletim+ galleries, quickstart/demo profiles, ADRs, honest open gates) + [`scripts/verify-portfolio-links.py`](../scripts/verify-portfolio-links.py) |
+| **Portfolio 02 — Technical Demonstration Video** | [#131](https://github.com/telicoscience/EduTrack-Microservices/issues/131) | P2 | 3 | **Script Ready (Awaiting Owner Recording)** | [`docs/demo-video-script.md`](demo-video-script.md) (timed 155s / 2m35s English voiceover & storyboard, synthetic reset commands, zero-PII checklist) |
+| **Portfolio 03 — Architecture Case Study** | [#132](https://github.com/telicoscience/EduTrack-Microservices/issues/132) | P1 | 5 | **Delivered & Verified** | [`docs/architecture-case-study.md`](architecture-case-study.md) (Microservices vs. Modular Monolith matrix, data ownership, consistency patterns, ADR 0007 cost math, 5 real EduTrack incidents) |
+| **Portfolio 04 — DevOps & SRE Evidence Pack** | [#133](https://github.com/telicoscience/EduTrack-Microservices/issues/133) | P2 | 3 | **Delivered & Verified** | [`docs/devops-sre-evidence-pack.md`](devops-sre-evidence-pack.md) (Terraform IaC, 17-job CI/CD runs, 7 Grafana dashboards, SLOs/runbooks, Maven 429 post-mortem, 6s DR restore drill, k6 `102.32 ms` p95 baseline) |
+| **Portfolio 05 — Technical Interview Preparation** | [#134](https://github.com/telicoscience/EduTrack-Microservices/issues/134) | P1 | 5 | **Delivered & Verified** | [`docs/learning-roadmap.md`](learning-roadmap.md) (19 stack topics mapped to verified EduTrack source paths, recruiter Q&As, debugging drills & oral defense checkpoints) |
 
 ---
 
 ## 3. Target Audience Mapping
 
-- **Hiring Managers & Engineering Leads**: Portfolio 01 (README) + Portfolio 02 (2–3 min video) + Portfolio 03 (Architecture trade-offs).
-- **Senior Backend / Distributed Systems Interviewers**: Portfolio 03 (Case study) + Portfolio 05 (19-topic code mastery) + `docs/engineering-journal.md`.
-- **DevOps / SRE / Platform Reviewers**: Portfolio 04 (Terraform, CI/CD, Grafana, DR drills, k6) + `docs/disaster-recovery-plan.md` + `docs/observability-roadmap.md`.
+- **Hiring Managers & Engineering Leads**: [Executive README](../README.md) (`#130`) + [2–3 Min Demo Script](demo-video-script.md) (`#131`) + [Architecture Case Study](architecture-case-study.md) (`#132`).
+- **Senior Backend / Distributed Systems Interviewers**: [Architecture Case Study](architecture-case-study.md) (`#132`) + [19-Topic Mastery Guide](learning-roadmap.md) (`#134`) + [Engineering Journal](engineering-journal.md).
+- **DevOps / SRE / Platform Reviewers**: [DevOps & SRE Evidence Pack](devops-sre-evidence-pack.md) (`#133`) + [Disaster Recovery Plan](disaster-recovery-plan.md) + [Observability Roadmap](observability-roadmap.md).
+
+---
+
+## 4. Automated Integrity Verification
+
+```bash
+python3 scripts/verify-portfolio-links.py --check-backticks docs/learning-roadmap.md
+```

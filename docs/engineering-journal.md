@@ -974,3 +974,14 @@ Entregar o **Teacher Workspace** (`/workspace` e `/workspace/:assignmentId`) per
   - **#146 (`181c0a2`)**: [ADR 0012](adr/0012-school-transport-attendance-integration.md), sincronização minimizada de transporte escolar e eventos de embarque idempotentes (`V4__school_transport_sync.sql`), alertas de discrepância (`BOARDED_WITHOUT_ATTENDANCE`, `ATTENDED_WITHOUT_BOARDING`, `TRANSPORT_FAILURE_ABSENCE`) e painel por rota (`/attendance/transport/**`) em `classroom-service`.
   - **#147 (`71725e9`)**: Consumo do evento `attendance.absent` no `notification-service` respeitando revogação imediata de responsáveis e nova tela acessível `FamilyCommunicationsScreen.js` (comunicados, alertas de falta/nota com recibo de leitura e agenda do calendário escolar) no Boletim+ Mobile (`mobile/tests/familyCommunication.test.mjs`).
   - **#148**: Painel gerencial da rede de ensino (`GET /reports/network/overview`, `/dropout-alerts` com fronteira exata `74,99% < 75,00%` da LDB Art. 24 e `/export?format=csv|html` agregado sem PII individual) em `classroom-service`.
+
+---
+
+## 2027-01-02 — Épico #57: Developer Portfolio & Engineering Evidence (`#130`–`#134`)
+
+- **Escopo concluído em `docs/epic-57-developer-portfolio` (commits incrementais com verificação automatizada de links e caminhos)**:
+  - **#130**: Reestruturação executiva do `README.md` (badge real de CI, stack, arquitetura, galerias Orbit/Boletim+, perfis sintéticos `demo`/`pilot`/`network`, ADRs `0001`–`0012` e seção honesta de pendências abertas), conciliação de `docs/roadmap-cycle-2.md` e auditor automatizado `scripts/verify-portfolio-links.py`.
+  - **#132**: Estudo de caso arquitetural em `docs/architecture-case-study.md` comparando os 7 microsserviços do EduTrack contra um Monólito Modular (Spring Modulith), analisando propriedade de dados, consistência distribuída (lock pessimista, `@Version`, `Idempotency-Key`, `207 Multi-Status`, Transactional Outbox), custos reais de nuvem (ADR 0007) e 5 incidentes reais documentados (`d84a1dc`, `8f2caf4`, `bde0cdc`, `#89`, `b9b4421`).
+  - **#133**: Pacote de evidências DevOps & SRE em `docs/devops-sre-evidence-pack.md` indexando Terraform IaC, runs 17/17 do GitHub Actions, 7 dashboards Grafana, SLOs/runbooks, post-mortem Maven HTTP 429, DR restore drill de 6s e baseline k6 (`102,32 ms` p95 / `89,74 req/s`).
+  - **#131**: Roteiro cronometrado em inglês (155s / 2m35s), storyboard cena a cena e checklist de reset sintético zero-PII em `docs/demo-video-script.md` *(gravação em tela permanece aberta para execução pelo proprietário)*.
+  - **#134**: Atualização dos 19 tópicos de domínio técnico em `docs/learning-roadmap.md` (corrigindo 6 caminhos legados detectados automaticamente e incorporando arquivos reais de AWS/Terraform, Observabilidade, Outbox, Flyway e ADRs `0001`–`0012`), 100% validados por `python3 scripts/verify-portfolio-links.py --check-backticks docs/learning-roadmap.md`.

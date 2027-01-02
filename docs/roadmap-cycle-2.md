@@ -1,7 +1,7 @@
 # EduTrack — Development Cycle II Roadmap (Production Readiness, Reliability & Product Maturity)
 
-> **Planning Status:** Planning baseline established on **2026-12-27** against `main` (`df95fc3`).  
-> **Important:** This document defines **planned future work** for Sprints 24–35, the Developer Portfolio track, and the Product Strategy Discovery backlog. Capabilities listed under Sprints 24–35 are **not yet implemented** unless explicitly labeled under *Current implementation*.
+> **Planning Status:** Planning baseline established on **2026-12-27** and reconciled on **2027-01-02** against `main` (`c6f8148`).  
+> **Important:** Sprints 24–35 and Epic `#138` engineering deliverables are now **implemented and verified on `main`**; items requiring paid cloud hosting (`#75`, `#139`), physical mobile hardware (`#97`), real human usability/pilot sessions (`#99`, `#100`, `#103`, `#123`), or owner release sign-off (`#124`) remain explicitly open.
 
 ---
 
@@ -47,13 +47,14 @@ All 12 milestones, 14 Epics, 78 child issues (linked via native GitHub Sub-Issue
 | **Sprint 29** — Quality Engineering & Performance | [Milestone 6](https://github.com/telicoscience/EduTrack-Microservices/milestone/6) | [#50](https://github.com/telicoscience/EduTrack-Microservices/issues/50) | 7 (#91–#97) | 47 | P1 | 36 | Engineering Complete — `#97` awaiting owner physical Android QA |
 | **Sprint 30** — HCI & User Research | [Milestone 7](https://github.com/telicoscience/EduTrack-Microservices/milestone/7) | [#51](https://github.com/telicoscience/EduTrack-Microservices/issues/51) | 9 (#98–#103, #182–#184) | 46 | P1 | 27+ | Engineering & Orbit Complete (`#98`, `#101`, `#102`, `#182`–`#184`) — `#99`/`#100`/`#103` awaiting human sessions (`N = 0`) |
 | **Sprint 31** — Internationalization & Localization | [Milestone 8](https://github.com/telicoscience/EduTrack-Microservices/milestone/8) | [#52](https://github.com/telicoscience/EduTrack-Microservices/issues/52) | 5 (#104–#108) | 28 | P2 | 26 | Completed (Closed) |
-| **Sprint 32** — Boletim+ Offline-First Experience | [Milestone 9](https://github.com/telicoscience/EduTrack-Microservices/milestone/9) | [#53](https://github.com/telicoscience/EduTrack-Microservices/issues/53) | 6 (#109–#114) | 38 | P1 | 39 | Engineering & Automated Resilience Matrix Complete — physical device QA tracked with `#97` |
-| **Sprint 33** — Academic Documents & Operations | [Milestone 10](https://github.com/telicoscience/EduTrack-Microservices/milestone/10) | [#54](https://github.com/telicoscience/EduTrack-Microservices/issues/54) | 5 (#115–#119) | 33 | P2 | 34 | Planned (Open) |
-| **Sprint 34** — Controlled Educational Pilot | [Milestone 11](https://github.com/telicoscience/EduTrack-Microservices/milestone/11) | [#55](https://github.com/telicoscience/EduTrack-Microservices/issues/55) | 5 (#120–#124) | 33 | P1 | 19 | Planned (Open) |
-| **Sprint 35** — Applied AI for Education (reconciles S14) | [Milestone 12](https://github.com/telicoscience/EduTrack-Microservices/milestone/12) | [#56](https://github.com/telicoscience/EduTrack-Microservices/issues/56) | 5 (#125–#129) | 32 | P3 | 23 | Planned (Open) |
-| **Parallel Track** — Developer Portfolio & Evidence | Cross-cycle | [#57](https://github.com/telicoscience/EduTrack-Microservices/issues/57) | 5 (#130–#134) | 40 | P1 | 19 | Planned (Open) |
-| **Discovery Backlog** — Product Strategy & Commercial | Unscheduled | [#58](https://github.com/telicoscience/EduTrack-Microservices/issues/58) | 2 (#135–#136) | 8 | P3 | 10 | Discovery (Open) |
-| **Total** | **12 Milestones** | **14 Epics** | **78 Issues** | **542 Tasks** | — | **379 SP** | **92 Open Issues** |
+| **Sprint 32** — Boletim+ Offline-First Experience | [Milestone 9](https://github.com/telicoscience/EduTrack-Microservices/milestone/9) | [#53](https://github.com/telicoscience/EduTrack-Microservices/issues/53) | 6 (#109–#114) | 38 | P1 | 39 | Completed (Closed; physical device QA tracked with `#97`) |
+| **Sprint 33** — Academic Documents & Operations | [Milestone 10](https://github.com/telicoscience/EduTrack-Microservices/milestone/10) | [#54](https://github.com/telicoscience/EduTrack-Microservices/issues/54) | 5 (#115–#119) | 33 | P2 | 34 | Completed (Closed) |
+| **Sprint 34** — Controlled Educational Pilot | [Milestone 11](https://github.com/telicoscience/EduTrack-Microservices/milestone/11) | [#55](https://github.com/telicoscience/EduTrack-Microservices/issues/55) | 5 (#120–#124) | 33 | P1 | 19 | Engineering & Synthetic Pack Complete (`#120`–`#122` closed) — `#123` (human pilot `N = 0`) & `#124` (`v1.0.0-rc.1` tag approval) open |
+| **Sprint 35** — Applied AI for Education (reconciles S14) | [Milestone 12](https://github.com/telicoscience/EduTrack-Microservices/milestone/12) | [#56](https://github.com/telicoscience/EduTrack-Microservices/issues/56) | 5 (#125–#129) | 32 | P3 | 23 | Completed (Closed) |
+| **Network Epic** — Education Network & Public-Sector Capabilities | Cross-cycle | [#138](https://github.com/telicoscience/EduTrack-Microservices/issues/138) | 10 (#139–#148) | — | P2 | — | `#140`–`#148` Closed — `#139` awaiting live HTTPS cloud hosting approval |
+| **Parallel Track** — Developer Portfolio & Evidence | Cross-cycle | [#57](https://github.com/telicoscience/EduTrack-Microservices/issues/57) | 5 (#130–#134) | 40 | P1 | 19 | Delivered (`#130`, `#132`–`#134` Closed; `#131` script ready awaiting owner video recording) |
+| **Discovery Backlog** — Product Strategy & Commercial | Unscheduled | [#58](https://github.com/telicoscience/EduTrack-Microservices/issues/58) | 2 (#135–#136) | 8 | P3 | 10 | Discovery (Open, unscheduled) |
+| **Total** | **12 Milestones** | **15 Epics** | **88 Issues** | **542+ Tasks** | — | **379+ SP** | **Engineering Complete; Human/Cloud Gates Open** |
 
 > **Capacity Note:** Story Points follow the Fibonacci scale (`1, 2, 3, 5, 8, 13`) as relative effort estimates for a solo maintainer with part-time availability supported by AI engineering assistants. No Story Point value is automatically converted into hours or calendar dates.
 
