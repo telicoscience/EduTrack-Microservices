@@ -10,10 +10,22 @@ import {
   recordGrade,
   updateGrade,
 } from "../api/boletimApi";
+import { useAuth } from "../context/AuthContext";
 import { formatScore, parseGradeInput } from "../domain/academicHelpers";
+import { loadClassroomCache, saveClassroomCache } from "../offline/classroomCache";
+import {
+  assertOnlinePublishAllowed,
+  buildGradeIdempotencyKey,
+  loadScopedGradeDrafts,
+  removeGradeDraftItem,
+  upsertGradeDraft,
+} from "../offline/gradeDraftQueue";
+import { getDefaultOfflineStorage } from "../offline/storageAdapter";
 import { COLORS, RADII, SPACING, TOUCH_TARGET } from "../theme/tokens";
 
 export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
+  const { user } = useAuth();
+  const userId = user?.id ?? user?.email;
   const [activities, setActivities] = useState([]);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [students, setStudents] = useState([]);
@@ -22,6 +34,8 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
   const [fieldErrors, setFieldErrors] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [confirmPublishPending, setConfirmPublishPending] = useState(false);
   const [error, setError] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
   const [hasUnsaved, setHasUnsaved] = useState(false);
@@ -47,11 +61,19 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       const roster = enrollments.map((e) => ({
         studentId: e.studentId,
         name: studentMap.get(e.studentId)?.name || `Student #${e.studentId}`,
+        registration: studentMap.get(e.studentId)?.registration || null,
       }));
       const activeActivities = contextActivities.filter((a) => a.status !== "CANCELLED");
 
       setStudents(roster);
       setActivities(activeActivities);
+      setOfflineMode(false);
+      if (userId) {
+        saveClassroomCache(getDefaultOfflineStorage(), userId, {
+          rostersByAssignment: { [assignment.id]: roster },
+          activitiesByAssignment: { [assignment.id]: activeActivities },
+        });
+      }
       setSelectedActivity((prev) => {
         if (prev && activeActivities.some((a) => a.id === prev.id)) {
           return activeActivities.find((a) => a.id === prev.id);
@@ -59,11 +81,21 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
         return activeActivities[0] || null;
       });
     } catch (err) {
-      setError(err.message || "Could not load students and assessments.");
+      const cached = userId ? loadClassroomCache(getDefaultOfflineStorage(), userId) : null;
+      const cachedRoster = cached && !cached.expired ? cached.rostersByAssignment?.[String(assignment.id)] : null;
+      const cachedActivities = cached && !cached.expired ? cached.activitiesByAssignment?.[String(assignment.id)] : null;
+      if (cachedRoster?.length && cachedActivities?.length) {
+        setStudents(cachedRoster);
+        setActivities(cachedActivities);
+        setSelectedActivity(cachedActivities[0]);
+        setOfflineMode(true);
+      } else {
+        setError(err.message || "Could not load students and assessments.");
+      }
     } finally {
       setLoading(false);
     }
-  }, [assignment]);
+  }, [assignment, userId]);
 
   useEffect(() => {
     const task = setTimeout(loadContext, 0);
@@ -79,14 +111,33 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       for (const g of grades) {
         nextInputs[g.studentId] = g.score === null || g.score === undefined ? "" : formatScore(g.score, 1);
       }
+      if (userId) {
+        const localDrafts = loadScopedGradeDrafts(getDefaultOfflineStorage(), userId, assignment.id, activity.id);
+        for (const draft of localDrafts) {
+          nextInputs[draft.studentId] = draft.score === null || draft.score === undefined ? "" : formatScore(draft.score, 1);
+        }
+        setHasUnsaved(localDrafts.length > 0);
+      } else {
+        setHasUnsaved(false);
+      }
       setExistingGradesByStudent(byStudent);
       setInputs(nextInputs);
       setFieldErrors({});
-      setHasUnsaved(false);
     } catch (err) {
-      setError(err.message || "Could not load grades for this assessment.");
+      if (userId) {
+        const localDrafts = loadScopedGradeDrafts(getDefaultOfflineStorage(), userId, assignment.id, activity.id);
+        const restored = {};
+        for (const draft of localDrafts) {
+          restored[draft.studentId] = draft.score === null || draft.score === undefined ? "" : formatScore(draft.score, 1);
+        }
+        setInputs(restored);
+        setOfflineMode(true);
+        setHasUnsaved(localDrafts.length > 0);
+      } else {
+        setError(err.message || "Could not load grades for this assessment.");
+      }
     }
-  }, []);
+  }, [assignment.id, userId]);
 
   useEffect(() => {
     if (!selectedActivity) return;
@@ -102,11 +153,25 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
     setFieldErrors((prev) => ({ ...prev, [studentId]: parsed.valid ? null : parsed.error }));
   }
 
-  async function handleSaveAll(publish = false) {
+  async function handleSaveAll(publish = false, confirmed = false) {
     if (!selectedActivity) return;
+    if (publish && !confirmed) {
+      setConfirmPublishPending(true);
+      return;
+    }
+    setConfirmPublishPending(false);
+    if (publish) {
+      try {
+        assertOnlinePublishAllowed({ online: !offlineMode, confirmed });
+      } catch (pubErr) {
+        setError(pubErr.message);
+        return;
+      }
+    }
     const maxScore = selectedActivity.maxScore ?? 10;
     const validationErrors = {};
     const pendingSaves = [];
+    const storage = getDefaultOfflineStorage();
 
     for (const student of students) {
       const raw = inputs[student.studentId] ?? "";
@@ -123,7 +188,7 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
       const scoreChanged = existing ? existing.score !== parsed.score : true;
       const statusChanged = existing ? existing.status !== targetStatus : true;
       if (scoreChanged || statusChanged) {
-        pendingSaves.push({ student, existing, score: parsed.score, status: targetStatus });
+        pendingSaves.push({ student, existing, score: parsed.score, raw, status: targetStatus });
       }
     }
 
@@ -143,6 +208,25 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
     setSuccessMsg("");
     try {
       for (const item of pendingSaves) {
+        if (userId) {
+          upsertGradeDraft(storage, userId, {
+            assignmentId: assignment.id,
+            activityId: selectedActivity.id,
+            studentId: item.student.studentId,
+            rawScore: item.raw,
+            maxScore,
+            existingGradeId: item.existing?.id ?? null,
+            expectedVersion: item.existing?.version ?? null,
+          });
+        }
+        const idempotencyKey = buildGradeIdempotencyKey(
+          userId || "anon",
+          assignment.id,
+          selectedActivity.id,
+          item.student.studentId,
+          item.score,
+          false
+        );
         if (item.existing) {
           await updateGrade(item.existing.id, {
             score: item.score,
@@ -151,22 +235,36 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
             expectedVersion: item.existing.version,
           });
         } else {
-          await recordGrade({
-            studentId: item.student.studentId,
-            activityId: selectedActivity.id,
-            score: item.score,
-            status: item.status,
-            reason: "Recorded via Boletim+ Mobile",
-          });
+          await recordGrade(
+            {
+              studentId: item.student.studentId,
+              activityId: selectedActivity.id,
+              score: item.score,
+              status: item.status,
+              reason: "Recorded via Boletim+ Mobile",
+            },
+            { idempotencyKey }
+          );
+        }
+        if (userId) {
+          removeGradeDraftItem(
+            storage,
+            userId,
+            `grd:${Number(assignment.id)}:${Number(selectedActivity.id)}:${Number(item.student.studentId)}`
+          );
         }
       }
       await loadGradesForActivity(selectedActivity);
+      setOfflineMode(false);
       setSuccessMsg(`${pendingSaves.length} records saved.`);
       setHasUnsaved(false);
     } catch (err) {
-      setError(
-        `${err.message} Your entries are still here. Try again.`
-      );
+      if (err.status === 0 || err.code === "NETWORK_ERROR") {
+        setOfflineMode(true);
+        setSuccessMsg("Offline mode: drafts persisted safely on this device and queued as DRAFT.");
+      } else {
+        setError(`${err.message} Your entries are still saved locally. Try again.`);
+      }
     } finally {
       setSaving(false);
     }
@@ -206,6 +304,26 @@ export function TeacherGradesScreen({ assignment, onBack, onSignOut }) {
         ) : null}
 
         {!loading && successMsg ? <Banner title="Saved" message={successMsg} tone="success" /> : null}
+
+        {confirmPublishPending ? (
+          <View style={styles.card}>
+            <Banner
+              title="Confirm official publication"
+              message="Published grades become immediately visible to students and guardians. Confirm while online."
+              tone="warning"
+            />
+            <PrimaryButton
+              label="Confirm publish now"
+              onPress={() => handleSaveAll(true, true)}
+              disabled={saving || offlineMode}
+            />
+            <PrimaryButton
+              label="Cancel"
+              onPress={() => setConfirmPublishPending(false)}
+              secondary
+            />
+          </View>
+        ) : null}
 
         {!loading && activities.length === 0 ? (
           <Banner
