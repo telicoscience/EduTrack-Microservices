@@ -500,11 +500,193 @@ def seed_pilot_profile(token, users_by_email):
     return summary
 
 
+def build_network_blueprint():
+    """Deterministic 3-school synthetic education network blueprint for Issue #139."""
+    schools = [
+        {"code": "EM-NORTE-01", "label": "E.M. Horizonte Norte", "directorEmail": "director.norte@network.edutrack.local"},
+        {"code": "EM-SUL-02", "label": "E.M. Vale do Sul", "directorEmail": "director.sul@network.edutrack.local"},
+        {"code": "EM-CENTRO-03", "label": "E.M. Centro Educacional", "directorEmail": "director.centro@network.edutrack.local"},
+    ]
+    role_accounts = [
+        {"email": "secretariat@network.edutrack.local", "fullName": "Secretaria Municipal Sintética", "role": "MANAGER"},
+        {"email": "director.norte@network.edutrack.local", "fullName": "Dir. Ana Norte (Sintética)", "role": "MANAGER"},
+        {"email": "director.sul@network.edutrack.local", "fullName": "Dir. Bruno Sul (Sintético)", "role": "MANAGER"},
+        {"email": "director.centro@network.edutrack.local", "fullName": "Dir. Carla Centro (Sintética)", "role": "MANAGER"},
+    ]
+    teachers = []
+    classrooms = []
+    periods = []
+    students = []
+    guardians = []
+    s_seq = 1
+    for idx, sch in enumerate(schools, start=1):
+        periods.append({
+            "code": f"2026-NET-S{idx}",
+            "name": f"1º Semestre 2026 ({sch['code']})",
+            "schoolYear": 2026,
+            "periodType": "SEMESTER",
+            "startDate": "2026-02-02",
+            "endDate": "2026-06-30",
+            "schoolCode": sch["code"],
+        })
+        for t_i in range(1, 3):
+            teachers.append({
+                "employeeCode": f"T-NET-{idx}{t_i}",
+                "name": f"Prof. Rede {idx}.{t_i} ({sch['code']})",
+                "email": f"teacher.{idx}.{t_i}@network.edutrack.local",
+                "specialization": "Matemática" if t_i == 1 else "Língua Portuguesa",
+                "schoolCode": sch["code"],
+            })
+        for c_i, grade_lbl in enumerate(["7º Ano", "8º Ano"]):
+            classrooms.append({
+                "name": f"{grade_lbl} A ({sch['code']})",
+                "grade": grade_lbl,
+                "schoolYear": 2026,
+                "shift": "Manhã" if c_i == 0 else "Tarde",
+                "capacity": 30,
+                "schoolCode": sch["code"],
+            })
+            c_global_idx = len(classrooms) - 1
+            for k in range(6):
+                students.append({
+                    "name": f"Estudante Rede {s_seq:03d} ({sch['code']})",
+                    "cpf": f"000009{s_seq:05d}",
+                    "registration": f"2026-NET-{s_seq:03d}",
+                    "grade": grade_lbl,
+                    "classGroup": "A",
+                    "shift": "Manhã" if c_i == 0 else "Tarde",
+                    "status": "Ativo",
+                    "guardianName": f"Responsável Rede {((s_seq - 1) // 3) + 1:02d}",
+                    "classroomIndex": c_global_idx,
+                    "schoolIndex": idx - 1,
+                })
+                s_seq += 1
+
+    for g_i in range(1, 13):
+        guardians.append({
+            "name": f"Responsável Rede {g_i:02d}",
+            "email": f"guardian.net.{g_i:02d}@network.edutrack.local",
+            "phone": f"1191111{g_i:04d}",
+        })
+
+    subjects = [
+        {"code": "MAT-NET", "name": "Matemática (Rede)", "description": "Currículo Municipal", "workloadHours": 80},
+        {"code": "POR-NET", "name": "Língua Portuguesa (Rede)", "description": "Currículo Municipal", "workloadHours": 80},
+    ]
+
+    return {
+        "schools": schools,
+        "roleAccounts": role_accounts,
+        "teachers": teachers,
+        "classrooms": classrooms,
+        "subjects": subjects,
+        "periods": periods,
+        "students": students,
+        "guardians": guardians,
+    }
+
+
+def seed_network_profile(token, users_by_email):
+    """Idempotently seeds a 3-school synthetic education network with role accounts (#139)."""
+    bp = build_network_blueprint()
+    print(f"[NETWORK] Semeando rede com {len(bp['schools'])} escolas sintéticas ({len(bp['students'])} estudantes)...")
+
+    for acc in bp["roleAccounts"]:
+        ensure_user(token, acc["email"], acc["fullName"], "Manager123!", acc["role"], users_by_email)
+
+    _, existing_students = api("GET", f"{STUDENT_URL}/students", token=token)
+    existing_students = existing_students or []
+    created_students = []
+    for spec in bp["students"]:
+        payload = {k: v for k, v in spec.items() if k not in ("classroomIndex", "schoolIndex")}
+        s = ensure_student(token, payload, existing_students)
+        if not any(x.get("id") == s["id"] for x in existing_students):
+            existing_students.append(s)
+        created_students.append((s, spec["classroomIndex"], spec["schoolIndex"]))
+
+    _, existing_guardians = api("GET", f"{STUDENT_URL}/guardians", token=token)
+    existing_guardians = existing_guardians or []
+    created_guardians = []
+    for g_spec in bp["guardians"]:
+        g_user = ensure_user(token, g_spec["email"], g_spec["name"], "Guardian123!", "GUARDIAN", users_by_email)
+        g_payload = dict(g_spec, identityUserId=str(g_user["id"]))
+        g = ensure_guardian(token, g_payload, existing_guardians)
+        if not any(x.get("id") == g["id"] for x in existing_guardians):
+            existing_guardians.append(g)
+        api("PATCH", f"{IDENTITY_URL}/auth/users/{g_user['id']}/link", {"linkedEntityId": g["id"]}, token)
+        created_guardians.append(g)
+
+    for i, (stu, _, _) in enumerate(created_students):
+        g = created_guardians[min(i // 3, len(created_guardians) - 1)]
+        ensure_relationship(token, g["id"], stu["id"], "MOTHER", True)
+
+    _, existing_classrooms = api("GET", f"{CLASSROOM_URL}/classrooms", token=token)
+    existing_classrooms = existing_classrooms or []
+    created_classrooms = []
+    for c_spec in bp["classrooms"]:
+        c = ensure_classroom(token, c_spec, existing_classrooms)
+        if not any(x.get("id") == c["id"] for x in existing_classrooms):
+            existing_classrooms.append(c)
+        created_classrooms.append(c)
+
+    _, existing_subjects = api("GET", f"{CLASSROOM_URL}/subjects", token=token)
+    existing_subjects = existing_subjects or []
+    created_subjects = []
+    for s_spec in bp["subjects"]:
+        sub = ensure_subject(token, s_spec, existing_subjects)
+        if not any(x.get("id") == sub["id"] for x in existing_subjects):
+            existing_subjects.append(sub)
+        created_subjects.append(sub)
+
+    _, existing_periods = api("GET", f"{CLASSROOM_URL}/academic-periods", token=token)
+    existing_periods = existing_periods or []
+    created_periods = []
+    for p_spec in bp["periods"]:
+        p = ensure_period(token, p_spec, existing_periods)
+        if not any(x.get("id") == p["id"] for x in existing_periods):
+            existing_periods.append(p)
+        created_periods.append(p)
+
+    _, existing_teachers = api("GET", f"{CLASSROOM_URL}/teachers", token=token)
+    existing_teachers = existing_teachers or []
+    created_teachers = []
+    for t_spec in bp["teachers"]:
+        t_user = ensure_user(token, t_spec["email"], t_spec["name"], "Teacher123!", "TEACHER", users_by_email)
+        t_payload = {k: v for k, v in t_spec.items() if k != "schoolCode"}
+        t_payload["identityUserId"] = str(t_user["id"])
+        t = ensure_teacher(token, t_payload, existing_teachers)
+        if not any(x.get("id") == t["id"] for x in existing_teachers):
+            existing_teachers.append(t)
+        api("PATCH", f"{IDENTITY_URL}/auth/users/{t_user['id']}/link", {"linkedEntityId": t["id"]}, token)
+        created_teachers.append(t)
+
+    for c_idx, cls in enumerate(created_classrooms):
+        school_idx = c_idx // 2
+        period = created_periods[school_idx]
+        teacher = created_teachers[school_idx * 2 + (c_idx % 2)]
+        sub = created_subjects[c_idx % len(created_subjects)]
+        ensure_assignment(token, teacher["id"], cls["id"], sub["id"], period["id"], 4)
+
+    for stu, c_idx, s_idx in created_students:
+        ensure_enrollment(token, stu["id"], created_classrooms[c_idx]["id"], created_periods[s_idx]["id"])
+
+    summary = {
+        "schools": [s["code"] for s in bp["schools"]],
+        "roleAccounts": len(bp["roleAccounts"]),
+        "teachers": len(created_teachers),
+        "classrooms": len(created_classrooms),
+        "students": len(created_students),
+        "guardians": len(created_guardians),
+    }
+    print(f"[NETWORK] Concluído: {json.dumps(summary)}")
+    return summary
+
+
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Idempotent synthetic data seeder for EduTrack Microservices.")
     parser.add_argument(
-        "--profile", "--scale", dest="profile", choices=["default", "pilot"], default="default",
-        help="Seed profile: 'default' (3 demo students) or 'pilot' (104 synthetic students, 5 teachers, 4 classrooms, #121).",
+        "--profile", "--scale", dest="profile", choices=["default", "pilot", "network"], default="default",
+        help="Seed profile: 'default' (3 students), 'pilot' (104 students, #121), or 'network' (3 schools, #139).",
     )
     parser.add_argument(
         "--dry-run", action="store_true",
@@ -528,6 +710,17 @@ def main(argv=None):
                 "students": len(bp["students"]),
                 "guardians": len(bp["guardians"]),
             }, indent=2))
+        elif args.profile == "network":
+            bp = build_network_blueprint()
+            print(json.dumps({
+                "profile": "network",
+                "schools": [s["code"] for s in bp["schools"]],
+                "roleAccounts": len(bp["roleAccounts"]),
+                "teachers": len(bp["teachers"]),
+                "classrooms": len(bp["classrooms"]),
+                "students": len(bp["students"]),
+                "guardians": len(bp["guardians"]),
+            }, indent=2))
         else:
             print(json.dumps({"profile": "default", "students": 3, "classrooms": 1, "teachers": 1}, indent=2))
         return
@@ -543,6 +736,9 @@ def main(argv=None):
 
     if args.profile == "pilot":
         seed_pilot_profile(token, users_by_email)
+        return
+    if args.profile == "network":
+        seed_network_profile(token, users_by_email)
         return
 
     teacher_user = ensure_user(
