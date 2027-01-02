@@ -1,0 +1,80 @@
+# Prometheus scrape configuration for EduTrack Microservices (Sprint 27 — #79)
+# Scrapes internal /actuator/prometheus endpoints on Docker service network;
+# never expose /actuator/prometheus publicly through api-gateway or Nginx edge.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    platform: edutrack
+    env: local
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:8080"]
+        labels:
+          service: api-gateway
+
+  - job_name: identity-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["identity-service:8085"]
+        labels:
+          service: identity-service
+
+  - job_name: student-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["student-service:8081"]
+        labels:
+          service: student-service
+
+  - job_name: classroom-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["classroom-service:8082"]
+        labels:
+          service: classroom-service
+
+  - job_name: activity-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["activity-service:8083"]
+        labels:
+          service: activity-service
+
+  - job_name: grade-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["grade-service:8084"]
+        labels:
+          service: grade-service
+
+  - job_name: notification-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["notification-service:8086"]
+        labels:
+          service: notification-service
+
+  - job_name: rabbitmq
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+        labels:
+          service: rabbitmq

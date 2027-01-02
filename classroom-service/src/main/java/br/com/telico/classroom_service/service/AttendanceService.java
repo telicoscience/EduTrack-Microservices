@@ -19,6 +19,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 import br.com.telico.classroom_service.dto.AttendanceSessionResponse;
 import br.com.telico.classroom_service.dto.BulkDayAttendanceRequest;
 import br.com.telico.classroom_service.dto.DailyAttendanceRequest;
@@ -61,6 +64,7 @@ public class AttendanceService {
     private final ClassroomAccessPolicy accessPolicy;
     private final ClassDiaryClosureRepository diaryClosureRepository;
     private final BigDecimal minimumAttendancePercentage;
+    private final MeterRegistry meterRegistry;
 
     public AttendanceService(
             AttendanceSessionRepository sessionRepository,
@@ -71,7 +75,20 @@ public class AttendanceService {
             BigDecimal minimumAttendancePercentage
     ) {
         this(sessionRepository, assignmentRepository, enrollmentRepository, calendarEventRepository,
-                accessPolicy, null, minimumAttendancePercentage);
+                accessPolicy, null, minimumAttendancePercentage, null);
+    }
+
+    public AttendanceService(
+            AttendanceSessionRepository sessionRepository,
+            TeachingAssignmentRepository assignmentRepository,
+            EnrollmentRepository enrollmentRepository,
+            SchoolCalendarEventRepository calendarEventRepository,
+            ClassroomAccessPolicy accessPolicy,
+            ClassDiaryClosureRepository diaryClosureRepository,
+            BigDecimal minimumAttendancePercentage
+    ) {
+        this(sessionRepository, assignmentRepository, enrollmentRepository, calendarEventRepository,
+                accessPolicy, diaryClosureRepository, minimumAttendancePercentage, null);
     }
 
     @Autowired
@@ -82,7 +99,8 @@ public class AttendanceService {
             SchoolCalendarEventRepository calendarEventRepository,
             ClassroomAccessPolicy accessPolicy,
             ClassDiaryClosureRepository diaryClosureRepository,
-            @Value("${edutrack.attendance.minimum-percentage:75.00}") BigDecimal minimumAttendancePercentage
+            @Value("${edutrack.attendance.minimum-percentage:75.00}") BigDecimal minimumAttendancePercentage,
+            MeterRegistry meterRegistry
     ) {
         this.sessionRepository = sessionRepository;
         this.assignmentRepository = assignmentRepository;
@@ -91,6 +109,13 @@ public class AttendanceService {
         this.accessPolicy = accessPolicy;
         this.diaryClosureRepository = diaryClosureRepository;
         this.minimumAttendancePercentage = minimumAttendancePercentage.setScale(2, RoundingMode.HALF_UP);
+        this.meterRegistry = meterRegistry;
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_attendance_saved_total")
+                    .description("Saved daily attendance sessions without personal identifiers")
+                    .tag("outcome", "saved")
+                    .register(meterRegistry);
+        }
     }
 
     @Transactional
@@ -417,6 +442,13 @@ public class AttendanceService {
 
         session.getRecords().removeIf(r -> !incomingIds.contains(r.getStudentId()));
         AttendanceSession saved = sessionRepository.saveAndFlush(session);
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_attendance_saved_total")
+                    .description("Saved daily attendance sessions without personal identifiers")
+                    .tag("outcome", "saved")
+                    .register(meterRegistry)
+                    .increment();
+        }
         return toSessionResponse(saved);
     }
 

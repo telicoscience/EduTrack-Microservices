@@ -7,10 +7,14 @@ import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import br.com.telico.identity_service.dto.ActivateAccountRequest;
 import br.com.telico.identity_service.dto.ChangePasswordRequest;
@@ -59,7 +63,27 @@ public class AuthService {
     private final long refreshTokenSeconds;
     private final int maxFailedLoginAttempts;
     private final long lockoutSeconds;
+    private final MeterRegistry meterRegistry;
 
+    public AuthService(
+            UserAccountRepository userRepository,
+            AccountTokenRepository accountTokenRepository,
+            RefreshSessionRepository refreshSessionRepository,
+            PasswordEncoder passwordEncoder,
+            JwtTokenService jwtTokenService,
+            AccountTokenDeliveryPort tokenDeliveryPort,
+            long activationTokenSeconds,
+            long resetTokenSeconds,
+            long refreshTokenSeconds,
+            int maxFailedLoginAttempts,
+            long lockoutSeconds
+    ) {
+        this(userRepository, accountTokenRepository, refreshSessionRepository, passwordEncoder,
+                jwtTokenService, tokenDeliveryPort, activationTokenSeconds, resetTokenSeconds,
+                refreshTokenSeconds, maxFailedLoginAttempts, lockoutSeconds, null);
+    }
+
+    @Autowired
     public AuthService(
             UserAccountRepository userRepository,
             AccountTokenRepository accountTokenRepository,
@@ -71,7 +95,8 @@ public class AuthService {
             @Value("${app.security.reset-token-seconds:1800}") long resetTokenSeconds,
             @Value("${app.jwt.refresh-expiration-seconds:604800}") long refreshTokenSeconds,
             @Value("${app.security.max-failed-attempts:5}") int maxFailedLoginAttempts,
-            @Value("${app.security.lockout-seconds:300}") long lockoutSeconds
+            @Value("${app.security.lockout-seconds:300}") long lockoutSeconds,
+            MeterRegistry meterRegistry
     ) {
         this.userRepository = userRepository;
         this.accountTokenRepository = accountTokenRepository;
@@ -84,18 +109,47 @@ public class AuthService {
         this.refreshTokenSeconds = refreshTokenSeconds;
         this.maxFailedLoginAttempts = maxFailedLoginAttempts;
         this.lockoutSeconds = lockoutSeconds;
+        this.meterRegistry = meterRegistry;
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_auth_logins_total")
+                    .description("Authentication login outcomes without personal identifiers")
+                    .tag("outcome", "success")
+                    .register(meterRegistry);
+            Counter.builder("edutrack_auth_logins_total")
+                    .description("Authentication login outcomes without personal identifiers")
+                    .tag("outcome", "invalid_credentials")
+                    .register(meterRegistry);
+            Counter.builder("edutrack_auth_logins_total")
+                    .description("Authentication login outcomes without personal identifiers")
+                    .tag("outcome", "locked")
+                    .register(meterRegistry);
+        }
+    }
+
+    private void recordLoginMetric(String outcome) {
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_auth_logins_total")
+                    .description("Authentication login outcomes without personal identifiers")
+                    .tag("outcome", outcome)
+                    .register(meterRegistry)
+                    .increment();
+        }
     }
 
     @Transactional(noRollbackFor = {InvalidCredentialsException.class, AccountLockedException.class})
     public LoginResponse login(LoginRequest request) {
         String normalizedEmail = UserAccount.normalizeEmail(request.getEmail());
         UserAccount user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid email or password"));
+                .orElseThrow(() -> {
+                    recordLoginMetric("invalid_credentials");
+                    return new InvalidCredentialsException("Invalid email or password");
+                });
 
         Instant now = Instant.now();
         if (user.getLockedUntil() != null) {
             if (now.isBefore(user.getLockedUntil())) {
                 long remaining = Math.max(1L, Duration.between(now, user.getLockedUntil()).getSeconds());
+                recordLoginMetric("locked");
                 throw new AccountLockedException(
                         "Account temporarily locked due to repeated failed login attempts. Try again later.",
                         remaining
@@ -107,6 +161,7 @@ public class AuthService {
         }
 
         if (!user.isActive() || !user.isActivated()) {
+            recordLoginMetric("invalid_credentials");
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
@@ -118,12 +173,14 @@ public class AuthService {
                 user.setLockedUntil(now.plusSeconds(lockoutSeconds));
                 userRepository.saveAndFlush(user);
                 audit("LOGIN_LOCKED", user.getId(), user.getEmail(), "attempts=" + attempts + " lockoutSeconds=" + lockoutSeconds);
+                recordLoginMetric("locked");
                 throw new AccountLockedException(
                         "Account temporarily locked due to repeated failed login attempts. Try again later.",
                         lockoutSeconds
                 );
             }
             userRepository.saveAndFlush(user);
+            recordLoginMetric("invalid_credentials");
             throw new InvalidCredentialsException("Invalid email or password");
         }
 
@@ -134,6 +191,7 @@ public class AuthService {
             userRepository.saveAndFlush(user);
         }
 
+        recordLoginMetric("success");
         return issueSessionResponse(user, UUID.randomUUID().toString());
     }
 

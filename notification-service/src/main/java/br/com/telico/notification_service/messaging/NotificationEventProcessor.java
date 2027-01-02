@@ -5,9 +5,13 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import br.com.telico.notification_service.model.Notification;
 import br.com.telico.notification_service.model.NotificationAudience;
@@ -20,40 +24,115 @@ public class NotificationEventProcessor {
     private static final Logger log = LoggerFactory.getLogger(NotificationEventProcessor.class);
 
     private final NotificationRepository notificationRepository;
+    private final MeterRegistry meterRegistry;
 
     public NotificationEventProcessor(NotificationRepository notificationRepository) {
+        this(notificationRepository, null);
+    }
+
+    @Autowired
+    public NotificationEventProcessor(NotificationRepository notificationRepository, MeterRegistry meterRegistry) {
         this.notificationRepository = notificationRepository;
+        this.meterRegistry = meterRegistry;
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_notifications_failed_total")
+                    .description("Failed notification processing events without personal identifiers")
+                    .tag("event_type", "unknown")
+                    .register(meterRegistry);
+            for (String type : new String[]{
+                    RabbitMQConfig.ROUTING_GRADE_PUBLISHED,
+                    RabbitMQConfig.ROUTING_GRADE_CREATED,
+                    RabbitMQConfig.ROUTING_ACTIVITY_CREATED,
+                    RabbitMQConfig.ROUTING_STUDENT_CREATED
+            }) {
+                Counter.builder("edutrack_notifications_processed_total")
+                        .description("Notification event processing outcomes without personal identifiers")
+                        .tag("event_type", type)
+                        .tag("outcome", "delivered")
+                        .register(meterRegistry);
+                Counter.builder("edutrack_notifications_failed_total")
+                        .description("Failed notification processing events without personal identifiers")
+                        .tag("event_type", type)
+                        .register(meterRegistry);
+            }
+        }
+    }
+
+    private void recordProcessedMetric(String eventType, String outcome) {
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_notifications_processed_total")
+                    .description("Notification event processing outcomes without personal identifiers")
+                    .tag("event_type", sanitizeEventType(eventType))
+                    .tag("outcome", outcome)
+                    .register(meterRegistry)
+                    .increment();
+        }
+    }
+
+    private void recordFailedMetric(String eventType) {
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_notifications_failed_total")
+                    .description("Failed notification processing events without personal identifiers")
+                    .tag("event_type", sanitizeEventType(eventType))
+                    .register(meterRegistry)
+                    .increment();
+        }
+    }
+
+    private String sanitizeEventType(String eventType) {
+        if (isBlank(eventType)) {
+            return "unknown";
+        }
+        return switch (eventType.trim()) {
+            case RabbitMQConfig.ROUTING_GRADE_PUBLISHED,
+                 RabbitMQConfig.ROUTING_GRADE_CREATED,
+                 RabbitMQConfig.ROUTING_ACTIVITY_CREATED,
+                 RabbitMQConfig.ROUTING_STUDENT_CREATED -> eventType.trim();
+            default -> "unsupported";
+        };
     }
 
     @Transactional
     public Optional<Notification> process(EduTrackEventMessage event) {
         if (event == null || isBlank(event.eventId()) || isBlank(event.eventType())) {
+            recordFailedMetric(event != null ? event.eventType() : null);
             throw new IllegalArgumentException("Event must contain non-blank eventId and eventType");
         }
 
         String eventId = event.eventId().trim();
+        String eventType = event.eventType().trim();
         if (notificationRepository.existsByEventId(eventId)) {
-            log.info("Skipping duplicate eventId={} eventType={}", eventId, event.eventType());
+            log.info("Skipping duplicate eventId={} eventType={}", eventId, eventType);
+            recordProcessedMetric(eventType, "duplicate");
             return Optional.empty();
         }
 
-        Notification notification = buildNotification(eventId, event);
+        Notification notification;
+        try {
+            notification = buildNotification(eventId, event);
+        } catch (RuntimeException ex) {
+            recordFailedMetric(eventType);
+            throw ex;
+        }
         try {
             Notification saved = notificationRepository.saveAndFlush(notification);
+            recordProcessedMetric(eventType, "delivered");
             log.info(
-                    "[NOTIFICATION_DELIVERY] id={} eventId={} eventType={} audience={} studentId={} status={} title=\"{}\"",
+                    "[NOTIFICATION_DELIVERY] id={} eventId={} eventType={} audience={} status={}",
                     saved.getId(),
                     saved.getEventId(),
                     saved.getEventType(),
                     saved.getAudience(),
-                    saved.getStudentId(),
-                    saved.getDeliveryStatus(),
-                    saved.getTitle()
+                    saved.getDeliveryStatus()
             );
             return Optional.of(saved);
         } catch (DataIntegrityViolationException ex) {
             log.info("Concurrent duplicate detected for eventId={}, skipping safely", eventId);
+            recordProcessedMetric(eventType, "duplicate");
             return Optional.empty();
+        } catch (RuntimeException ex) {
+            recordFailedMetric(eventType);
+            throw ex;
         }
     }
 

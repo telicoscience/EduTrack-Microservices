@@ -1,5 +1,6 @@
 package br.com.telico.classroom_service.integration;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.availability.AvailabilityChangeEvent;
 import org.springframework.boot.availability.ReadinessState;
+import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
@@ -16,6 +18,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@AutoConfigureObservability
 @ActiveProfiles("test")
 class ActuatorHealthProbesTest {
 
@@ -65,5 +68,27 @@ class ActuatorHealthProbesTest {
         mockMvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/actuator/beans")).andExpect(status().isUnauthorized());
         mockMvc.perform(get("/actuator/heapdump")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void prometheusEndpointExportsAttendanceCounterWithoutPiiLabels() throws Exception {
+        mockMvc.perform(get("/actuator/health/readiness")).andExpect(status().isOk());
+
+        String payload = mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertThat(payload)
+                .contains("jvm_memory_used_bytes")
+                .contains("hikaricp_connections")
+                .contains("http_server_requests_seconds")
+                .contains("edutrack_attendance_saved_total")
+                .contains("application=\"classroom-service\"")
+                .doesNotContain("studentId=")
+                .doesNotContain("student_id=")
+                .doesNotContain("email=")
+                .doesNotContain("cpf=");
     }
 }

@@ -11,6 +11,9 @@ import br.com.telico.grade_service.messaging.GradeEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+
 import br.com.telico.grade_service.client.ActivityServiceClient;
 import br.com.telico.grade_service.client.ActivityServiceClient.ActivitySummary;
 import br.com.telico.grade_service.client.ClassroomServiceClient.TeachingAssignmentSummary;
@@ -39,6 +42,7 @@ public class GradeService {
     private final ActivityServiceClient activityServiceClient;
     private final GradeAccessPolicy accessPolicy;
     private final GradeEventPublisher eventPublisher;
+    private final MeterRegistry meterRegistry;
 
     public GradeService(
             GradeRepository gradeRepository,
@@ -47,7 +51,18 @@ public class GradeService {
             ActivityServiceClient activityServiceClient,
             GradeAccessPolicy accessPolicy
     ) {
-        this(gradeRepository, historyRepository, studentServiceClient, activityServiceClient, accessPolicy, null);
+        this(gradeRepository, historyRepository, studentServiceClient, activityServiceClient, accessPolicy, null, null);
+    }
+
+    public GradeService(
+            GradeRepository gradeRepository,
+            GradeHistoryRepository historyRepository,
+            StudentServiceClient studentServiceClient,
+            ActivityServiceClient activityServiceClient,
+            GradeAccessPolicy accessPolicy,
+            GradeEventPublisher eventPublisher
+    ) {
+        this(gradeRepository, historyRepository, studentServiceClient, activityServiceClient, accessPolicy, eventPublisher, null);
     }
 
     @Autowired
@@ -57,7 +72,8 @@ public class GradeService {
             StudentServiceClient studentServiceClient,
             ActivityServiceClient activityServiceClient,
             GradeAccessPolicy accessPolicy,
-            GradeEventPublisher eventPublisher
+            GradeEventPublisher eventPublisher,
+            MeterRegistry meterRegistry
     ) {
         this.gradeRepository = gradeRepository;
         this.historyRepository = historyRepository;
@@ -65,6 +81,29 @@ public class GradeService {
         this.activityServiceClient = activityServiceClient;
         this.accessPolicy = accessPolicy;
         this.eventPublisher = eventPublisher;
+        this.meterRegistry = meterRegistry;
+        if (meterRegistry != null) {
+            for (String op : List.of("create", "update")) {
+                for (GradeStatus st : GradeStatus.values()) {
+                    Counter.builder("edutrack_grades_submitted_total")
+                            .description("Grades recorded or updated without personal identifiers")
+                            .tag("operation", op)
+                            .tag("status", st.name())
+                            .register(meterRegistry);
+                }
+            }
+        }
+    }
+
+    private void recordGradeMetric(String operation, GradeStatus status) {
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_grades_submitted_total")
+                    .description("Grades recorded or updated without personal identifiers")
+                    .tag("operation", operation)
+                    .tag("status", status != null ? status.name() : "UNKNOWN")
+                    .register(meterRegistry)
+                    .increment();
+        }
     }
 
     @Transactional(readOnly = true)
@@ -220,6 +259,7 @@ public class GradeService {
                 eventPublisher.publishGradePublished(saved);
             }
         }
+        recordGradeMetric("create", saved.getStatus());
         return GradeResponse.from(saved);
     }
 
@@ -276,6 +316,7 @@ public class GradeService {
             eventPublisher.publishGradePublished(saved);
         }
 
+        recordGradeMetric("update", saved.getStatus());
         return GradeResponse.from(saved);
     }
 
