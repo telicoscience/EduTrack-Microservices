@@ -366,6 +366,55 @@ public class ClassReportService {
     }
 
     @Transactional(readOnly = true)
+    public byte[] exportDiaryPdf(
+            Long assignmentId,
+            boolean includeDraftJournals,
+            String schoolName,
+            String lang,
+            AuthenticatedUser user
+    ) {
+        ClassDiaryReportResponse report = buildDiaryReport(assignmentId, includeDraftJournals, user);
+        String branding = (schoolName != null && !schoolName.isBlank())
+                ? schoolName.trim()
+                : (report.schoolCode() != null && !report.schoolCode().isBlank()
+                        ? "EduTrack School - " + report.schoolCode()
+                        : "EduTrack Institutional School");
+
+        List<String> lines = new ArrayList<>();
+        lines.add("Classroom: " + report.classroomLabel() + " | Subject: " + report.subjectLabel());
+        lines.add("Period: " + report.academicPeriodCode() + " (" + report.periodStartDate() + " to " + report.periodEndDate() + ")");
+        lines.add("Teacher: " + report.teacherName() + " | Diary Status: " + report.diaryStatus());
+        lines.add("Minimum Attendance: " + report.minimumAttendancePercentage() + "% (" + report.denominatorUnit() + ")");
+        lines.add(report.privacyNotice());
+        lines.add("--------------------------------------------------------------------------------");
+        lines.add("ATTENDANCE SUMMARY");
+        for (TermAttendanceGridResponse.StudentRow row : report.attendanceStudents()) {
+            lines.add(String.format(
+                    "Student #%d | Recorded: %d | Present: %d | Absent: %d | Rate: %s%% | %s",
+                    row.studentId(),
+                    row.totalRecordedPeriods(),
+                    row.presentPeriods(),
+                    row.absentPeriods(),
+                    row.attendancePercentage() != null ? row.attendancePercentage().toPlainString() : "-",
+                    row.belowThreshold() ? "BELOW THRESHOLD" : "Regular"
+            ));
+        }
+        lines.add("--------------------------------------------------------------------------------");
+        lines.add("LESSON JOURNAL");
+        for (LessonJournalResponse entry : report.lessonJournals()) {
+            lines.add(entry.lessonDate() + " (" + entry.teachingPeriods() + "p) [" + entry.status() + "] "
+                    + entry.topic() + " | BNCC: " + safe(entry.bnccCodes()));
+        }
+        return InstitutionalPdfRenderer.renderDocument(
+                "Class Attendance & Diary Report - " + report.classroomLabel(),
+                branding,
+                report.subjectLabel() + " | " + report.academicPeriodCode(),
+                lang,
+                lines
+        );
+    }
+
+    @Transactional(readOnly = true)
     public TeacherWorkloadReportResponse buildTeacherWorkloadReport(
             Long academicPeriodId,
             String schoolCode,

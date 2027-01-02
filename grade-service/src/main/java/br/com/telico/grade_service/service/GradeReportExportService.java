@@ -107,6 +107,45 @@ public class GradeReportExportService {
     }
 
     @Transactional(readOnly = true)
+    public byte[] exportStudentReportCardPdf(
+            Long studentId,
+            Long academicPeriodId,
+            boolean publishedOnly,
+            String schoolName,
+            String lang
+    ) {
+        ReportCardResponse report = reportCardService.generateReportCard(studentId, academicPeriodId, publishedOnly);
+        List<String> lines = new ArrayList<>();
+        lines.add("Student: " + report.studentName() + " | Registration: " + report.studentRegistration());
+        lines.add("Overall Average: " + (report.overallAverage() != null ? report.overallAverage().toPlainString() : "-")
+                + " | Graded: " + report.totalGradedCount()
+                + " | Missing: " + report.totalMissingCount());
+        lines.add(PRIVACY_NOTICE);
+        lines.add("--------------------------------------------------------------------------------");
+        lines.add("Period | Subject | Regular | Recovery | Final | Status | Policy");
+        lines.add("--------------------------------------------------------------------------------");
+        for (SubjectReportEntry entry : report.subjects()) {
+            lines.add(String.format(
+                    "P#%s | S#%s | Reg: %s | Rec: %s | Final: %s | %s | v%s",
+                    entry.academicPeriodId(),
+                    entry.subjectId(),
+                    entry.regularAverage() != null ? entry.regularAverage().toPlainString() : "-",
+                    entry.recoveryScore() != null ? entry.recoveryScore().toPlainString() : "-",
+                    entry.finalAverage() != null ? entry.finalAverage().toPlainString() : "-",
+                    entry.academicResult(),
+                    entry.policy() != null ? entry.policy().policyVersion() : 0
+            ));
+        }
+        return InstitutionalPdfRenderer.renderDocument(
+                "Student Academic Report Card - " + report.studentName(),
+                schoolName,
+                "Registration " + report.studentRegistration() + (report.publishedOnly() ? " (Published Only)" : ""),
+                lang,
+                lines
+        );
+    }
+
+    @Transactional(readOnly = true)
     public ClassroomOperationsReportResponse buildClassroomOperationsReport(Long classroomId, Long academicPeriodId) {
         List<Grade> candidates = accessPolicy.filterAccessibleGrades(
                 null,

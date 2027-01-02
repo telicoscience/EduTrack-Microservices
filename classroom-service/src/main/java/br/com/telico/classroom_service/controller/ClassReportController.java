@@ -92,11 +92,13 @@ public class ClassReportController {
     }
 
     @GetMapping("/assignments/{assignmentId}/diary/export")
-    @Operation(summary = "Export accessible class attendance and diary report as UTF-8 CSV or semantic HTML")
+    @Operation(summary = "Export accessible class attendance and diary report as UTF-8 CSV, semantic HTML, or versioned PDF (Sprint 33 — #117)")
     public ResponseEntity<byte[]> exportDiaryReport(
             @PathVariable Long assignmentId,
             @RequestParam(defaultValue = "csv") String format,
             @RequestParam(defaultValue = "false") boolean includeDraftJournals,
+            @RequestParam(required = false) String schoolName,
+            @RequestParam(defaultValue = "pt-BR") String lang,
             @AuthenticationPrincipal AuthenticatedUser user
     ) {
         String normalized = format == null ? "csv" : format.trim().toLowerCase();
@@ -116,6 +118,14 @@ public class ClassReportController {
                     .filename("edutrack-diary-report-" + assignmentId + ".html").build());
             return ResponseEntity.ok().headers(headers).body(html.getBytes(StandardCharsets.UTF_8));
         }
-        throw new BusinessRuleException("Unsupported report export format: " + format + " (supported: csv, html)");
+        if ("pdf".equals(normalized)) {
+            byte[] pdf = reportService.exportDiaryPdf(assignmentId, includeDraftJournals, schoolName, lang, user);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDisposition(ContentDisposition.attachment()
+                    .filename("edutrack-diary-report-" + assignmentId + ".pdf").build());
+            return ResponseEntity.ok().headers(headers).body(pdf);
+        }
+        throw new BusinessRuleException("Unsupported report export format: " + format + " (supported: csv, html, pdf)");
     }
 }

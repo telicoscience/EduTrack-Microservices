@@ -71,14 +71,16 @@ public class ReportCardController {
 
     @GetMapping("/student/{studentId}/export")
     @Operation(
-            summary = "Export LGPD-minimized student report card as CSV or accessible HTML",
-            description = "Enforces RBAC and published-only visibility for students and guardians; neutralizes spreadsheet formula injection (Sprint 33 — #116)."
+            summary = "Export LGPD-minimized student report card as CSV, accessible HTML or versioned PDF",
+            description = "Enforces RBAC and published-only visibility for students and guardians; neutralizes spreadsheet formula injection and generates accessible PDF 1.4 with template versioning (Sprint 33 — #116, #117)."
     )
     public ResponseEntity<byte[]> exportStudentReportCard(
             @PathVariable Long studentId,
             @RequestParam(required = false) Long academicPeriodId,
             @RequestParam(defaultValue = "false") boolean publishedOnly,
-            @RequestParam(defaultValue = "csv") String format
+            @RequestParam(defaultValue = "csv") String format,
+            @RequestParam(required = false) String schoolName,
+            @RequestParam(defaultValue = "pt-BR") String lang
     ) {
         String normalized = format == null ? "csv" : format.trim().toLowerCase();
         if ("csv".equals(normalized)) {
@@ -97,7 +99,15 @@ public class ReportCardController {
                     .filename("edutrack-report-card-" + studentId + ".html").build());
             return ResponseEntity.ok().headers(headers).body(html.getBytes(StandardCharsets.UTF_8));
         }
-        throw new BusinessRuleException("Unsupported report export format: " + format + " (supported: csv, html)");
+        if ("pdf".equals(normalized)) {
+            byte[] pdf = reportExportService.exportStudentReportCardPdf(studentId, academicPeriodId, publishedOnly, schoolName, lang);
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_PDF);
+            headers.setContentDisposition(ContentDisposition.attachment()
+                    .filename("edutrack-report-card-" + studentId + ".pdf").build());
+            return ResponseEntity.ok().headers(headers).body(pdf);
+        }
+        throw new BusinessRuleException("Unsupported report export format: " + format + " (supported: csv, html, pdf)");
     }
 
     @GetMapping("/classroom/{classroomId}/operations")

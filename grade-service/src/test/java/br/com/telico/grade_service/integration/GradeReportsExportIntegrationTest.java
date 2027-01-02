@@ -90,6 +90,23 @@ class GradeReportsExportIntegrationTest {
                 .andExpect(content().string(containsString("<th scope=\"col\">")))
                 .andExpect(content().string(containsString("&lt;script&gt;")))
                 .andExpect(content().string(not(containsString("<script>"))));
+
+        // Accessible PDF export returns valid PDF 1.4 with metadata, branding, pagination, template version & disclaimer
+        mockMvc.perform(get("/report-cards/student/88/export")
+                        .param("format", "pdf")
+                        .param("schoolName", "Escola Municipal Horizonte")
+                        .param("lang", "pt-BR")
+                        .header(HttpHeaders.AUTHORIZATION, studentToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/pdf")))
+                .andExpect(header().string("Content-Disposition", containsString("edutrack-report-card-88.pdf")))
+                .andExpect(content().string(containsString("%PDF-1.4")))
+                .andExpect(content().string(containsString("/Lang (pt-BR)")))
+                .andExpect(content().string(containsString("/Title (Student Academic Report Card")))
+                .andExpect(content().string(containsString("Escola Municipal Horizonte")))
+                .andExpect(content().string(containsString("EduTrack Template v1.0 | Page 1 of 1")))
+                .andExpect(content().string(containsString("not an officially signed legal academic transcript")))
+                .andExpect(content().string(not(containsString("S#99"))));
     }
 
     @Test
