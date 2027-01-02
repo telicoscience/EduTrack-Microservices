@@ -467,4 +467,24 @@ All calendar responses explicitly expose `countsAsAttendance: false` and `counts
 
 - `GET /reports/supervision/overview` (`?academicPeriodId=&schoolCode=`) — `MANAGER` only. Strictly read-only (`readOnly: true`, zero attendance writes) supervision overview comparing `plannedPeriods`, `recordedPeriods`, `makeupPeriods`, `unrecordedPeriods`, `recordedJournals`, `diaryStatus` and actionable `attentionReasons` per active assignment.
 - `GET /reports/assignments/{assignmentId}/diary` (`?includeDraftJournals=false`) — `MANAGER` or assigned `TEACHER`. Structured LGPD-minimized preview of attendance, recorded lessons, calendar context, and closure status.
-- `GET /reports/assignments/{assignmentId}/diary/export?format=csv|html` — Downloads UTF-8 CSV (with BOM and formula-injection neutralization) or semantic WCAG 2.2 AA HTML (`<caption>`, `<th scope="col">`, HTML-escaped).
+- `GET /reports/assignments/{assignmentId}/diary/export?format=csv|html|pdf&schoolName=&lang=pt-BR` — Downloads UTF-8 CSV (with BOM and formula-injection neutralization), semantic WCAG 2.2 AA HTML (`<caption>`, `<th scope="col">`, HTML-escaped), or versioned accessible PDF 1.4 (`EduTrack Template v1.0`, ADR 0010).
+- `GET /reports/workload` & `GET /reports/workload/export?format=csv|html` (`?academicPeriodId=&schoolCode=`) — `MANAGER` only. Teacher workload and end-of-term diary closure summary (Sprint 33 — `#116`).
+
+---
+
+## 14) Academic Documents, Bulk Operations & Announcements (Sprint 33 — `#54`, `#115`–`#119`)
+
+### `grade-service` (`:8084` / `api-gateway` `:8080/api/report-cards`)
+- `GET /report-cards/student/{studentId}/yearly` (`?academicPeriodIds=&publishedOnly=false`) — Multi-period yearly academic consolidation preserving per-period `policyVersion`, detecting mid-year classroom transfers without duplicating records, and marking incomplete years `PARTIAL` (`#115`).
+- `GET /report-cards/student/{studentId}/export?format=csv|html|pdf&academicPeriodId=&publishedOnly=false&schoolName=&lang=pt-BR` — LGPD-minimized individual report card export with RBAC + `publishedOnly` enforcement, CSV formula neutralization, semantic HTML, and versioned PDF 1.4 (`#116`, `#117`).
+- `GET /report-cards/classroom/{classroomId}/operations` & `/export?format=csv|html` (`?academicPeriodId=`) — `MANAGER` / assigned `TEACHER`. Classroom academic performance, recovery queue, and missing/draft grades operational report (`#116`).
+
+### `student-service` (`:8081` / `api-gateway` `:8080/api/students`)
+- `POST /students/import/preview` — `MANAGER` only. Zero-write dry-run CSV preview returning exact valid, duplicate, and validation error counts with formula sanitization (`#118`).
+- `POST /students/import/apply` — `MANAGER` only. `@Transactional` CSV student import recording an immutable `ImportAuditLog` (`#118`).
+- `GET /students/import/audit` — `MANAGER` only. Lists immutable CSV import audit history (`#118`).
+- `GET /students/export` — `MANAGER` only. LGPD-minimized UTF-8 CSV roster export excluding CPF (`#118`).
+
+### `notification-service` (`:8086` / `api-gateway` `:8080/api/notifications`)
+- `POST /notifications/announcements` — `MANAGER` only. Publishes `SCHOOL_ALL` or `CLASSROOM_SCOPE` institutional announcements; revoked guardians with zero active dependents are strictly excluded (`#119`).
+- `GET /notifications/preferences` & `PUT /notifications/preferences` — Authenticated caller manages in-app and opt-in channel preferences (`emailOptIn`/`pushOptIn` default `false`; external outbound delivery stays disabled pending DPA & consent approval, `#119`).
