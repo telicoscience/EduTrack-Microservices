@@ -1,0 +1,95 @@
+{
+  "uid": "edutrack-rabbitmq-operations",
+  "title": "EduTrack — 05 RabbitMQ & Outbox Operations",
+  "description": "RabbitMQ queue depth, DLQ growth, transactional outbox relay outcomes, and notification processing health.",
+  "tags": ["edutrack", "sre", "rabbitmq", "messaging"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": false,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "RabbitMQ Queue Depth (Ready & Unacked)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{queue}} ready",
+          "expr": "rabbitmq_queue_messages_ready"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "{{queue}} unacked",
+          "expr": "rabbitmq_queue_messages_unacked"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Dead-Letter Queue (DLQ) Messages",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rabbitmq_queue_messages{queue=~\".*dlq.*\"}) or vector(0)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 1 },
+              { "color": "red", "value": 5 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Transactional Outbox Relay Rate (grade-service)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "outbox {{outcome}}",
+          "expr": "sum by (outcome) (rate(edutrack_outbox_relayed_total[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Notification Processing vs Failure Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "processed {{event_type}} ({{outcome}})",
+          "expr": "sum by (event_type, outcome) (rate(edutrack_notifications_processed_total[5m]))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "failed {{event_type}}",
+          "expr": "sum by (event_type) (rate(edutrack_notifications_failed_total[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    }
+  ]
+}

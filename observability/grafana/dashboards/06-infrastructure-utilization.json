@@ -1,0 +1,74 @@
+{
+  "uid": "edutrack-infrastructure-utilization",
+  "title": "EduTrack — 06 Infrastructure Utilization",
+  "description": "Process CPU, system CPU, JVM non-heap memory, and open file descriptors across EduTrack services.",
+  "tags": ["edutrack", "sre", "infrastructure", "use"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": false,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Process CPU Usage (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "100 * process_cpu_usage"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100 } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "System CPU Usage (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}} host",
+          "expr": "100 * system_cpu_usage"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100 } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "JVM Non-Heap Memory Used (bytes)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "sum by (application) (jvm_memory_used_bytes{area=\"nonheap\"})"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Open File Descriptors",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "process_files_open_files"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    }
+  ]
+}

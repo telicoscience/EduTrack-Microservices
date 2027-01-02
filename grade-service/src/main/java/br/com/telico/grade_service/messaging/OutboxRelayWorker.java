@@ -7,6 +7,7 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -14,6 +15,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 
 import br.com.telico.grade_service.model.OutboxEvent;
 import br.com.telico.grade_service.model.OutboxEventStatus;
@@ -38,7 +42,24 @@ public class OutboxRelayWorker {
     private final int batchSize;
     private final int maxAttempts;
     private final long retentionDays;
+    private final MeterRegistry meterRegistry;
 
+    public OutboxRelayWorker(
+            OutboxEventRepository outboxRepository,
+            RabbitTemplate rabbitTemplate,
+            ObjectMapper objectMapper,
+            String exchange,
+            boolean messagingEnabled,
+            boolean relayEnabled,
+            int batchSize,
+            int maxAttempts,
+            long retentionDays
+    ) {
+        this(outboxRepository, rabbitTemplate, objectMapper, exchange, messagingEnabled,
+                relayEnabled, batchSize, maxAttempts, retentionDays, null);
+    }
+
+    @Autowired
     public OutboxRelayWorker(
             OutboxEventRepository outboxRepository,
             RabbitTemplate rabbitTemplate,
@@ -48,7 +69,8 @@ public class OutboxRelayWorker {
             @Value("${app.messaging.outbox.relay-enabled:true}") boolean relayEnabled,
             @Value("${app.messaging.outbox.batch-size:50}") int batchSize,
             @Value("${app.messaging.outbox.max-attempts:10}") int maxAttempts,
-            @Value("${app.messaging.outbox.retention-days:7}") long retentionDays
+            @Value("${app.messaging.outbox.retention-days:7}") long retentionDays,
+            MeterRegistry meterRegistry
     ) {
         this.outboxRepository = outboxRepository;
         this.rabbitTemplate = rabbitTemplate;
@@ -59,6 +81,25 @@ public class OutboxRelayWorker {
         this.batchSize = Math.max(1, batchSize);
         this.maxAttempts = Math.max(1, maxAttempts);
         this.retentionDays = Math.max(1, retentionDays);
+        this.meterRegistry = meterRegistry;
+        if (meterRegistry != null) {
+            for (String outcome : List.of("published", "retry", "failed")) {
+                Counter.builder("edutrack_outbox_relayed_total")
+                        .description("Transactional outbox relay outcomes")
+                        .tag("outcome", outcome)
+                        .register(meterRegistry);
+            }
+        }
+    }
+
+    private void recordRelayMetric(String outcome) {
+        if (meterRegistry != null) {
+            Counter.builder("edutrack_outbox_relayed_total")
+                    .description("Transactional outbox relay outcomes")
+                    .tag("outcome", outcome)
+                    .register(meterRegistry)
+                    .increment();
+        }
     }
 
     @Scheduled(fixedDelayString = "${app.messaging.outbox.poll-delay-ms:2000}")
@@ -103,6 +144,7 @@ public class OutboxRelayWorker {
                 row.setLastError(null);
                 outboxRepository.save(row);
                 publishedCount++;
+                recordRelayMetric("published");
                 log.info("Outbox relayed {} eventId={} aggregateId={}",
                         row.getRoutingKey(), row.getEventId(), row.getAggregateId());
             } catch (Exception ex) {
@@ -111,11 +153,13 @@ public class OutboxRelayWorker {
                 row.setLastError(truncate(ex.getMessage(), 480));
                 if (attempts >= maxAttempts) {
                     row.setStatus(OutboxEventStatus.FAILED);
+                    recordRelayMetric("failed");
                     log.error("Outbox event {} exhausted {} attempts and marked FAILED: {}",
                             row.getEventId(), maxAttempts, row.getLastError());
                 } else {
                     long backoffSeconds = Math.min(300L, 1L << Math.min(attempts, 8));
                     row.setNextAttemptAt(now.plusSeconds(backoffSeconds));
+                    recordRelayMetric("retry");
                     log.warn("Outbox relay failed for eventId={} (attempt {}/{}), retry in {}s: {}",
                             row.getEventId(), attempts, maxAttempts, backoffSeconds, row.getLastError());
                 }

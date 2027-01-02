@@ -53,6 +53,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/prometheus").permitAll()
                         .requestMatchers(HttpMethod.GET, "/grading-policies/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/grading-policies/**").hasRole("MANAGER")
                         .requestMatchers(HttpMethod.PUT, "/grading-policies/**").hasRole("MANAGER")

@@ -1,0 +1,95 @@
+{
+  "uid": "edutrack-microservice-health",
+  "title": "EduTrack — 02 Microservice Health",
+  "description": "Availability, JVM heap usage, GC pause time, and thread counts across all 7 Spring Boot services.",
+  "tags": ["edutrack", "sre", "jvm", "health"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": false,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Service Scrape Status (up)",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{job}}",
+          "expr": "up{job=~\"api-gateway|identity-service|student-service|classroom-service|activity-service|grade-service|notification-service\"}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "JVM Heap Memory Used (bytes)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "sum by (application) (jvm_memory_used_bytes{area=\"heap\"})"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "JVM Heap Utilization Ratio (%)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "100 * sum by (application) (jvm_memory_used_bytes{area=\"heap\"}) / clamp_min(sum by (application) (jvm_memory_max_bytes{area=\"heap\"}) > 0, 1)"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "percent", "max": 100 } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "JVM GC Pause Rate (s/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "sum by (application) (rate(jvm_gc_pause_seconds_sum[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "JVM Live Threads",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}}",
+          "expr": "jvm_threads_live_threads"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short" } }
+    }
+  ]
+}

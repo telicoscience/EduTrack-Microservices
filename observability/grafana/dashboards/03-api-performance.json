@@ -1,0 +1,74 @@
+{
+  "uid": "edutrack-api-performance",
+  "title": "EduTrack — 03 API Performance (RED)",
+  "description": "Rate, Errors, and Duration (p50/p95/p99) across API Gateway and all 6 EduTrack domain services.",
+  "tags": ["edutrack", "sre", "api", "red"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": false,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "p95 Latency by Service (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}} p95",
+          "expr": "histogram_quantile(0.95, sum by (application, le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[5m])))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "p99 Latency by Service (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}} p99",
+          "expr": "histogram_quantile(0.99, sum by (application, le) (rate(http_server_requests_seconds_bucket{uri!~\"/actuator.*\"}[5m])))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "HTTP 5xx Error Rate by Service (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}} {{status}}",
+          "expr": "sum by (application, status) (rate(http_server_requests_seconds_count{status=~\"5..\",uri!~\"/actuator.*\"}[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "HTTP 4xx Client Error Rate by Service (req/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{application}} {{status}}",
+          "expr": "sum by (application, status) (rate(http_server_requests_seconds_count{status=~\"4..\",uri!~\"/actuator.*\"}[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "reqps" } }
+    }
+  ]
+}

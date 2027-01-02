@@ -1,0 +1,89 @@
+{
+  "uid": "edutrack-academic-workflows",
+  "title": "EduTrack — 07 Academic Workflow Performance",
+  "description": "Zero-PII domain workflow metrics: authentication, grade submission, daily attendance, report cards, and notification delivery.",
+  "tags": ["edutrack", "sre", "academic", "business-metrics"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "editable": false,
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Grades Submitted by Operation & Status (5m rate)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "{{operation}} {{status}}",
+          "expr": "sum by (operation, status) (rate(edutrack_grades_submitted_total[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Daily Attendance Sessions Saved (5m rate)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "attendance {{outcome}}",
+          "expr": "sum by (outcome) (rate(edutrack_attendance_saved_total[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Authentication Outcomes (5m rate)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "login {{outcome}}",
+          "expr": "sum by (outcome) (rate(edutrack_auth_logins_total[5m]))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Key Classroom Endpoint p95 Latency (s)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "edutrack-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "legendFormat": "Login p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"identity-service\",uri=\"/auth/login\"}[5m])))"
+        },
+        {
+          "refId": "B",
+          "legendFormat": "Grade Save p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"grade-service\",uri=~\"/grades.*\"}[5m])))"
+        },
+        {
+          "refId": "C",
+          "legendFormat": "Attendance Save p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"classroom-service\",uri=~\"/attendance.*\"}[5m])))"
+        },
+        {
+          "refId": "D",
+          "legendFormat": "Report Card p95",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{application=\"grade-service\",uri=~\"/report-cards.*\"}[5m])))"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    }
+  ]
+}

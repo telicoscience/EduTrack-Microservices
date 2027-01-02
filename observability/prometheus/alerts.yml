@@ -1,0 +1,126 @@
+# Prometheus Alert Rules for EduTrack Microservices (Sprint 27 — #84)
+# Validated by scripts/validate-observability.py and promtool check rules.
+
+groups:
+  - name: edutrack-availability-and-slo
+    rules:
+      - alert: EduTrackServiceDown
+        expr: up{job=~"api-gateway|identity-service|student-service|classroom-service|activity-service|grade-service|notification-service"} == 0
+        for: 1m
+        labels:
+          severity: SEV1
+          component: platform
+        annotations:
+          summary: "EduTrack service {{ $labels.job }} is unreachable"
+          description: "Prometheus cannot scrape /actuator/prometheus on {{ $labels.job }} for more than 1 minute."
+          runbook: "docs/runbooks/gateway-503-and-service-crash.md"
+
+      - alert: EduTrackGateway5xxBurst
+        expr: |
+          (sum(rate(http_server_requests_seconds_count{application="api-gateway",status=~"5..",uri!~"/actuator.*"}[5m]))
+          / clamp_min(sum(rate(http_server_requests_seconds_count{application="api-gateway",uri!~"/actuator.*"}[5m])), 0.001)) > 0.05
+        for: 2m
+        labels:
+          severity: SEV1
+          component: api-gateway
+        annotations:
+          summary: "API Gateway 5xx error ratio exceeded 5% for 2 minutes"
+          description: "Fast error-budget burn detected on api-gateway; downstream service crash or network partition likely."
+          runbook: "docs/runbooks/gateway-503-and-service-crash.md"
+
+      - alert: EduTrackHighApiP95Latency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (application, le) (rate(http_server_requests_seconds_bucket{uri!~"/actuator.*"}[5m]))
+          ) > 0.5
+        for: 5m
+        labels:
+          severity: SEV2
+          component: backend
+        annotations:
+          summary: "High p95 HTTP latency (> 500 ms) on {{ $labels.application }}"
+          description: "Service {{ $labels.application }} breached the 500 ms pilot p95 latency threshold for 5 consecutive minutes."
+          runbook: "docs/runbooks/gateway-503-and-service-crash.md"
+
+  - name: edutrack-database-and-jvm
+    rules:
+      - alert: EduTrackHikariPoolSaturation
+        expr: (hikaricp_connections_active / clamp_min(hikaricp_connections_max, 1)) > 0.85
+        for: 2m
+        labels:
+          severity: SEV2
+          component: database
+        annotations:
+          summary: "HikariCP connection pool > 85% utilized on {{ $labels.application }}"
+          description: "Database pool saturation risks request timeouts on {{ $labels.application }}."
+          runbook: "docs/runbooks/database-down-and-pool-exhaustion.md"
+
+      - alert: EduTrackHikariPendingConnections
+        expr: hikaricp_connections_pending > 0
+        for: 2m
+        labels:
+          severity: SEV1
+          component: database
+        annotations:
+          summary: "Threads queued waiting for PostgreSQL connections on {{ $labels.application }}"
+          description: "HikariCP has pending threads for > 2 minutes on {{ $labels.application }}."
+          runbook: "docs/runbooks/database-down-and-pool-exhaustion.md"
+
+      - alert: EduTrackJvmHeapHigh
+        expr: |
+          (sum by (application) (jvm_memory_used_bytes{area="heap"})
+          / clamp_min(sum by (application) (jvm_memory_max_bytes{area="heap"}) > 0, 1)) > 0.85
+        for: 5m
+        labels:
+          severity: SEV2
+          component: jvm
+        annotations:
+          summary: "JVM heap utilization > 85% on {{ $labels.application }}"
+          description: "Sustained high heap usage on {{ $labels.application }} risks OOM kill."
+          runbook: "docs/runbooks/gateway-503-and-service-crash.md"
+
+  - name: edutrack-messaging-and-security
+    rules:
+      - alert: EduTrackRabbitMqDlqGrowth
+        expr: sum(rabbitmq_queue_messages{queue=~".*dlq.*"}) > 0
+        for: 2m
+        labels:
+          severity: SEV2
+          component: messaging
+        annotations:
+          summary: "Messages accumulated in RabbitMQ Dead-Letter Queue"
+          description: "One or more notification messages were dead-lettered after retry exhaustion."
+          runbook: "docs/runbooks/rabbitmq-dlq-and-outbox-backlog.md"
+
+      - alert: EduTrackNotificationProcessingFailures
+        expr: sum(increase(edutrack_notifications_failed_total[5m])) > 0
+        for: 2m
+        labels:
+          severity: SEV2
+          component: messaging
+        annotations:
+          summary: "Notification event processing failures detected"
+          description: "notification-service recorded processing errors over the last 5 minutes."
+          runbook: "docs/runbooks/rabbitmq-dlq-and-outbox-backlog.md"
+
+      - alert: EduTrackOutboxRelayExhausted
+        expr: sum(increase(edutrack_outbox_relayed_total{outcome="failed"}[5m])) > 0
+        for: 1m
+        labels:
+          severity: SEV1
+          component: messaging
+        annotations:
+          summary: "Transactional outbox event exhausted max relay attempts in grade-service"
+          description: "At least one grade domain event moved to FAILED status in grade_service.outbox_events."
+          runbook: "docs/runbooks/rabbitmq-dlq-and-outbox-backlog.md"
+
+      - alert: EduTrackAuthLockoutSpike
+        expr: sum(increase(edutrack_auth_logins_total{outcome="locked"}[5m])) >= 5
+        for: 2m
+        labels:
+          severity: SEV2
+          component: identity
+        annotations:
+          summary: "Elevated account lockouts (>= 5 in 5m) on identity-service"
+          description: "Possible brute-force login burst or broken client retry loop."
+          runbook: "docs/runbooks/jwt-auth-failure-and-lockout-spike.md"

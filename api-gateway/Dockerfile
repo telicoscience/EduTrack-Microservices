@@ -14,5 +14,5 @@ ENV JAVA_OPTS="-XX:MaxRAMPercentage=65.0 -XX:InitialRAMPercentage=30.0 -XX:+UseG
 USER edutrack
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=35s --retries=3 \
-  CMD wget -qO- http://127.0.0.1:8080/gateway/health >/dev/null 2>&1 || exit 1
+  CMD wget -qO- http://127.0.0.1:8080/actuator/health/readiness >/dev/null 2>&1 || exit 1
 ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
