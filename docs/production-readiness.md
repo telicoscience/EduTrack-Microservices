@@ -48,4 +48,4 @@ EduTrack **must not** onboard real school or student data until every **P0** and
 ## 3. Release Milestones (Planned — Not Yet Published)
 
 - **`v0.9.0-beta` (Target: end of Sprint 24, Issue #65)**: Reproducible local baseline, reconciled documentation, `CHANGELOG.md`, reliable launcher and CI, documented technical debt. Requires explicit owner approval before tagging.
-- **`v1.0.0-rc.1` (Target: end of Sprint 34, Issue #124)**: Production-hardened security, backups/DR, observability, real-DB/E2E/performance verification, empirical usability findings, and controlled synthetic pilot validation. Requires documented owner approval before tagging.
+- **`v1.0.0-rc.1` (Target: end of Sprint 34, Issue #124)**: Readiness scorecard, draft release notes, known limitations, and owner sign-off checklist published in [docs/releases/v1.0.0-rc.1-readiness.md](releases/v1.0.0-rc.1-readiness.md). **Not tagged yet** — awaits explicit documented owner approval.
