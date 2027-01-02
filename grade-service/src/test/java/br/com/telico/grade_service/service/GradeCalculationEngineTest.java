@@ -15,6 +15,7 @@ import br.com.telico.grade_service.model.GradeStatus;
 import br.com.telico.grade_service.model.GradingPolicy;
 import br.com.telico.grade_service.model.RecoveryStrategy;
 import br.com.telico.grade_service.model.RoundingStrategy;
+import br.com.telico.grade_service.model.ScaleMode;
 
 public class GradeCalculationEngineTest {
 
@@ -169,6 +170,74 @@ public class GradeCalculationEngineTest {
         assertEquals(0, report.missingCount());
         assertEquals("FINAL", report.publicationStatus());
         assertEquals("APPROVED", report.academicResult());
+    }
+
+    @Test
+    void shouldSupportFifteenPointScaleWithoutHardcodedTenPointAssumptions() {
+        GradingPolicy policy = policy("9.00", AverageStrategy.ARITHMETIC_AVERAGE, RecoveryStrategy.REPLACE_IF_HIGHER, 2, RoundingStrategy.HALF_UP, false);
+        policy.setMaxScore(new BigDecimal("15.00"));
+        policy.setScaleMode(ScaleMode.POINTS);
+
+        Grade exam1 = grade(1L, "EXAM", "12.00", "1.00", GradeStatus.PUBLISHED);
+        exam1.setActivityMaxScore(new BigDecimal("15.00"));
+        Grade exam2 = grade(2L, "ASSIGNMENT", "10.00", "1.00", GradeStatus.PUBLISHED);
+        exam2.setActivityMaxScore(new BigDecimal("15.00"));
+
+        SubjectReportEntry report = engine.calculateSubjectReport(1L, 2L, 3L, List.of(exam1, exam2), policy);
+
+        assertEquals(new BigDecimal("11.00"), report.finalAverage());
+        assertEquals("APPROVED", report.academicResult());
+        assertEquals(new BigDecimal("15.00"), report.policy().maxScore());
+        assertEquals("POINTS", report.policy().scaleMode());
+    }
+
+    @Test
+    void shouldNormalizeMixedActivityMaxScoresIntoZeroToHundredPercentageScale() {
+        GradingPolicy policy = policy("70.00", AverageStrategy.ARITHMETIC_AVERAGE, RecoveryStrategy.REPLACE_IF_HIGHER, 2, RoundingStrategy.HALF_UP, false);
+        policy.setMaxScore(new BigDecimal("100.00"));
+        policy.setScaleMode(ScaleMode.PERCENTAGE);
+
+        // 12/15 = 80%, 14/20 = 70% => arithmetic average = 75.00% (>= 70.00% APPROVED)
+        Grade exam1 = grade(1L, "EXAM", "12.00", "1.00", GradeStatus.PUBLISHED);
+        exam1.setActivityMaxScore(new BigDecimal("15.00"));
+        Grade exam2 = grade(2L, "ASSIGNMENT", "14.00", "1.00", GradeStatus.PUBLISHED);
+        exam2.setActivityMaxScore(new BigDecimal("20.00"));
+
+        SubjectReportEntry report = engine.calculateSubjectReport(1L, 2L, 3L, List.of(exam1, exam2), policy);
+
+        assertEquals(new BigDecimal("75.00"), report.regularAverage());
+        assertEquals(new BigDecimal("75.00"), report.finalAverage());
+        assertEquals("APPROVED", report.academicResult());
+        assertEquals("PERCENTAGE", report.policy().scaleMode());
+        assertEquals(new BigDecimal("100.00"), report.policy().maxScore());
+    }
+
+    @Test
+    void shouldPreserveHistoricalPolicyVersionCalculationIndependentlyFromNewerPolicies() {
+        GradingPolicy historicalV1 = policy("6.00", AverageStrategy.ARITHMETIC_AVERAGE, RecoveryStrategy.REPLACE_IF_HIGHER, 2, RoundingStrategy.HALF_UP, false);
+        historicalV1.setCode("POL-2025-CLOSED");
+        historicalV1.setPolicyVersion(1);
+        historicalV1.setMaxScore(new BigDecimal("10.00"));
+        historicalV1.setScaleMode(ScaleMode.POINTS);
+
+        GradingPolicy currentV2 = policy("70.00", AverageStrategy.ARITHMETIC_AVERAGE, RecoveryStrategy.REPLACE_IF_HIGHER, 2, RoundingStrategy.HALF_UP, false);
+        currentV2.setCode("POL-2026-PCT");
+        currentV2.setPolicyVersion(2);
+        currentV2.setMaxScore(new BigDecimal("100.00"));
+        currentV2.setScaleMode(ScaleMode.PERCENTAGE);
+
+        List<Grade> grades = List.of(grade(1L, "EXAM", "6.50", "1.00", GradeStatus.PUBLISHED));
+
+        SubjectReportEntry v1Report = engine.calculateSubjectReport(1L, 2L, 3L, grades, historicalV1);
+        SubjectReportEntry v2Report = engine.calculateSubjectReport(2L, 2L, 3L, grades, currentV2);
+
+        assertEquals(new BigDecimal("6.50"), v1Report.finalAverage());
+        assertEquals("APPROVED", v1Report.academicResult());
+        assertEquals(1, v1Report.policy().policyVersion());
+
+        assertEquals(new BigDecimal("65.00"), v2Report.finalAverage());
+        assertEquals("RECOVERY_REQUIRED", v2Report.academicResult());
+        assertEquals(2, v2Report.policy().policyVersion());
     }
 
     private GradingPolicy policy(

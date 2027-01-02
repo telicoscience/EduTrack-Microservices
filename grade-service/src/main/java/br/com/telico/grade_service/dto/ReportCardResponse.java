@@ -38,6 +38,8 @@ public record ReportCardResponse(
             String name,
             Integer policyVersion,
             BigDecimal passingScore,
+            BigDecimal maxScore,
+            String scaleMode,
             String averageStrategy,
             String recoveryStrategy,
             Integer roundingScale,

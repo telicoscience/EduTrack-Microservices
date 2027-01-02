@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import br.com.telico.grade_service.model.AverageStrategy;
 import br.com.telico.grade_service.model.RecoveryStrategy;
 import br.com.telico.grade_service.model.RoundingStrategy;
+import br.com.telico.grade_service.model.ScaleMode;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -31,6 +32,12 @@ public class GradingPolicyRequest {
     @DecimalMin(value = "0.00", message = "passingScore must be >= 0.00")
     @DecimalMax(value = "1000.00", message = "passingScore must be <= 1000.00")
     private BigDecimal passingScore;
+
+    @DecimalMin(value = "1.00", message = "maxScore must be >= 1.00")
+    @DecimalMax(value = "1000.00", message = "maxScore must be <= 1000.00")
+    private BigDecimal maxScore;
+
+    private ScaleMode scaleMode;
 
     @NotNull(message = "averageStrategy is required")
     private AverageStrategy averageStrategy;
@@ -80,6 +87,22 @@ public class GradingPolicyRequest {
 
     public void setPassingScore(BigDecimal passingScore) {
         this.passingScore = passingScore;
+    }
+
+    public BigDecimal getMaxScore() {
+        return maxScore;
+    }
+
+    public void setMaxScore(BigDecimal maxScore) {
+        this.maxScore = maxScore;
+    }
+
+    public ScaleMode getScaleMode() {
+        return scaleMode;
+    }
+
+    public void setScaleMode(ScaleMode scaleMode) {
+        this.scaleMode = scaleMode;
     }
 
     public AverageStrategy getAverageStrategy() {
