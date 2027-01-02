@@ -45,3 +45,13 @@ Este documento descreve os indicadores descritivos de desempenho, a análise de 
 Implementado em [AnalyticsPage.jsx](../frontend/src/pages/AnalyticsPage.jsx):
 - **`MANAGER` / `TEACHER`**: filtros por turma, período letivo, disciplina e `publishedOnly`; cards de KPIs; barras acessíveis de distribuição (`role="progressbar"` com texto e percentual explícitos); tabela de tendência por período; tabela por disciplina; painel de qualidade de dados com avisos acionáveis.
 - **`STUDENT` / `GUARDIAN`**: visualização de tendência individual via `/analytics/students/{studentId}/trends` (somente notas publicadas), respeitando o isolamento server-side (`403` para outros estudantes ou vínculos revogados).
+
+---
+
+## Explainable Early-Warning Indicators & False-Positive Guards (Sprint 35 — `#127`)
+
+To support timely pedagogical intervention without stigmatizing students through opaque ML scores, `grade-service` defines `ExplainableEarlyWarningEvaluator` governed by strict transparency rules:
+- **100% Verifiable DB Factors Only:** Every emitted factor (`MISSING_ASSIGNMENTS`, `ATTENDANCE_BELOW_75`, `DECLINING_TREND`, `RECOVERY_TRIGGER`) cites exact database evidence (`evidenceSource`), exact values, and thresholds — never black-box probabilities.
+- **False-Positive Guards:** Unpublished `DRAFT` grades and `excused=true` evaluations are explicitly excluded and counted (`draftGradesIgnored`, `excusedGradesIgnored`) so incomplete teacher drafts or excused medical absences never label a student at risk.
+- **Ban on Automated High-Impact Decisions:** `automatedDecisionAllowed` is unconditionally `false`. Early-warning signals are advisory prompts for educators only and never trigger automatic retention, failure, or external guardian notifications.
+- **False-Positive Audit Protocol:** Pedagogical coordinators review triggered factors quarterly against resolved cases, tracking precision/false-alarm rates across school shifts and modalities (`ELEMENTARY`, `HIGH_SCHOOL`, `EJA`).
