@@ -1,39 +1,34 @@
-# EduTrack — Boletim+ Offline-First Experience Roadmap (Sprint 32)
+# EduTrack — Boletim+ Offline-First Experience (Sprint 32)
 
 > **Parent Epic:** [#53 — Sprint 32: Boletim+ Offline-First Experience](https://github.com/telicoscience/EduTrack-Microservices/issues/53) | **Milestone:** [Milestone 9](https://github.com/telicoscience/EduTrack-Microservices/milestone/9) | **Priority:** `P1`  
-> **Core Safety Invariant:** **Never silently overwrite conflicting academic records.** Every synchronization conflict between local mobile drafts and server state must be surfaced explicitly for teacher-assisted resolution.
+> **Status:** Implemented and verified via deterministic automated resilience suite across all 7 classroom disruption scenarios. Physical Android/iOS airplane-mode QA remains tracked alongside `#97`.  
+> **Core Safety Invariant:** **Never silently overwrite conflicting academic records.**
 
 ---
 
-## 1. Problem Context & Current Baseline
+## 1. Delivered Workstreams (Sprint 32)
 
-Many Brazilian schools have intermittent or absent Wi-Fi inside classrooms. Today, **Boletim+ Mobile** (`mobile/`) requires live connectivity to `api-gateway` / backend services for every screen and write operation.
-
-Existing backend foundations that directly support offline-first sync:
-- `grade-service` already implements optimistic locking (`@Version`) on `Grade`, `Idempotency-Key` on `POST /grades`, and partial-success `POST /grades/batch` (`207 Multi-Status`) — introduced during Boletim+ IHC hardening.
-- `classroom-service` enforces unique daily attendance keys and closed-diary locks server-side.
-
-Verified gaps:
-- No encrypted/scoped local mobile storage layer (e.g., `expo-sqlite` + `expo-secure-store` key management).
-- No offline mutation queue, explicit sync status indicators, conflict resolution UI, or automatic local cache wipe on account switch / logout.
-
----
-
-## 2. Planned Workstreams (Sprint 32)
-
-| Task | Issue | Priority | SP | Key Deliverables |
-| --- | --- | --- | --- | --- |
-| **Offline Architecture ADR** | [#109](https://github.com/telicoscience/EduTrack-Microservices/issues/109) | P1 | 5 | Evaluate `expo-sqlite` / WatermelonDB vs AsyncStorage, define encryption/secure storage boundaries, cache TTL/expiration, offline JWT handling, and write ADR before coding |
-| **Offline Classroom Access** | [#110](https://github.com/telicoscience/EduTrack-Microservices/issues/110) | P1 | 5 | Cache only authorized teacher assignments and **minimized** roster fields (student ID, display name, registration code — **never** CPF, address, phone, or guardian PII), explicit offline indicator, and last-synced timestamp |
-| **Offline Attendance Queue** | [#111](https://github.com/telicoscience/EduTrack-Microservices/issues/111) | P1 | 8 | Record daily attendance without network (preserving `UNRECORDED` initial state), persist pending mutations locally with idempotency keys, show unsynchronized badges, and flush safely on reconnect without duplicate records |
-| **Offline Grade Drafting** | [#112](https://github.com/telicoscience/EduTrack-Microservices/issues/112) | P1 | 8 | Local grade drafts strictly preserving `null` (pending) vs `0.00` (zero) vs `excused`, client-side range validation against cached activity `maxScore`, server version tracking, and mandatory online confirmation before publishing official `PUBLISHED` grades |
-| **Synchronization Reliability Engine** | [#113](https://github.com/telicoscience/EduTrack-Microservices/issues/113) | P1 | 8 | Exponential backoff retry queue, `Idempotency-Key` enforcement, HTTP `409` conflict detection with side-by-side teacher resolution UI, partial-batch failure recovery (`207 Multi-Status`), graceful JWT expiration re-auth without dropping pending drafts, strict per-user namespace isolation, and guaranteed local data wipe on logout/account switch |
-| **Offline Resilience Test Matrix** | [#114](https://github.com/telicoscience/EduTrack-Microservices/issues/114) | P1 | 5 | Automated & device test scenarios: airplane mode toggle, flaky/high-latency Wi-Fi, mid-sync interruption, app kill/restart, device reboot, concurrent Web + Mobile edits to the same grade/attendance, and revoked teacher assignment (`403`) while drafts are queued |
+| Task | Issue | Status | Delivered Artifacts |
+| --- | --- | --- | --- |
+| **Offline Architecture ADR** | [#109](https://github.com/telicoscience/EduTrack-Microservices/issues/109) | Implemented & Verified | [ADR 0009](adr/0009-boletim-plus-offline-first.md) specifying pluggable `OfflineStorageAdapter`, LGPD minimization (`{ studentId, name, registration }` only), 24h soft / 72h hard cache TTL, durable outbox, conflict policy, and auth/revocation boundaries |
+| **Offline Classroom Access** | [#110](https://github.com/telicoscience/EduTrack-Microservices/issues/110) | Implemented & Verified | `mobile/src/offline/storageAdapter.js`, `mobile/src/offline/classroomCache.js` (0 CPF/email/phone/address/guardian PII), updated `TeacherClassesScreen.js` with **Offline mode** banner and **Last synced** timestamp, unit tests (`offlineCache.test.mjs`) |
+| **Offline Attendance Queue** | [#111](https://github.com/telicoscience/EduTrack-Microservices/issues/111) | Implemented & Verified | `mobile/src/offline/attendanceQueue.js` (`UNRECORDED` default, deterministic `Idempotency-Key`), `TeacherAttendanceScreen.js`, `getDailyAttendance`/`saveDailyAttendance` in `boletimApi.js`, `TEACHER_ATTENDANCE` route in `mobile/App.js` |
+| **Offline Grade Drafting** | [#112](https://github.com/telicoscience/EduTrack-Microservices/issues/112) | Implemented & Verified | `mobile/src/offline/gradeDraftQueue.js` (scoped by `(userId, assignmentId, activityId)`, strict `null` vs `0.00` vs `excused`, HTTP `207 Multi-Status` reconciliation, mandatory online publication confirmation) integrated in `TeacherGradesScreen.js` |
+| **Sync Reliability Engine** | [#113](https://github.com/telicoscience/EduTrack-Microservices/issues/113) | Implemented & Verified | `mobile/src/offline/syncEngine.js` (bounded exponential backoff, `409 Conflict` side-by-side resolution without auto-overwrite, `401` pause/resume for same user, `403` revoked halt), `SyncConflictCard.js`, and synchronous account-switch + logout wipe in `AuthContext.js` |
+| **Offline Resilience Matrix** | [#114](https://github.com/telicoscience/EduTrack-Microservices/issues/114) | Automated Suite Verified | `mobile/tests/offlineResilience.test.mjs` covering all 7 disruption scenarios (airplane mode, unstable Wi-Fi, mid-sync 207 interruption, app restart, device reboot + TTL, concurrent Web+Mobile `409` edit, revoked assignment `403` + `401` pause + logout purge) |
 
 ---
 
-## 3. Privacy & Security Guardrails for Local Mobile Cache
+## 2. Verified 7-Scenario Disruption Matrix (`mobile/tests/offlineResilience.test.mjs`)
 
-1. **Data minimization**: Local cache stores only the fields strictly required to take attendance and draft grades for the authenticated teacher's active assignments.
-2. **Account isolation**: Switching accounts or signing out **synchronously purges** all cached rosters, drafts, and sync queues for the previous user (extending Sprint 10 dependent-switch state hygiene).
-3. **Authorization authority stays server-side**: If a teacher's assignment is revoked or a diary is closed while offline, sync rejects the stale mutation cleanly (`403`/`409`) and explains why to the teacher without data corruption.
+| # | Disruption Scenario | Verified Behavior | Automated Result |
+| --- | --- | --- | --- |
+| 1 | **Airplane mode** | Queues `UNRECORDED`-default attendance + `DRAFT` grades (`0.00` vs `null` vs `excused`), blocks offline publish, syncs idempotently on reconnect | PASS |
+| 2 | **Unstable Wi-Fi** | Applies bounded exponential backoff (`1s -> 2s -> 4s...`), skips premature retries, recovers automatically | PASS |
+| 3 | **Interrupted mid-sync (`207`)** | Clears confirmed batch items while retaining failed items with original `Idempotency-Key` | PASS |
+| 4 | **Application restart** | Persisted storage retains 100% of queued attendance and grade drafts across restart | PASS |
+| 5 | **Device reboot + TTL** | Roster cache expires cleanly at 72h while pending outbox mutations remain durable | PASS |
+| 6 | **Concurrent Web + Mobile (`409`)** | Flags `CONFLICT` with server snapshot; never auto-overwrites; supports explicit `KEEP_SERVER` / `APPLY_MINE` | PASS |
+| 7 | **Revoked assignment (`403`) & Auth (`401`)** | `401` pauses without losing drafts (resumes for same `userId`); `403` halts retries cleanly (`REVOKED_ACCESS`); logout/account switch wipes 100% of local data | PASS |
+
+> **Honest Physical-Device Caveat:** Automated verification runs deterministically in Node/Expo Web storage. Native `expo-secure-store` + encrypted `expo-sqlite` activation and physical Android/iOS airplane-mode testing remain required before piloting with real minor student data (tracked with `#97` and Sprint 34 `#120`).

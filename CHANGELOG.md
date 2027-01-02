@@ -11,6 +11,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 32 Boletim+ Offline-First Experience (`#53`, `#109`–`#114`)**:
+  - Published [ADR 0009](docs/adr/0009-boletim-plus-offline-first.md) defining pluggable offline storage, strict LGPD data minimization (`{ studentId, name, registration }` only — zero CPF/address/phone/guardian PII), 24h/72h cache TTL, and zero-silent-overwrite sync invariants (`#109`).
+  - Added user-scoped `OfflineStorageAdapter` and minimized `classroomCache.js` with explicit **Offline mode** banner and **Last synced** timestamp in `TeacherClassesScreen.js` (`#110`).
+  - Added offline daily attendance queue (`attendanceQueue.js`, `UNRECORDED` default, deterministic `Idempotency-Key`) and `TeacherAttendanceScreen.js` (`#111`).
+  - Added persistent scoped offline grade draft queue (`gradeDraftQueue.js`, `null` vs `0.00` vs `excused`, HTTP `207` partial-batch reconciliation, mandatory online publication confirmation) in `TeacherGradesScreen.js` (`#112`).
+  - Built conflict-safe `syncEngine.js` (bounded exponential backoff, `409` conflict capture + `SyncConflictCard.js`, `401` pause/resume for same user, `403` revoked-assignment halt) and synchronous logout + account-switch wipe in `AuthContext.js` (`#113`).
+  - Added 7-scenario automated offline resilience test matrix in `mobile/tests/offlineResilience.test.mjs` (`#114`).
 - **Sprint 31 Internationalization & Localization (`#52`, `#104`–`#108`)**:
   - Published [ADR 0008](docs/adr/0008-internationalization-architecture.md) and implemented a shared, zero-dependency `Intl`-backed i18n engine across EduTrack Web and Boletim+ Mobile with `pt-BR`, `en-US`, `es`, and `x-pseudo` support (`#104`, `#105`).
   - Added live accessible language switchers (`LanguageSwitcher.jsx`, `BoletimHeader.js`) updating `<html lang>`, ARIA labels, navigation, and shared-device-safe locale persistence (`#105`).
