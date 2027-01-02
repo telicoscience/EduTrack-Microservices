@@ -4,26 +4,48 @@ import { BoletimHeader } from "../components/BoletimHeader";
 import { Banner, FooterNote, LoadingBlock, Pill, PrimaryButton } from "../components/UiPrimitives";
 import { getMyTeachingAssignments } from "../api/boletimApi";
 import { useAuth } from "../context/AuthContext";
+import { useI18n } from "../i18n/I18nContext";
+import { formatDateTime } from "../i18n/formatters";
+import { loadClassroomCache, saveClassroomCache } from "../offline/classroomCache";
+import { getDefaultOfflineStorage } from "../offline/storageAdapter";
 import { COLORS, RADII, SPACING } from "../theme/tokens";
 
-export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOut }) {
+export function TeacherClassesScreen({ onOpenAttendance, onOpenGrades, onOpenPerformance, onSignOut }) {
   const { user } = useAuth();
+  const { locale, t } = useI18n();
   const [assignments, setAssignments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
 
   const loadAssignments = useCallback(async () => {
     setLoading(true);
     setError("");
+    const userId = user?.id ?? user?.email;
     try {
       const list = await getMyTeachingAssignments();
       setAssignments(list);
+      setOfflineMode(false);
+      if (userId) {
+        const saved = saveClassroomCache(getDefaultOfflineStorage(), userId, { assignments: list });
+        setLastSyncedAt(saved.syncedAt);
+      }
     } catch (err) {
-      setError(err.message || "Could not load your assignments.");
+      const cached = userId ? loadClassroomCache(getDefaultOfflineStorage(), userId) : null;
+      if (cached && !cached.expired && cached.assignments.length > 0) {
+        setAssignments(cached.assignments);
+        setLastSyncedAt(cached.syncedAt);
+        setOfflineMode(true);
+        setError("");
+      } else {
+        setOfflineMode(false);
+        setError(err.message || "Could not load your assignments.");
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user]);
 
   useEffect(() => {
     const task = setTimeout(loadAssignments, 0);
@@ -38,6 +60,18 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
           My Classes
         </Text>
         <Text style={styles.subtitle}>{user?.fullName || user?.email}</Text>
+
+        {offlineMode ? (
+          <Banner
+            title={t("offline.bannerOffline")}
+            message={lastSyncedAt ? t("offline.lastSynced", { time: formatDateTime(lastSyncedAt, locale) }) : ""}
+            tone="warning"
+          />
+        ) : lastSyncedAt ? (
+          <Text style={styles.syncMeta}>
+            {t("offline.lastSynced", { time: formatDateTime(lastSyncedAt, locale) })}
+          </Text>
+        ) : null}
 
         {loading ? <LoadingBlock message="Loading your classes…" /> : null}
 
@@ -62,6 +96,7 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
                   <View style={styles.pillRow}>
                     <Pill label={assignment.academicPeriodCode || `Period #${assignment.academicPeriodId}`} />
                     {assignment.schoolCode ? <Pill label={assignment.schoolCode} /> : null}
+                    {offlineMode ? <Pill label="Offline" tone="warning" /> : null}
                   </View>
 
                   <Text style={styles.cardTitle}>
@@ -74,10 +109,20 @@ export function TeacherClassesScreen({ onOpenGrades, onOpenPerformance, onSignOu
                   </Text>
 
                   <View style={styles.buttonRow}>
+                    {onOpenAttendance ? (
+                      <View style={styles.buttonHalf}>
+                        <PrimaryButton
+                          label="Attendance"
+                          onPress={() => onOpenAttendance(assignment)}
+                          accessibilityHint="Take daily roll call for this class (works offline)"
+                        />
+                      </View>
+                    ) : null}
                     <View style={styles.buttonHalf}>
                       <PrimaryButton
                         label="Grades"
                         onPress={() => onOpenGrades(assignment)}
+                        secondary={Boolean(onOpenAttendance)}
                         accessibilityHint="Enter grades for this class and subject"
                       />
                     </View>
@@ -108,7 +153,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: COLORS.canvasBg },
   content: { padding: SPACING.md, maxWidth: 560, width: "100%", alignSelf: "center" },
   title: { fontSize: 26, fontFamily: "SpaceGrotesk_700Bold", color: COLORS.textPrimary },
-  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.md },
+  subtitle: { fontFamily: "DMSans_400Regular", fontSize: 14, color: COLORS.textMuted, marginTop: 4, marginBottom: SPACING.sm },
+  syncMeta: { fontFamily: "DMSans_400Regular", fontSize: 12, color: COLORS.textMuted, marginBottom: SPACING.md },
   card: {
     backgroundColor: COLORS.cardBg,
     borderRadius: RADII.md,
