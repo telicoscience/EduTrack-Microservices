@@ -54,6 +54,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health", "/actuator/health/liveness", "/actuator/health/readiness", "/actuator/prometheus").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/notifications/announcements").hasRole("MANAGER")
                         .requestMatchers("/notifications/**").authenticated()
                         .anyRequest().authenticated()
                 )

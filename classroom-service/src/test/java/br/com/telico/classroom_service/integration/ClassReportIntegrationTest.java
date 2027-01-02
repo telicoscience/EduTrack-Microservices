@@ -206,6 +206,22 @@ class ClassReportIntegrationTest {
                 .andExpect(content().string(containsString("<caption>Student attendance summary")))
                 .andExpect(content().string(containsString("&lt;script&gt;")));
 
+        // 3b. Accessible versioned PDF export returns %PDF-1.4 with metadata, branding, pagination & disclaimer
+        mockMvc.perform(get("/reports/assignments/" + assignment.getId() + "/diary/export")
+                        .param("format", "pdf")
+                        .param("schoolName", "Colegio Norte")
+                        .param("lang", "pt-BR")
+                        .header(HttpHeaders.AUTHORIZATION, teacherToken))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/pdf")))
+                .andExpect(header().string("Content-Disposition", containsString(".pdf")))
+                .andExpect(content().string(containsString("%PDF-1.4")))
+                .andExpect(content().string(containsString("/Lang (pt-BR)")))
+                .andExpect(content().string(containsString("/Title (Class Attendance")))
+                .andExpect(content().string(containsString("Colegio Norte")))
+                .andExpect(content().string(containsString("EduTrack Template v1.0 | Page 1 of 1")))
+                .andExpect(content().string(containsString("not an officially signed legal academic transcript")));
+
         // 4. Unassigned teacher receives 403 Forbidden
         mockMvc.perform(get("/reports/assignments/" + assignment.getId() + "/diary")
                         .header(HttpHeaders.AUTHORIZATION, otherToken))
