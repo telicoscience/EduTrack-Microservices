@@ -3,7 +3,9 @@ package br.com.telico.classroom_service.service;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -17,11 +19,14 @@ import br.com.telico.classroom_service.dto.ClassDiaryReportResponse;
 import br.com.telico.classroom_service.dto.DiaryClosureStatusResponse;
 import br.com.telico.classroom_service.dto.LessonJournalResponse;
 import br.com.telico.classroom_service.dto.SupervisionOverviewResponse;
+import br.com.telico.classroom_service.dto.TeacherWorkloadReportResponse;
 import br.com.telico.classroom_service.dto.TermAttendanceGridResponse;
 import br.com.telico.classroom_service.exception.ResourceNotFoundException;
 import br.com.telico.classroom_service.model.AttendanceSession;
+import br.com.telico.classroom_service.model.DiaryClosureStatus;
 import br.com.telico.classroom_service.model.LessonJournalStatus;
 import br.com.telico.classroom_service.model.SchoolCalendarEventType;
+import br.com.telico.classroom_service.model.Teacher;
 import br.com.telico.classroom_service.model.TeachingAssignment;
 import br.com.telico.classroom_service.model.TeachingAssignmentStatus;
 import br.com.telico.classroom_service.repository.AttendanceSessionRepository;
@@ -355,6 +360,169 @@ public class ClassReportService {
                     .append("<td>").append(escapeHtml(entry.topic())).append("</td>")
                     .append("<td>").append(escapeHtml(safe(entry.bnccCodes()))).append("</td>")
                     .append("<td>").append(escapeHtml(entry.contentSummary())).append("</td></tr>\n");
+        }
+        html.append("</tbody></table>\n</main>\n</body>\n</html>\n");
+        return html.toString();
+    }
+
+    @Transactional(readOnly = true)
+    public TeacherWorkloadReportResponse buildTeacherWorkloadReport(
+            Long academicPeriodId,
+            String schoolCode,
+            AuthenticatedUser user
+    ) {
+        if (user == null || !user.isManager()) {
+            throw new AccessDeniedException("Only MANAGER users can access teacher workload and end-of-term reports");
+        }
+        String normalizedSchool = schoolCode == null || schoolCode.isBlank() ? null : schoolCode.trim().toUpperCase();
+        List<TeachingAssignment> assignments = assignmentRepository.findFiltered(
+                null, null, null, academicPeriodId, TeachingAssignmentStatus.ACTIVE
+        ).stream()
+                .filter(ta -> normalizedSchool == null
+                        || (ta.getClassroom().getSchoolCode() != null
+                        && normalizedSchool.equalsIgnoreCase(ta.getClassroom().getSchoolCode())))
+                .sorted(Comparator.comparing((TeachingAssignment ta) -> ta.getTeacher().getName())
+                        .thenComparing(TeachingAssignment::getId))
+                .toList();
+
+        Map<Long, List<TeachingAssignment>> byTeacher = new LinkedHashMap<>();
+        for (TeachingAssignment ta : assignments) {
+            byTeacher.computeIfAbsent(ta.getTeacher().getId(), k -> new ArrayList<>()).add(ta);
+        }
+
+        List<TeacherWorkloadReportResponse.TeacherWorkloadItem> teacherItems = new ArrayList<>();
+        int grandTotalWeeklyHours = 0;
+        int grandClosedDiaries = 0;
+        int grandOpenDiaries = 0;
+
+        for (List<TeachingAssignment> group : byTeacher.values()) {
+            Teacher teacher = group.get(0).getTeacher();
+            int weeklyHoursSum = 0;
+            int recordedPeriodsSum = 0;
+            int recordedLessonsSum = 0;
+            int closedCount = 0;
+            int pendingCount = 0;
+            List<TeacherWorkloadReportResponse.AssignmentClosureSummary> summaries = new ArrayList<>();
+
+            for (TeachingAssignment ta : group) {
+                TermAttendanceGridResponse grid = attendanceService.getTermGrid(ta.getId(), user);
+                List<LessonJournalResponse> journals = journalService.listByAssignment(ta.getId(), false, user);
+                DiaryClosureStatusResponse closure = closureService.evaluateAssignmentClosure(ta.getId(), user);
+
+                int wh = ta.getWeeklyHours() != null ? ta.getWeeklyHours() : 0;
+                int recPeriods = grid.totalRecordedPeriods();
+                int recLessons = (int) journals.stream()
+                        .filter(j -> j.status() == LessonJournalStatus.RECORDED)
+                        .count();
+
+                weeklyHoursSum += wh;
+                recordedPeriodsSum += recPeriods;
+                recordedLessonsSum += recLessons;
+                if (closure.status() == DiaryClosureStatus.CLOSED) {
+                    closedCount++;
+                } else {
+                    pendingCount++;
+                }
+
+                summaries.add(new TeacherWorkloadReportResponse.AssignmentClosureSummary(
+                        ta.getId(),
+                        grid.classroomLabel(),
+                        grid.subjectLabel(),
+                        grid.academicPeriodCode(),
+                        ta.getWeeklyHours(),
+                        recPeriods,
+                        recLessons,
+                        closure.status()
+                ));
+            }
+
+            grandTotalWeeklyHours += weeklyHoursSum;
+            grandClosedDiaries += closedCount;
+            grandOpenDiaries += pendingCount;
+
+            teacherItems.add(new TeacherWorkloadReportResponse.TeacherWorkloadItem(
+                    teacher.getId(),
+                    teacher.getEmployeeCode(),
+                    teacher.getName(),
+                    group.size(),
+                    weeklyHoursSum,
+                    recordedPeriodsSum,
+                    recordedLessonsSum,
+                    closedCount,
+                    pendingCount,
+                    summaries
+            ));
+        }
+
+        return new TeacherWorkloadReportResponse(
+                Instant.now(),
+                user.email(),
+                PRIVACY_NOTICE,
+                academicPeriodId,
+                normalizedSchool,
+                teacherItems.size(),
+                assignments.size(),
+                grandTotalWeeklyHours,
+                grandClosedDiaries,
+                grandOpenDiaries,
+                teacherItems
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public String exportTeacherWorkloadCsv(Long academicPeriodId, String schoolCode, AuthenticatedUser user) {
+        TeacherWorkloadReportResponse report = buildTeacherWorkloadReport(academicPeriodId, schoolCode, user);
+        StringBuilder sb = new StringBuilder();
+        sb.append('\uFEFF');
+        sb.append(csvRow("NOTICE", report.privacyNotice(), "TotalTeachers", String.valueOf(report.totalTeachers()),
+                "ClosedDiaries", String.valueOf(report.closedDiariesCount()), "OpenDiaries", String.valueOf(report.openDiariesCount())));
+        sb.append("TeacherId,EmployeeCode,TeacherName,AssignmentId,Classroom,Subject,Period,WeeklyHours,RecordedPeriods,RecordedLessons,DiaryStatus\n");
+        for (TeacherWorkloadReportResponse.TeacherWorkloadItem item : report.teachers()) {
+            for (TeacherWorkloadReportResponse.AssignmentClosureSummary a : item.assignments()) {
+                sb.append(csvRow(
+                        String.valueOf(item.teacherId()),
+                        safe(item.employeeCode()),
+                        item.teacherName(),
+                        String.valueOf(a.assignmentId()),
+                        a.classroomLabel(),
+                        a.subjectLabel(),
+                        a.academicPeriodCode(),
+                        String.valueOf(a.weeklyHours() != null ? a.weeklyHours() : 0),
+                        String.valueOf(a.recordedPeriods()),
+                        String.valueOf(a.recordedLessons()),
+                        a.diaryStatus().name()
+                ));
+            }
+        }
+        return sb.toString();
+    }
+
+    @Transactional(readOnly = true)
+    public String exportTeacherWorkloadHtml(Long academicPeriodId, String schoolCode, AuthenticatedUser user) {
+        TeacherWorkloadReportResponse report = buildTeacherWorkloadReport(academicPeriodId, schoolCode, user);
+        StringBuilder html = new StringBuilder();
+        html.append("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n");
+        html.append("<title>Teacher Workload &amp; End-of-Term Summary</title>\n</head>\n<body>\n<main>\n");
+        html.append("<h1>Teacher Workload &amp; End-of-Term Summary</h1>\n");
+        html.append("<p>Teachers: ").append(report.totalTeachers())
+                .append(" | Assignments: ").append(report.totalAssignments())
+                .append(" | Total Weekly Hours: ").append(report.totalWeeklyHours())
+                .append(" | Closed Diaries: ").append(report.closedDiariesCount())
+                .append(" | Pending Diaries: ").append(report.openDiariesCount()).append("</p>\n");
+        html.append("<p><em>").append(escapeHtml(report.privacyNotice())).append("</em></p>\n");
+        html.append("<table><caption>Teacher workload and end-of-term diary closure status</caption><thead><tr>")
+                .append("<th scope=\"col\">Teacher</th><th scope=\"col\">Code</th><th scope=\"col\">Assignments</th>")
+                .append("<th scope=\"col\">Weekly Hours</th><th scope=\"col\">Recorded Periods</th>")
+                .append("<th scope=\"col\">Closed Diaries</th><th scope=\"col\">Pending Diaries</th>")
+                .append("</tr></thead><tbody>\n");
+        for (TeacherWorkloadReportResponse.TeacherWorkloadItem item : report.teachers()) {
+            html.append("<tr><td>").append(escapeHtml(item.teacherName())).append("</td>")
+                    .append("<td>").append(escapeHtml(safe(item.employeeCode()))).append("</td>")
+                    .append("<td>").append(item.activeAssignments()).append("</td>")
+                    .append("<td>").append(item.totalWeeklyHours()).append("</td>")
+                    .append("<td>").append(item.totalRecordedPeriods()).append("</td>")
+                    .append("<td>").append(item.closedDiaries()).append("</td>")
+                    .append("<td>").append(item.pendingDiaries()).append("</td></tr>\n");
         }
         html.append("</tbody></table>\n</main>\n</body>\n</html>\n");
         return html.toString();
