@@ -14,7 +14,7 @@
 
 EduTrack is an educational management and academic progress platform built with **Java 21, Spring Boot 3.5, Spring Cloud Gateway, PostgreSQL 16, RabbitMQ 3, React 19 (Vite), and React Native (Expo)**. It combines **EduTrack Web** (school administration, teacher workspace, attendance, gradebook, BNCC plans, accessible reports, and network oversight) with **Boletim+ Mobile** (offline-first companion for teachers, students, and guardians) on top of **seven Spring Boot microservices** with strict database-per-service ownership, Flyway migrations, Transactional Outbox messaging, full observability, and end-to-end automated verification.
 
-[Product Vision](docs/product-vision.md) · [Architecture](docs/architecture.md) · [Architecture Case Study](docs/architecture-case-study.md) · [DevOps & SRE Evidence Pack](docs/devops-sre-evidence-pack.md) · [Portfolio Roadmap](docs/portfolio-roadmap.md) · [Interview Mastery Guide](docs/learning-roadmap.md) · [API Endpoints](docs/endpoints.md) · [Cycle II Roadmap](docs/roadmap-cycle-2.md) · [Changelog](CHANGELOG.md)
+[Product Vision](docs/product-vision.md) · [Architecture](docs/architecture.md) · [Architecture Case Study](docs/architecture-case-study.md) · [DevOps & SRE Evidence Pack](docs/devops-sre-evidence-pack.md) · [Demo Video Script](docs/demo-video-script.md) · [Portfolio Roadmap](docs/portfolio-roadmap.md) · [Interview Mastery Guide](docs/learning-roadmap.md) · [API Endpoints](docs/endpoints.md) · [Cycle II Roadmap](docs/roadmap-cycle-2.md) · [Changelog](CHANGELOG.md)
 
 ---
 
