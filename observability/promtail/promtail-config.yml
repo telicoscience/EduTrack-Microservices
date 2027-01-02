@@ -1,0 +1,45 @@
+# Promtail log shipper configuration for EduTrack Docker containers (Sprint 27 — #81)
+# Ships structured JSON logs from edutrack-* containers to Loki without indexing high-cardinality fields.
+
+server:
+  http_listen_port: 9080
+  grpc_listen_port: 0
+
+positions:
+  filename: /tmp/positions.yaml
+
+clients:
+  - url: http://loki:3100/loki/api/v1/push
+
+scrape_configs:
+  - job_name: edutrack-docker-containers
+    docker_sd_configs:
+      - host: unix:///var/run/docker.sock
+        refresh_interval: 10s
+        filters:
+          - name: name
+            values: ["edutrack-"]
+    relabel_configs:
+      - source_labels: ["__meta_docker_container_name"]
+        regex: "/(.*)"
+        target_label: container
+      - source_labels: ["__meta_docker_container_log_stream"]
+        target_label: stream
+    pipeline_stages:
+      - docker: {}
+      - json:
+          expressions:
+            level: level
+            service: service
+            env: env
+            correlationId: correlationId
+            traceId: traceId
+            spanId: spanId
+      - labels:
+          level:
+          service:
+          env:
+      - structured_metadata:
+          correlationId:
+          traceId:
+          spanId:
