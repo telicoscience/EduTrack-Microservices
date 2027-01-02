@@ -58,6 +58,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/teachers/**", "/teaching-assignments/**").hasAnyRole("MANAGER", "TEACHER")
                         .requestMatchers(HttpMethod.GET, "/classrooms/*/enrollments").hasAnyRole("MANAGER", "TEACHER")
                         .requestMatchers(HttpMethod.GET, "/classrooms/**", "/subjects/**", "/academic-periods/**", "/calendar-events/**", "/bncc-skills/**").authenticated()
+                        .requestMatchers("/attendance/transport/**").hasAnyRole("MANAGER", "TEACHER")
                         .requestMatchers(HttpMethod.GET, "/enrollments/**", "/attendance/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/enrollments/pre-enrollments").hasAnyRole("MANAGER", "GUARDIAN", "STUDENT")
                         .requestMatchers(HttpMethod.POST, "/attendance/**").hasAnyRole("MANAGER", "TEACHER")
