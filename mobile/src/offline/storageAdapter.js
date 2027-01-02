@@ -104,3 +104,22 @@ export function purgeAllOfflineData(storage = getDefaultOfflineStorage()) {
   }
   return removed;
 }
+
+/**
+ * Purges offline data belonging to any user other than `keepUserId`.
+ * Preserves pending drafts when the SAME teacher re-authenticates after 401 session expiry,
+ * while guaranteeing zero cross-account leakage if a different user signs in on the device.
+ */
+export function purgeOtherUsersOfflineData(storage = getDefaultOfflineStorage(), keepUserId) {
+  if (!storage) return 0;
+  const allowedPrefix = keepUserId != null ? `${OFFLINE_PREFIX}${String(keepUserId).trim()}:` : null;
+  const keys = typeof storage.keys === "function" ? storage.keys() : [];
+  let removed = 0;
+  for (const key of keys) {
+    if (key.startsWith(OFFLINE_PREFIX) && (!allowedPrefix || !key.startsWith(allowedPrefix))) {
+      storage.removeItem(key);
+      removed += 1;
+    }
+  }
+  return removed;
+}
