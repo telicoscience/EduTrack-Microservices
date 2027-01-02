@@ -41,7 +41,7 @@ EduTrack **must not** onboard real school or student data until every **P0** and
 | **Schema Migrations & Disaster Recovery** | Blocking (Real Data) | Flyway/Liquibase migrations across 6 DBs (`ddl-auto=validate`), encrypted automated backups, timed disposable restore drill with cross-service integrity verification, RPO/RTO runbook | Sprint 28 | #85, #86, #87, #88, #90 |
 | **Real-DB Quality, Load & Accessibility** | Partial | PostgreSQL + RabbitMQ Testcontainers green, Playwright E2E green in CI, k6 baseline under load, axe-core automated checks, native Android/iOS test report | Sprint 29 | #91, #92, #95, #96, #97 |
 | **Empirical Usability Validation** | Unverified | Moderated sessions with synthetic data validating teacher & family workflows, consolidated Orbit tokens, measured SUS & task completion report | Sprint 30 | #98, #99, #100, #101, #103 |
-| **Controlled Pilot Readiness** | Planned | Charter with exit/rollback criteria, 100+ synthetic student demo dataset, onboarding guides, documented owner sign-off for `v1.0.0-rc.1` | Sprint 34 | #120, #121, #122, #123, #124 |
+| **Controlled Pilot Readiness** | Charter & gates published | Charter with exit/rollback criteria ([pilot-governance-charter.md](pilot-governance-charter.md)), 100+ synthetic student demo dataset, onboarding guides, documented owner sign-off for `v1.0.0-rc.1` | Sprint 34 | #120, #121, #122, #123, #124 |
 
 ---
 
