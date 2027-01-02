@@ -1,6 +1,9 @@
 package br.com.telico.classroom_service.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -19,6 +22,13 @@ public class Classroom {
     private String shift; // Morning
     private Integer capacity;
     private String schoolCode;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "education_modality", nullable = false, length = 30)
+    private EducationModality educationModality = EducationModality.ELEMENTARY;
+
+    @Column(name = "eja_stage_segment", length = 80)
+    private String ejaStageSegment;
 
     public Classroom() {
 
@@ -87,5 +97,21 @@ public class Classroom {
 
     public void setSchoolCode(String schoolCode) {
         this.schoolCode = schoolCode;
+    }
+
+    public EducationModality getEducationModality() {
+        return educationModality;
+    }
+
+    public void setEducationModality(EducationModality educationModality) {
+        this.educationModality = educationModality != null ? educationModality : EducationModality.ELEMENTARY;
+    }
+
+    public String getEjaStageSegment() {
+        return ejaStageSegment;
+    }
+
+    public void setEjaStageSegment(String ejaStageSegment) {
+        this.ejaStageSegment = ejaStageSegment;
     }
 }
