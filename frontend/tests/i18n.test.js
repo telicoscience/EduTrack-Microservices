@@ -8,6 +8,15 @@ import {
   pseudoLocalize,
   readStoredLocale,
 } from "../src/i18n/core.js";
+import {
+  formatCalendarEventLabel,
+  formatDateOnly,
+  formatDateTime,
+  formatPlural,
+  formatScore,
+  formatTermShortLabel,
+  parseLocalizedDecimal,
+} from "../src/i18n/formatters.js";
 
 function memoryStorage() {
   const map = new Map();
@@ -52,4 +61,38 @@ test("locale persistence respects shared-device privacy mode", () => {
   assert.equal(persistLocale(storage, "es", { sharedDevice: false }), true);
   assert.equal(readStoredLocale(storage, { sharedDevice: false, defaultLocale: "pt-BR" }), "es");
   assert.equal(readStoredLocale(storage, { sharedDevice: true, defaultLocale: "pt-BR" }), "pt-BR");
+});
+
+test("regional formatters render dates without UTC drift, respect time zones, decimals, plurals, and glossaries", () => {
+  assert.equal(formatDateOnly("2026-03-01", "pt-BR"), "01/03/2026");
+  assert.equal(formatDateOnly("2026-03-01", "en-US"), "03/01/2026");
+  assert.equal(formatDateOnly("2026-03-01", "es"), "01/03/2026");
+
+  // 2026-03-01T02:30:00Z is 2026-02-28 23:30 in America/Sao_Paulo (-03:00)
+  const spTime = formatDateTime("2026-03-01T02:30:00Z", "pt-BR", "America/Sao_Paulo");
+  assert.ok(spTime.includes("28/02/2026") && spTime.includes("23:30"), `Unexpected SP datetime: ${spTime}`);
+  const utcTime = formatDateTime("2026-03-01T02:30:00Z", "en-US", "UTC");
+  assert.ok(utcTime.includes("03/01/2026"), `Unexpected UTC datetime: ${utcTime}`);
+
+  assert.equal(formatScore(7.5, "pt-BR", 1), "7,5");
+  assert.equal(formatScore(7.5, "en-US", 1), "7.5");
+  assert.equal(formatScore(82.5, "en-US", 1, { scaleMode: "PERCENTAGE" }), "82.5%");
+  assert.equal(formatScore(0, "pt-BR", 1), "0,0");
+  assert.equal(formatScore(null, "pt-BR", 1), "—");
+
+  assert.deepEqual(parseLocalizedDecimal(""), { valid: true, value: null });
+  assert.deepEqual(parseLocalizedDecimal("0"), { valid: true, value: 0 });
+  assert.deepEqual(parseLocalizedDecimal("0,0"), { valid: true, value: 0 });
+  assert.deepEqual(parseLocalizedDecimal("7,55"), { valid: true, value: 7.55 });
+  assert.deepEqual(parseLocalizedDecimal("7.55"), { valid: true, value: 7.55 });
+  assert.equal(parseLocalizedDecimal("abc").valid, false);
+
+  assert.equal(formatPlural(1, { one: "{{count}} estudante", other: "{{count}} estudantes" }, "pt-BR"), "1 estudante");
+  assert.equal(formatPlural(3, { one: "{{count}} student", other: "{{count}} students" }, "en-US"), "3 students");
+
+  assert.equal(formatTermShortLabel({ code: "2026-B2" }, 1, "pt-BR"), "2º bim.");
+  assert.equal(formatTermShortLabel({ code: "2026-B2" }, 1, "en-US"), "Term 2");
+  assert.equal(formatTermShortLabel({ code: "2026-S1" }, 0, "es"), "1.º sem.");
+  assert.equal(formatCalendarEventLabel("MAKEUP_SATURDAY", "en-US"), "Make-up Saturday");
+  assert.equal(formatCalendarEventLabel("MAKEUP_SATURDAY", "es"), "Sábado lectivo");
 });
