@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Epic #57 Developer Portfolio & Engineering Evidence (`#57`, `#130`–`#134`)**:
+  - Restructured `README.md` into an executive showcase with live CI & technology badges, verified Sprints 1–35 + Epic `#138` summary, quickstart/demo profiles, ADR highlights, honest open gates, and automated link/secret auditor `scripts/verify-portfolio-links.py` (`#130`).
+  - Authored candid Microservices vs. Modular Monolith architecture case study (`docs/architecture-case-study.md`) grounded in real EduTrack ADRs, commits (`d84a1dc`, `8f2caf4`, `bde0cdc`, `b9b4421`), and AWS cost math (`#132`).
+  - Curated DevOps & SRE operational evidence pack (`docs/devops-sre-evidence-pack.md`) indexing Terraform IaC, 17-job CI/CD runs, 7 Grafana dashboards, SLOs/runbooks, Maven 429 post-mortem, 6s DR restore drill, and k6 `102.32 ms` p95 baseline (`#133`).
+  - Created 155-second (2m35s) English technical demo video script, shot-by-shot storyboard, and deterministic synthetic reset checklist (`docs/demo-video-script.md`; recording awaits owner execution, `#131`).
+  - Updated and path-verified all 19 technical interview mastery topics in `docs/learning-roadmap.md` against real `main` source files via `scripts/verify-portfolio-links.py --check-backticks docs/learning-roadmap.md` (`#134`).
 - **Epic #138 Education Network Management & Public-Sector Capabilities (`#138`, `#139`–`#148`)**:
   - Multi-school synthetic network seeder (`--profile network` in `scripts/seed-demo-data.py` creating 3 schools, secretariat/director/teacher/guardian accounts, verified idempotent in `scripts/test-seed-pilot.py`, `#139`).
   - Immutable personal-data audit trail (`V3__data_access_audit_logs.sql`, `GET /students/audit-logs`), LGPD Art. 18 portability bundle (`GET /students/{id}/lgpd/export`), and two-step exit anonymization preserving statutory IDs (`POST /students/{id}/lgpd/anonymize`) in `student-service` (`#140`).
