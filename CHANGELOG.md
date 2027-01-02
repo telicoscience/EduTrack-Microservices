@@ -11,6 +11,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased] — Candidate for `v0.9.0-beta` (Sprint 24 Baseline)
 
 ### Added
+- **Sprint 34 Controlled Educational Pilot Readiness (`#55`, `#120`–`#124`)**:
+  - Published Controlled Educational Pilot Governance & Readiness Charter with Go/No-Go gates, LGPD safeguards, incident SLAs, abort thresholds, and guaranteed CSV/HTML/PDF exit + erasure workflow in `docs/pilot-governance-charter.md` (`#120`).
+  - Added 100%-idempotent `--profile pilot` synthetic school seeder (`104` synthetic students, `5` teachers, `4` classrooms, `5` subjects, `4` bimesters, `35` guardians including multi-dependent & revoked links, diverse grade states, and `< 75%` attendance alerts) in `scripts/seed-demo-data.py` verified by `scripts/test-seed-pilot.py` (`#121`).
+  - Authored Manager/Teacher/Guardian onboarding & guided simulation playbook with Sprint 27 runbook-linked incident capture template in `docs/pilot-execution-playbook.md` (`#122`).
+  - Published empirical pilot validation rubric & baseline comparison template (`docs/pilot-validation-case-study.md`) plus zero-PII/`N=0`-guarded telemetry aggregator `scripts/pilot_metrics_report.py` (`#123`).
+  - Prepared `v1.0.0-rc.1` readiness scorecard, draft release notes, and owner sign-off checklist in `docs/releases/v1.0.0-rc.1-readiness.md` without prematurely creating the git tag (`#124`).
 - **Sprint 33 Academic Documents & School Operations (`#54`, `#115`–`#119`)**:
   - Added multi-period yearly academic consolidation (`GET /report-cards/student/{studentId}/yearly`) preserving each period's original `policyVersion`, detecting mid-year classroom transfers without duplicating records, and marking incomplete years `PARTIAL` without fabricating annual averages (`#115`).
   - Expanded the LGPD-minimized HTML/CSV school operations report catalog across `grade-service` (`GET /report-cards/student/{studentId}/export`, `GET /report-cards/classroom/{classroomId}/operations` + `/export` for recovery and missing grades) and `classroom-service` (`GET /reports/workload` + `/export` for teacher workload and end-of-term diary closure summaries), reusing CSV formula-injection neutralization and semantic HTML escaping (`#116`).
